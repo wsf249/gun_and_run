@@ -139,9 +139,12 @@ export class TitleScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     const wrap = { width: GAME_WIDTH - 48 };
     // Fixed-size blocks stacked from the top; tall screens spread the slack above and below.
-    const buttonsY = height - safe.bottom - 120;
-    const blockH = 960;
-    const top = safe.top + 40 + Math.max(0, (buttonsY - 60 - safe.top - 40 - blockH) / 2);
+    const buttonsY = height - safe.bottom - 100;
+    const titleY = safe.top + 56;
+    const sprintY = titleY + 104;
+    const blockTop = sprintY + 74;
+    const blockH = 860;
+    const top = blockTop - 74 + Math.max(0, (buttonsY - 50 - blockTop - blockH) / 2);
     const heading = (y: number, label: string): void => {
       this.add
         .text(cx, y, label, { fontFamily: FONT, fontSize: '20px', color: '#8b95a8' })
@@ -153,14 +156,15 @@ export class TitleScene extends Phaser.Scene {
         .setOrigin(0.5);
 
     this.add
-      .text(cx, top + 32, 'Gun and Run', {
+      .text(cx, titleY, 'Gun and Run', {
         fontFamily: FONT,
         fontSize: '52px',
         color: '#f2f4f8',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    heading(top + 74, 'v0.02 browser beta');
+    this.addSprintButton(cx, sprintY, meta.sprint.bestScore);
+    heading(top + 74, 'Classic game (v0.02)');
     this.add
       .text(cx, top + 106, `Souls ${meta.souls}`, {
         fontFamily: FONT,
@@ -311,6 +315,23 @@ export class TitleScene extends Phaser.Scene {
         color: '#5c6575',
       })
       .setOrigin(0.5);
+  }
+
+  private addSprintButton(x: number, y: number, bestScore: number): void {
+    const button = this.add
+      .rectangle(x, y, 620, 108, 0x0f766e, 1)
+      .setStrokeStyle(3, 0x5eead4, 1)
+      .setInteractive({ useHandCursor: true });
+    const label = (dy: number, text: string, size: number, color: string): void => {
+      this.add
+        .text(x, y + dy, text, { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: 'bold' })
+        .setOrigin(0.5);
+    };
+    label(-16, 'Sprint (new)', 42, '#ffffff');
+    label(28, bestScore > 0 ? `Best ${bestScore}` : 'Lead a squad for one minute', 22, '#ccfbf1');
+    onTap(button, () => this.scene.start('Sprint', this.selectedLoadout()));
+    button.on('pointerover', () => button.setFillStyle(0x14918a, 1));
+    button.on('pointerout', () => button.setFillStyle(0x0f766e, 1));
   }
 
   private makeCarouselArrow(x: number, y: number, glyph: string, onClick: () => void): void {

@@ -9,6 +9,7 @@ import {
 import { resolveLoadout } from '../game/run/loadout';
 
 const SCENE_KEY = 'Boot';
+const FIRST_SCENE = { legacy: 'Game', sprint: 'Sprint' } as const;
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -22,6 +23,7 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     const debug = getDebugParams();
-    this.scene.start(debug.skipToRun ? 'Game' : 'Title', resolveLoadout(debug));
+    const first = debug.skipTo === null ? 'Title' : FIRST_SCENE[debug.skipTo];
+    this.scene.start(first, resolveLoadout(debug));
   }
 }

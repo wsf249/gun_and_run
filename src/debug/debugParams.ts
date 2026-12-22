@@ -4,13 +4,20 @@ import { MAX_POWER_LEVEL, isPowerId } from '../game/powers/definitions';
 import type { PowerId } from '../game/powers/types';
 import { isWeaponId } from '../game/weapons/definitions';
 import type { WeaponId } from '../game/weapons/types';
+import {
+  MAX_POWER_LEVEL as MAX_SPRINT_POWER_LEVEL,
+  isPowerId as isSprintPowerId,
+  type PowerId as SprintPowerId,
+} from '../sim/content/powers';
 
 const MAX_START_MS = 5 * 60_000;
 
-/** Debug links such as `?play=1&t=2:50&powers=lightning:3&god=1&seed=7&debug=1`. */
+const MAX_SQUAD = 60;
+
+/** Debug links such as `?play=sprint&t=45&squad=40&powers=tesla_coil:3&god=1&seed=7&debug=1`. */
 export interface DebugParams {
-  /** `play=1`: skip the title and start a run. */
-  readonly skipToRun: boolean;
+  /** `play=1` or `play=sprint`: skip the title and start that kind of run. */
+  readonly skipTo: 'legacy' | 'sprint' | null;
   /** `debug=1`: FPS and object counter, and `window.__game` for scripts. */
   readonly overlay: boolean;
   /** `seed=123`: seed used for every run on this page. */
@@ -23,6 +30,10 @@ export interface DebugParams {
   readonly weaponId?: WeaponId;
   /** `powers=lightning:3,thorns` (level defaults to 1) */
   readonly powers: ReadonlyMap<PowerId, number>;
+  /** The same parameter, read as sprint powers: `powers=tesla_coil:3` */
+  readonly sprintPowers: ReadonlyMap<SprintPowerId, number>;
+  /** `squad=40`: sprint only, 0–60. */
+  readonly squad: number | null;
   /** `god=1`: hits cost no health. */
   readonly godMode: boolean;
 }
@@ -43,13 +54,23 @@ function parseStartMs(raw: string | null): number {
   return ms <= MAX_START_MS ? ms : 0;
 }
 
-function parsePowers(raw: string | null): ReadonlyMap<PowerId, number> {
-  const powers = new Map<PowerId, number>();
+function parseSquad(raw: string | null): number | null {
+  if (raw === null || !/^\d{1,2}$/.test(raw)) return null;
+  const squad = Number(raw);
+  return squad <= MAX_SQUAD ? squad : null;
+}
+
+function parsePowers<Id extends string>(
+  raw: string | null,
+  isId: (id: string) => id is Id,
+  maxLevel: number,
+): ReadonlyMap<Id, number> {
+  const powers = new Map<Id, number>();
   for (const entry of (raw ?? '').split(',')) {
     const [id = '', levelRaw = '1', ...rest] = entry.trim().split(':');
     const level = Number(levelRaw);
-    const validLevel = Number.isInteger(level) && level >= 1 && level <= MAX_POWER_LEVEL;
-    if (isPowerId(id) && validLevel && rest.length === 0) {
+    const validLevel = Number.isInteger(level) && level >= 1 && level <= maxLevel;
+    if (isId(id) && validLevel && rest.length === 0) {
       powers.set(id, level);
     }
   }
@@ -63,20 +84,24 @@ export function parseDebugParams(search: string): DebugParams {
   const characterId = query.get('char') ?? '';
   const weaponId = query.get('weapon') ?? '';
   return {
-    skipToRun: flag('play'),
+    skipTo: flag('play') ? 'legacy' : query.get('play') === 'sprint' ? 'sprint' : null,
     overlay: flag('debug'),
     seed: parseSeed(query.get('seed')),
     startMs: parseStartMs(query.get('t')),
     ...(isCharacterId(characterId) ? { characterId } : {}),
     ...(isWeaponId(weaponId) ? { weaponId } : {}),
-    powers: parsePowers(query.get('powers')),
+    powers: parsePowers(query.get('powers'), isPowerId, MAX_POWER_LEVEL),
+    sprintPowers: parsePowers(query.get('powers'), isSprintPowerId, MAX_SPRINT_POWER_LEVEL),
+    squad: parseSquad(query.get('squad')),
     godMode: flag('god'),
   };
 }
 
-/** Runs with a head start, free powers or no damage must not touch the save. */
+/** Runs with a head start, free powers, a set squad or no damage must not touch the save. */
 export function isAssistedRun(p: DebugParams): boolean {
-  return p.startMs > 0 || p.powers.size > 0 || p.godMode;
+  return (
+    p.startMs > 0 || p.powers.size > 0 || p.sprintPowers.size > 0 || p.squad !== null || p.godMode
+  );
 }
 
 let cached: DebugParams | null = null;

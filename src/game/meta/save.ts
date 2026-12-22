@@ -5,7 +5,9 @@ import type { WeaponId } from '../weapons/types';
 import { META_CAP } from './caps';
 
 export const META_STORAGE_KEY = 'gun-and-run-meta-v1';
-export const META_SCHEMA_VERSION = 2;
+export const META_SCHEMA_VERSION = 3;
+/** Far above any real sprint, so a damaged save can't lock the best score forever. */
+const MAX_SPRINT_SCORE = 999_999;
 
 export interface CharacterMetaPurchases {
   maxHealthPurchases: number;
@@ -36,6 +38,12 @@ export interface MetaState {
   character: Partial<Record<CharacterId, CharacterMetaPurchases>>;
   weapon: Partial<Record<WeaponId, WeaponMetaPurchases>>;
   global: GlobalMetaPurchases;
+  sprint: SprintRecord;
+}
+
+/** Added in schema 3; older saves load with an empty record. */
+export interface SprintRecord {
+  bestScore: number;
 }
 
 function emptyCharacter(): CharacterMetaPurchases {
@@ -74,6 +82,7 @@ export function createDefaultMeta(): MetaState {
     character: {},
     weapon: {},
     global: defaultGlobal(),
+    sprint: { bestScore: 0 },
   };
 }
 
@@ -149,7 +158,23 @@ function normalizeMeta(parsed: unknown): MetaState {
     };
   }
 
+  const sprint = root.sprint;
+  if (sprint && typeof sprint === 'object') {
+    out.sprint.bestScore = clampInt((sprint as Partial<SprintRecord>).bestScore, 0, MAX_SPRINT_SCORE);
+  }
+
   return out;
+}
+
+/** Records a finished sprint and says whether it beat the old best. */
+export function recordSprintScore(score: number): { best: number; isNewBest: boolean } {
+  const meta = loadMeta();
+  const isNewBest = score > meta.sprint.bestScore;
+  if (isNewBest) {
+    meta.sprint.bestScore = score;
+    saveMeta(meta);
+  }
+  return { best: meta.sprint.bestScore, isNewBest };
 }
 
 function clampInt(n: unknown, lo: number, hi: number): number {

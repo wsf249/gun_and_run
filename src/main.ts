@@ -3,6 +3,7 @@ import { installDebugOverlay } from './debug/debugOverlay';
 import { getDebugParams } from './debug/debugParams';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
+import { SprintScene } from './scenes/SprintScene';
 import { StoreScene } from './scenes/StoreScene';
 import { TitleScene } from './scenes/TitleScene';
 import { initLayout, watchViewport } from './view/viewport';
@@ -32,7 +33,7 @@ const config: Phaser.Types.Core.GameConfig = {
     keyboard: true,
     activePointers: 3,
   },
-  scene: [BootScene, TitleScene, GameScene, StoreScene],
+  scene: [BootScene, TitleScene, GameScene, SprintScene, StoreScene],
 };
 
 const game = new Phaser.Game(config);
