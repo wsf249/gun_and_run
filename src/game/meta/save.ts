@@ -103,7 +103,7 @@ function normalizeMeta(parsed: unknown): MetaState {
   const root = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
 
   const soulsRaw = root.souls ?? root.dollars;
-  out.souls = Math.max(0, Math.floor(Number(soulsRaw) || 0));
+  out.souls = clampInt(soulsRaw, 0, Number.MAX_SAFE_INTEGER);
 
   const c = META_CAP.characterStat;
   const wdc = META_CAP.weaponDamageFireCrit;
@@ -173,13 +173,19 @@ export function loadMeta(): MetaState {
   }
 }
 
-export function saveMeta(meta: MetaState): void {
+/** Returns false when storage is unavailable or full; the game carries on without saving. */
+export function saveMeta(meta: MetaState): boolean {
   if (typeof localStorage === 'undefined') {
-    return;
+    return false;
   }
   const toStore: MetaState = {
     ...meta,
     schemaVersion: META_SCHEMA_VERSION,
   };
-  localStorage.setItem(META_STORAGE_KEY, JSON.stringify(toStore));
+  try {
+    localStorage.setItem(META_STORAGE_KEY, JSON.stringify(toStore));
+    return true;
+  } catch {
+    return false;
+  }
 }
