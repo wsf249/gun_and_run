@@ -2,7 +2,7 @@
 
 This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
 
-**Last updated:** 2026-05-22
+**Last updated:** 2026-12-22 (v0.1 phase 0). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); everything below describes the legacy game plus the new groundwork.
 
 > **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
 
@@ -16,19 +16,19 @@ This file is **handoff context for AI assistants and humans**. Update it when th
 
 ---
 
-## Implemented now (browser v0.01+)
+## Implemented now (browser v0.02)
 
-- **Stack:** Vite 6, TypeScript 5.6, Phaser 3.80.  
+- **Stack:** Vite 6, TypeScript 5.6, Phaser 4.3.0 (pinned), Vitest 5.  
 - **Flow:** **`BootScene`** (`'Boot'`) preloads shared textures (e.g. soldier PNG) then starts **`TitleScene`** → `GameScene` or **`StoreScene`** (scene keys `'Boot'`, `'Title'`, `'Game'`, `'Store'`).  
 - **Title / start menu (`TitleScene`):** game title; **character** and **weapon** carousel rows (`ALL_CHARACTER_IDS` / `ALL_WEAPON_IDS`, pointer + large arrow hit areas); word-wrapped **how to play** copy scoped to what the build actually does; **Start Game** (pointer + Enter/Space). Passes `characterId` / `weaponId` into `GameScene` via `scene.start('Game', data)` → `GameScene.init`. **Agents:** when you add player-facing mechanics (controls, gates, chests, meta, etc.), refresh the instructions block and selectors so the menu stays accurate.  
-- **Game:** full-height perspective road (no sky); shoulder fill outside road; lane divider lines; **Soldier** uses [`public/assets/sprites/player/hero_soldier.png`](public/assets/sprites/player/hero_soldier.png) (idle) and [`public/assets/sprites/player/hero_soldier_walk.png`](public/assets/sprites/player/hero_soldier_walk.png), alternating on a short timer while left/right input (or pointer offset toward a target) is active; fixed on-screen size via `PLAYER_DISPLAY_WIDTH` / `PLAYER_DISPLAY_HEIGHT`; **Ranger** remains a vector triangle. Input as before. **5-minute run progression:** HUD timer is **run time** — it advances only while actively playing (not during pause, power draft, death, or win). At **1:00–5:00** on that timer, a **boss** for that minute is **queued** and spawns when no other boss is alive (`boss_wave_1` … `boss_wave_5`). **Trash enemy spawns pause** while any boss lives; **gates and chests keep spawning**. After each boss **except the fifth**, if any power is below max level, the same **3-choice draft** as chests opens (paused); defeating the **fifth boss** shows **You won** → Back to menu. **HP ≤ 0** shows **You died** → Back to menu (returns loadout via `scene.start('Title', data)`).  
+- **Game:** full-height perspective road (no sky); shoulder fill outside road; lane divider lines; **Soldier** uses [`public/assets/sprites/player/hero_soldier.png`](public/assets/sprites/player/hero_soldier.png) (idle) and [`public/assets/sprites/player/hero_soldier_walk.png`](public/assets/sprites/player/hero_soldier_walk.png), alternating on a short timer while moving; fixed on-screen size via `PLAYER_DISPLAY_WIDTH` / `PLAYER_DISPLAY_HEIGHT`; **Ranger** remains a vector triangle. Input as before. **5-minute run progression:** HUD timer is the **run clock** — it advances only while actively playing (not during pause, power draft, death, or win), and every gameplay timer reads it. The run **auto-pauses** when the tab is hidden, the window loses focus or the phone rotates. Pause offers Resume and Back to menu. At **1:00–5:00** on that timer, a **boss** for that minute is **queued** and spawns when no other boss is alive (`boss_wave_1` … `boss_wave_5`). **Trash enemy spawns pause** while any boss lives; **gates and chests keep spawning**. After each boss **except the fifth**, if any power is below max level, the same **3-choice draft** as chests opens (paused); defeating the **fifth boss** shows **You won** → Back to menu. **HP ≤ 0** shows **You died** → Back to menu (returns loadout via `scene.start('Title', data)`), or a revive offer first if one was bought.  
 - **Characters:** data-driven **`CharacterDefinition`** / `CharacterId` ([`src/game/characters/`](src/game/characters/)); default **`starter`** — `maxHealth`, `moveSpeed`, flat **`defense`** (armor), **`critChance`** (0–1). No character damage multiplier.
 - **Combat helpers:** [`src/game/combat/damage.ts`](src/game/combat/damage.ts) — **`applyFlatArmor`** (`max(1, floor(raw - armor))` on touch hits); **`rollProjectileDamage`** (crit roll at spawn using character crit chance × weapon **`critMultiplier`**).
 - **Enemies:** **`EnemyDefinition`** / `EnemyId` — **health**, **speed**, **defense**, **attack**; optional **`tags`** (`boss`, `jumper`) and **`bossMinuteIndex`** (1–5) for bosses. Touch and bullets use `applyFlatArmor` as before. **Trash waves** after each boss kill: orange walkers → red runners → purple bruisers → orange jumpers → **lime sidewinders** (lateral sine weave while descending; stats/colors in [`definitions.ts`](src/game/enemies/definitions.ts)). **Trash spawn rate** uses per-wave **`getTrashSpawnFrequencyMult`** (bruiser tier slower than a naive linear ramp; later waves faster — see `TRASH_SPAWN_FREQ_MULT_BY_WAVE` in definitions). **Jumpers** sidestep on **bullet** hits only (cooldown), with **`lateralT` resynced** after each hop. **No off-screen despawn** — grunts and bosses stay until killed. Spawn on-road; **lateralT** path then **chase** in bottom 10%; aim-assist in bottom 15%.
 - **Weapons:** data-driven **`WeaponDefinition`** — includes **`projectileDamage`**, **`critMultiplier`**, cadence, projectile skin; registry in [`src/game/weapons/definitions.ts`](src/game/weapons/definitions.ts). Default **`assault_rifle`**. Runtime: [`WeaponRuntime`](src/game/weapons/runtime.ts) (includes run-level **`fireRateMultiplier`** from gates) + [`ProjectileManager`](src/game/weapons/projectiles.ts).  
 - **Gates:** data-driven **`GateDefinition`** / `GateId` in [`src/game/gates/`](src/game/gates/); registry + `ALL_GATE_IDS` in [`definitions.ts`](src/game/gates/definitions.ts). Each gate has **`descendSpeed`**, discriminated **`effect`**, and procedural icon via [`GateVisual.ts`](src/game/gates/GateVisual.ts) (`HealGateVisual`, `FireRateGateVisual`). [`GateManager`](src/game/gates/GateManager.ts) spawns one gate at a time in a **random lane**; next spawn delay ~ **N(10s, 5s)**, **≥ 250 ms** ([`sampleNormalPositive`](src/game/random.ts)). Despawn past bottom (same margin idea as enemies). **Generous** axis-aligned hitbox vs player; one apply per gate. v1 effects: **+20% max-HP heal** (caps at max), **+5% fire rate** (multiplicative stacks on `WeaponRuntime`).  
-- **Meta / Store:** persistent **`MetaState`** in [`src/game/meta/save.ts`](src/game/meta/save.ts) (`localStorage`). Currency **Souls** (HUD + bank on title); kills grant Souls × **`getSoulIncomeMult`**. **[`StoreScene`](src/scenes/StoreScene.ts):** per-stat **◀ / ▶** rows with slot squares — spend Souls to raise a level (`tryIncrement*` in [`purchases.ts`](src/game/meta/purchases.ts)), **refund on lower** (`tryDecrement*`). Effective run stats: **`getEffectiveCharacter`** / **`getEffectiveWeapon`** and globals in [`effective.ts`](src/game/meta/effective.ts). Level caps: **`META_CAP`** in [`caps.ts`](src/game/meta/caps.ts).
-- **Chests & powers:** [`ChestManager`](src/game/chests/ChestManager.ts) — lane-descending destructible chests (**100 HP**, bullets only); spawn delay ~ **N(20s, 5s)** (same helper). Breaking a chest opens a **paused** draft in [`GameScene`](src/scenes/GameScene.ts): **3 random distinct** powers below max level (each power levels **1–5**). **`PowerRuntime`** ([`src/game/powers/PowerRuntime.ts`](src/game/powers/PowerRuntime.ts)) — rerolls (**3** at run start), implements **Damage shield**, **Damage aura**, **Fire wall**, **Martyrdom** (mines on kills — **never procs on boss kills**; payload **`isBoss`** on [`EnemyKilledPayload`](src/game/enemies/EnemyManager.ts)), **Kamahaha wave** (8s cycle: glow then beam while movement/gun locked), **Lightning** (timed strikes + chain), **Time stone** (pulses slow on visible enemies), **Soul feast** (heal on non-boss kills), **Thorns** (power damage when touch costs HP). Powers use **`applyFlatArmor`** vs enemies. **`EnemyManager`** emits **`enemy-killed`** ([`ENEMY_KILLED_EVENT`](src/game/enemies/EnemyManager.ts)) for bullet and power kills; **`boss-defeated`** ([`BOSS_DEFEATED_EVENT`](src/game/enemies/EnemyManager.ts)) when a boss dies (progression + draft / win). Top-left HUD lists owned powers. Maxed powers: chest / boss grant nothing for now (**TODO:** meta currency).
+- **Meta / Store:** persistent **`MetaState`** in [`src/game/meta/save.ts`](src/game/meta/save.ts) (`localStorage`). Currency **Souls** (HUD + bank on title); kills grant Souls × **`getSoulIncomeMult`**, collected by [`RunEarnings`](src/game/run/RunEarnings.ts) and saved at run end, on quitting, and when the page is hidden (never per kill). **[`StoreScene`](src/scenes/StoreScene.ts):** per-stat **◀ / ▶** rows with slot squares — spend Souls to raise a level (`tryIncrement*` in [`purchases.ts`](src/game/meta/purchases.ts)), **refund on lower** (`tryDecrement*`). Effective run stats: **`getEffectiveCharacter`** / **`getEffectiveWeapon`** and globals in [`effective.ts`](src/game/meta/effective.ts). Level caps: **`META_CAP`** in [`caps.ts`](src/game/meta/caps.ts).
+- **Chests & powers:** [`ChestManager`](src/game/chests/ChestManager.ts) — lane-descending destructible chests (**100 HP**, bullets only); spawn delay ~ **N(20s, 5s)** (same helper). Breaking a chest opens a **paused** draft in [`DraftOverlay`](src/game/ui/DraftOverlay.ts): **3 random distinct** powers below max level (each power levels **1–5**). **`PowerRuntime`** ([`src/game/powers/PowerRuntime.ts`](src/game/powers/PowerRuntime.ts)) — rerolls (**3** at run start), implements **Damage shield**, **Damage aura**, **Fire wall**, **Martyrdom** (mines on kills — **never procs on boss kills**; payload **`isBoss`** on [`EnemyKilledPayload`](src/game/enemies/EnemyManager.ts)), **Kamahaha wave** (8s cycle: glow then beam while movement/gun locked), **Lightning** (timed strikes + chain), **Time stone** (pulses slow on visible enemies), **Soul feast** (heal on non-boss kills), **Thorns** (power damage when touch costs HP). Powers use **`applyFlatArmor`** vs enemies. **`EnemyManager`** emits **`enemy-killed`** ([`ENEMY_KILLED_EVENT`](src/game/enemies/EnemyManager.ts)) for bullet and power kills; **`boss-defeated`** ([`BOSS_DEFEATED_EVENT`](src/game/enemies/EnemyManager.ts)) when a boss dies (progression + draft / win). Top-left HUD lists owned powers. With every power maxed, a chest / boss pays `MAXED_DRAFT_SOULS` with a notice instead of a draft.
 
 ---
 
@@ -42,6 +42,28 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | `npm run dev`  | Vite dev server                  |
 | `npm run build`| `tsc --noEmit` + production build|
 | `npm run preview` | Serve `dist/`                 |
+| `npm test`     | Vitest unit tests (`tests/`), no browser |
+| `npm run smoke`| Plays the built `dist/` in headless Chromium at phone size; run `npm run build` first. Uses a **globally** installed Playwright (not a dependency; not run in CI) |
+
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs `npm ci`, tests and build on every push and pull request.
+
+---
+
+## Debug links
+
+Read once from the URL by [`src/debug/debugParams.ts`](src/debug/debugParams.ts); invalid values are ignored. Example: `/?play=1&t=2:50&weapon=shotgun&powers=lightning:3,thorns&god=1&seed=7&debug=1`
+
+| Parameter | Effect |
+|-----------|--------|
+| `play=1` | Skip the title and start a run |
+| `seed=7` | Seed for every run on this page (0–4294967295) |
+| `t=170` or `t=2:50` | Start time, up to 5:00; bosses due before it count as beaten |
+| `char=ranger`, `weapon=shotgun` | Loadout (`CharacterId`, `WeaponId`) |
+| `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1 |
+| `god=1` | Hits cost no health |
+| `debug=1` | FPS, object count and last seed overlay; also sets `window.__game` |
+
+Runs using `t`, `powers` or `god` never write to the save.
 
 ---
 
@@ -50,9 +72,20 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | Path | Role |
 |------|------|
 | [`src/main.ts`](src/main.ts) | Phaser bootstrap, scale (`FIT` + `NO_CENTER`), scene list (`Boot` → `Title` → …) |
-| [`src/scenes/BootScene.ts`](src/scenes/BootScene.ts) | First scene: preload shared images (soldier), **NEAREST** filter, then `start('Title')` |
+| [`src/sim/`](src/sim/) | Phaser-free groundwork for the new core: seeded `Rng`, `RunClock`, `FixedStep`. `tests/architecture.test.ts` rejects outside imports, browser globals and `Math.random` here |
+| [`src/view/layout.ts`](src/view/layout.ts) | `getLayout()`: logical width 720, height 1280–1600, safe-area insets in logical px |
+| [`src/view/viewport.ts`](src/view/viewport.ts) | Keeps the layout in step with the page; `lockRunHeight` for runs, `restartOnLayoutChange` for menus, `LAYOUT_CHANGED_EVENT` |
+| [`src/view/leaving.ts`](src/view/leaving.ts) | `whenPlayerLeaves`: tab hidden, blur, rotation, page closing |
+| [`src/util/ObjectPool.ts`](src/util/ObjectPool.ts) | Generic pool; used by bullets and damage numbers |
+| [`src/debug/`](src/debug/) | Debug links and overlay |
+| [`src/game/run/`](src/game/run/) | One run without Phaser: `RunContext` (clock + rng), `PlayerState`, `RunProgression` (boss queue), `RunEarnings`; `createRunSystems` builds everything |
+| [`src/game/ui/`](src/game/ui/) | `Hud`, pause / draft / end overlays, `UiLayer` helpers and `onTap` |
+| [`src/game/input/PlayerInput.ts`](src/game/input/PlayerInput.ts) | Keyboard and pointer during a run |
+| [`src/game/road.ts`](src/game/road.ts) | Static road drawing |
+| [`tests/`](tests/) | Vitest; `helpers/fakePhaser.ts` lets legacy systems run in Node |
+| [`src/scenes/BootScene.ts`](src/scenes/BootScene.ts) | First scene: preload shared images, then `Title` (or straight to `Game` with `?play=1`) |
 | [`src/game/assets.ts`](src/game/assets.ts) | Texture keys + `public/` URLs for preload |
-| [`src/game/constants.ts`](src/game/constants.ts) | `GAME_WIDTH`/`HEIGHT` (720×1280); road geometry; `PLAYER_Y`, `PLAYER_HALF_WIDTH`, **`PLAYER_DISPLAY_WIDTH`/`PLAYER_DISPLAY_HEIGHT`** (soldier sprite on-screen size); **no** player max HP / move speed (those live on `CharacterDefinition`) |
+| [`src/game/constants.ts`](src/game/constants.ts) | `GAME_WIDTH`, `gameHeight()`; road geometry; `playerY()`, `PLAYER_HALF_WIDTH`, `PLAYER_DISPLAY_*`. Anything depending on height is a function, because height varies |
 | [`src/scenes/TitleScene.ts`](src/scenes/TitleScene.ts) | Start menu (loadout carousels + instructions + Start Game) |
 | [`src/scenes/StoreScene.ts`](src/scenes/StoreScene.ts) | Meta upgrade store (Souls, respec arrows + slot rows per stat) |
 | [`src/game/characters/types.ts`](src/game/characters/types.ts) | `CharacterId`, `CharacterDefinition` |
@@ -60,19 +93,19 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | [`src/game/combat/damage.ts`](src/game/combat/damage.ts) | `applyFlatArmor`, `rollProjectileDamage` |
 | [`src/game/enemies/definitions.ts`](src/game/enemies/definitions.ts) | Enemy registry, trash waves, bosses, `getTrashEnemyIdForWave`, `getBossDefinitionForMinute`, `DEFAULT_SPAWN_ENEMY_ID` |
 | [`src/game/enemies/EnemyManager.ts`](src/game/enemies/EnemyManager.ts) | Spawn / move / scale / bullet hits; **no** off-screen despawn; trash spawn optional via `spawnEnemyId` + optional `trashSpawnFrequencyMult` on `EnemyUpdateOpts`; optional **lateral weave** on descent (`lateralWeaveHz` / `lateralWeaveAmplitudeT` on def); jumper evade on bullet hit; **`killEnemyAt`** emits **`ENEMY_KILLED_EVENT`** (+ `isBoss`) and **`BOSS_DEFEATED_EVENT`** for bosses |
-| [`src/game/random.ts`](src/game/random.ts) | Shared scheduling helper (`sampleNormalPositive`) for gates + chests |
+| [`src/game/random.ts`](src/game/random.ts) | Scheduling helper on the run's `Rng` (`sampleNormalPositive`) for gates + chests |
 | [`src/game/chests/ChestManager.ts`](src/game/chests/ChestManager.ts) | Chest spawn/movement; bullet damage; break callback |
 | [`src/game/powers/`](src/game/powers/) | `PowerId`, level tables [`definitions.ts`](src/game/powers/definitions.ts), [`PowerRuntime`](src/game/powers/PowerRuntime.ts) |
-| [`src/scenes/GameScene.ts`](src/scenes/GameScene.ts) | Lane view; character + weapon; **run timer & boss queue**; gates, chests, powers, draft / pause / **death / win** overlays; `GateManager` + `ChestManager` + `PowerRuntime` |
+| [`src/scenes/GameScene.ts`](src/scenes/GameScene.ts) | Thin wiring for a run: phase (`playing`, `paused`, `draft`, `revive`, `over`), update order, rewards, overlays |
 | [`src/game/weapons/types.ts`](src/game/weapons/types.ts) | `WeaponId`, `WeaponDefinition` (`projectileDamage`, `critMultiplier`, …) |
 | [`src/game/weapons/definitions.ts`](src/game/weapons/definitions.ts) | Weapon registry, `getWeapon`, `DEFAULT_WEAPON_ID` |
 | [`src/game/weapons/runtime.ts`](src/game/weapons/runtime.ts) | Automatic fire + crit roll at spawn |
-| [`src/game/weapons/projectiles.ts`](src/game/weapons/projectiles.ts) | Velocity bullets + `damage` payload per shot |
+| [`src/game/weapons/projectiles.ts`](src/game/weapons/projectiles.ts) | Pooled velocity bullets; pierce bookkeeping in `registerHit` |
 | [`public/assets/`](public/assets/) | Future sprites/UI; see [`public/assets/README.md`](public/assets/README.md) |
 | [`index.html`](index.html) | Mount `#app`; page CSS centers the canvas (`grid` + `place-items`) and uses `100dvh` min-height so the game stays visually centered in the browser |
 | [`STATS.md`](STATS.md) | Technical numeric summary: characters, enemies, weapons, powers (per level), gates, store/meta upgrades — **keep in sync** when tuning those systems |
 
-Internal resolution is **720×1280** (9:16); letterboxing on wide screens is expected. The host page centers the scaled canvas; pair layout tweaks with [`index.html`](index.html) if centering drifts.
+Internal resolution is **720 × 1280–1600**: tall phones get more road, wider screens are letterboxed. Height is fixed when a run starts and re-measured in menus. The host page centers the canvas.
 
 ---
 
@@ -80,7 +113,7 @@ Internal resolution is **720×1280** (9:16); letterboxing on wide screens is exp
 
 | Direction | Rule |
 |-----------|------|
-| **Outgoing bullet** | At spawn: `rollProjectileDamage(weapon.projectileDamage, character.critChance, weapon.critMultiplier)`. Stored on projectile as `damage`. |
+| **Outgoing bullet** | At spawn: `rollProjectileDamage(rng, weapon.projectileDamage, character.critChance, weapon.critMultiplier)`. Stored on projectile as `damage`. |
 | **Incoming touch** | **Damage shield** (if owned and charged) absorbs the hit — no armor math. Else `applyFlatArmor(enemy.attack, character.defense)` → at least **1** damage. |
 | **Bullet vs chest** | Subtracts projectile `damage` from chest HP (no armor). Chests resolve **before** enemies so pierce can continue. |
 | **Bullet vs enemy** | `applyFlatArmor(projectileDamage, enemy.defense)` → at least **1** HP lost per qualifying hit. |
@@ -94,6 +127,12 @@ Run/meta buffs later should extend the same helpers rather than duplicating form
 
 ## Conventions for contributors / agents
 
+- **Time:** gameplay reads `run.clock.nowMs` (or accumulates `delta`), never `scene.time.now`, `delayedCall` or a tween callback. Cosmetic effects may use scene time.
+- **Randomness:** gameplay rolls use the run's `Rng`. `Math.random` is for cosmetics and picking a seed only.
+- **Layout:** positions come from `getLayout()` / `gameHeight()`; keep HUD and buttons inside `safe`. Never cache a height at module load.
+- **Pools:** after `acquire()`, set every field you rely on; the object still carries its last life.
+- **Buttons:** use `onTap`, not raw `pointerup`, so lifting a steering thumb can't press something that just appeared.
+- **Removing while looping:** kills splice the enemy list, so damage by index goes highest first (`PowerRuntime.damageEnemies`).
 - **Combat:** keep **`applyFlatArmor`** and **`rollProjectileDamage`** in [`src/game/combat/damage.ts`](src/game/combat/damage.ts); don’t duplicate formulas in scenes.  
 - **Enemies:** new variant = extend `EnemyId` + `BY_ID` in `enemies/definitions.ts`. Tune **maxHealth**, **moveSpeed**, **defense**, **attack**, **`visual`**, optional **`tags`** / **`bossMinuteIndex`**, optional **`lateralWeaveHz`** + **`lateralWeaveAmplitudeT`** (serpentine descent; do not combine with `jumper` unless intentional). Boss palette: waves 1–4 bosses match trash colors with larger rects; boss 5 maroon/black. Trash spawn pacing vs wave tier: **`getTrashSpawnFrequencyMult`** / **`TRASH_SPAWN_FREQ_MULT_BY_WAVE`** in the same file (used by `GameScene` → `EnemyManager`).  
 - **Characters:** extend `CharacterId` + `BY_ID` in `characters/definitions.ts`. Tune **maxHealth**, **moveSpeed**, **defense**, **critChance** there — not in `constants.ts`.  
@@ -112,7 +151,6 @@ Run/meta buffs later should extend the same helpers rather than duplicating form
 ## Near-term backlog (not authoritative — confirm with `gun_and_run_game_summary.md`)
 
 - Forward scroll (world moves); richer waves/spawn tables; loot/currency on kill.  
-- Meta currency when chest breaks with all powers maxed.  
 - Optional: code-split Phaser (build warning).
 
 ---

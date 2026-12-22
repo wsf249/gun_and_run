@@ -27,7 +27,9 @@ Data from `EnemyDefinition` ([`enemies/types.ts`](src/game/enemies/types.ts)). *
 
 **Trash spawn pacing** ([`EnemyManager.ts`](src/game/enemies/EnemyManager.ts), mult from [`getTrashSpawnFrequencyMult`](src/game/enemies/definitions.ts)): between-spawn delay is `Uniform(0.72, 1.35) s / mult`. **`mult` is per-wave** (see `TRASH_SPAWN_FREQ_MULT_BY_WAVE` in definitions): wave 3 (bruiser) is **slower** than a linear ramp would be; waves **4–5** (jumper / sidewinder) are **faster**, so pressure rises every wave in the design table below.
 
-**Kill Souls** ([`rewards.ts`](src/game/meta/rewards.ts)): trash tiers pay **1–5** Souls by position in that wave list (Walker 1 … Sidewinder 5); bosses pay **`10 × bossMinuteIndex`**.
+**Kill Souls** ([`rewards.ts`](src/game/meta/rewards.ts)): trash tiers pay **1–5** Souls by position in that wave list (Walker 1 … Sidewinder 5); bosses pay **`10 × bossMinuteIndex`**. A chest or boss that would open a draft while every power is maxed pays **`MAXED_DRAFT_SOULS` = 25** instead. All amounts × `getSoulIncomeMult`, floored, at least 1.
+
+**Road length:** logical height is **1280–1600** by device shape, so on tall phones enemies, gates and chests travel up to 25% further at the same px/s before reaching the hero.
 
 | ID | Role | maxHealth | moveSpeed (px/s) | defense | attack | tags | bossMinute | lateral weave |
 |----|------|-----------|------------------|---------|--------|------|------------|----------------|
