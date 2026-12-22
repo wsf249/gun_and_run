@@ -4,6 +4,8 @@ This file is **handoff context for AI assistants and humans**. Update it when th
 
 **Last updated:** 2026-05-22
 
+> **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
+
 ---
 
 ## Product
