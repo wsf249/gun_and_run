@@ -7,7 +7,7 @@ Place final pixel art here. Phaser loads from stable keys defined in [`src/game/
 | File (suggested) | Use |
 |------------------|-----|
 | `hero_placeholder.png` | v0.01 optional; code may use shapes instead |
-| `hero_soldier.png` | **Soldier** (`starter`): loaded as `hero_soldier`; **NEAREST** filter for pixel art. **Anchor:** feet at **bottom-center** of the PNG; game places that point on `PLAYER_Y`. **On-screen size** is fixed in code (`PLAYER_DISPLAY_WIDTH` × `PLAYER_DISPLAY_HEIGHT` in [`src/game/constants.ts`](../../src/game/constants.ts)), not tied to file resolution — swap art without changing lane math. |
+| `hero_soldier.png` | **Soldier** (`starter`): loaded as `hero_soldier`; drawn with smooth filtering, stored at about twice the on-screen height (96 px tall). **Anchor:** feet at **bottom-center** of the PNG; game places that point on `playerY()`. **On-screen size** is fixed in code (`PLAYER_DISPLAY_WIDTH` × `PLAYER_DISPLAY_HEIGHT` in [`src/game/constants.ts`](../../src/game/constants.ts)), not tied to file resolution — swap art without changing lane math. |
 | `hero_soldier_walk.png` | **Soldier walk frame:** `hero_soldier_walk`; alternates with idle on a timer while movement keys / pointer-drag intent is active (see `SOLDIER_MOVE_TEXTURE_FLIP_MS`). |
 | `hero_sniper.png` | Sniper character |
 
