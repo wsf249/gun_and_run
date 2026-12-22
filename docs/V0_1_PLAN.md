@@ -133,8 +133,8 @@ Simulating every soldier with their own health, steering and gun is where mobs u
 | G1 | Gates come in pairs that span the road | Every gate moment is a forced choice, about every 7 seconds | v0.1 |
 | G2 | Four kinds of math | +N, −N, ×2, ÷2. Multiply gates are rare and usually sit beside a safe add | v0.1 |
 | G3 | Shoot to charge | Each hit raises an add or subtract gate, up to a cap. Red gates can turn green | v0.1 |
-| G4 | Gate director | Picks pairs from a budget based on run time and squad size, so a run can’t be ruined by luck alone | v0.1 |
-| G5 | Moving gates | Gates slide sideways later in a run | v0.1 |
+| G4 | Gate director | Picks pairs from a budget based on run time and squad size, so a run can’t be ruined by luck alone *(built: pack sizes lean the same way)* | v0.1 |
+| G5 | Moving gates | Gates slide sideways later in a run *(not in phase 1)* | v0.1 |
 | G6 | Guarded gates | A pack sits in front of the best option | v0.1 |
 | G7 | Today’s stat gates | Damage, fire rate and crit become powers or car upgrades. Repair comes from beating elites | Cut |
 | G8 | Three-way or mystery gates | Test pairs first | Later |
@@ -172,8 +172,8 @@ This mode should be the purest version of the ad game: all growth, no waiting, a
 
 1. **0:00** Start with 10 soldiers. A gate pair arrives about every 4 seconds.
 2. **0:10, 0:25, 0:40** Three quick crates. You get 3 slots, and powers start at level 2 so they matter at once.
-3. **0:50** A last ×2 gate, guarded by a large pack.
-4. **1:00** Your squad charges a line of barricades. Each one costs soldiers, and the further you break through, the higher your score.
+3. **0:50** A last ×2 gate, guarded by a large pack. *(Built: one more pair at 0:55, so the last ten seconds aren't empty.)*
+4. **1:00** Your squad charges a line of barricades. Each one costs soldiers, and the further you break through, the higher your score. *(Built: shooting can halve a line's cost, and a car with no soldiers left rams on with its health.)*
 
 Restart is one tap with no menus in between. Car upgrades are switched off, so a personal best is always about play.
 
@@ -320,7 +320,7 @@ Motion and feedback will improve the look more than detailed art. A scrolling ro
 | A2 | Scrolling world | Road texture, lane dashes, skid marks, wrecks, cacti and signs moving at different speeds | v0.1 |
 | A3 | Vehicles built from parts | Chassis, armor, wheels, weapon and shadow as separate layers. Upgrades show on the car. Soldiers and raiders share one run cycle in different colors and gear | v0.1 |
 | A4 | Cars that react | Lean into turns, bounce, recoil, smoke below half health, fire below a quarter | v0.1 |
-| A5 | Color rules | You are teal and white, enemies rust and red, gains green, warnings yellow. Nothing else may use those colors | v0.1 |
+| A5 | Color rules | You are teal and white, enemies rust and red, gains green, warnings yellow. Nothing else may use those colors *(built: crates and powers are purple)* | v0.1 |
 | A6 | Effects set | Muzzle flash, tracers, sparks, explosions, dust, fire, debris, tire tracks | v0.1 |
 | A7 | Lighting per road look | Heat haze by day, long shadows at dusk, headlights and lightning at night | v0.1 |
 | A8 | Rendered 3D-to-2D sprites | A richer look, but a slower pipeline to revise | Later |

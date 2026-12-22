@@ -11,6 +11,7 @@ input  ->  sim (plain TypeScript, no Phaser)  ->  state + events  ->  view (Phas
 - `src/sim/` holds all rules: squad, gates, packs, crates, powers, damage, run patterns, scoring. It never imports Phaser, touches the DOM, or calls `Math.random`, `Date` or `performance`. A test enforces this.
 - The sim advances with `step(dtMs, input)` and reports what happened as a list of plain events (`gatePassed`, `soldiersLost`, `crateBroken`). Sound, particles and shake listen to events. They never change rules.
 - `src/view/` draws the state and plays the events. It holds no rules and no tuning numbers.
+- `tools/balance/` holds bots that play the sim through the same input a player has. They import only from `src/sim`.
 - `src/scenes/` wires input, sim and view together. Keep scenes thin.
 
 This is what lets tests play thousands of runs without a browser, and lets art and rules be built side by side.
@@ -21,6 +22,8 @@ This is what lets tests play thousands of runs without a browser, and lets art a
 | --- | --- |
 | Time | One run clock. It stops when the run is paused, drafting or over. No rule reads `scene.time.now`. The sim uses fixed 1/60 s steps with a cap on catch-up |
 | Randomness | One seeded generator passed in. Same seed + same inputs = same run |
+| Road | The sim's road has one fixed length and width, in its own units. Screen height never reaches the sim; the view stretches the road to fit |
+| Frame time | A scene that steps the sim measures time from the `now` that Phaser passes to `update`, not from its smoothed `delta`, and skips anything past 100 ms |
 | Counts | Squad and packs are integers. Sprites are drawn to match and carry no health |
 | Content | Cars, powers, gates, enemies, patterns and modes are data tables with string ids. Adding one is a new row, plus behavior code only when it does something new |
 | Modes | Campaign, endless and sprint are config objects given to the same sim: length, pattern deck, difficulty curve, slots, scoring |

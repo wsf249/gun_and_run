@@ -2,7 +2,7 @@
 
 This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
 
-**Last updated:** 2026-12-22 (v0.1 phase 0). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); everything below describes the legacy game plus the new groundwork.
+**Last updated:** 2026-12-22 (v0.1 phase 1: the grey-box sprint is playable; next comes the owner's go/no-go). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
 
 > **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
 
@@ -13,6 +13,22 @@ This file is **handoff context for AI assistants and humans**. Update it when th
 - **Working title:** Gun and Run  
 - **Pitch:** 2D lane-based roguelite shooter (avenue-shooter movement + Vampire Survivors–style buildcraft). Full vision is in [`gun_and_run_game_summary.md`](gun_and_run_game_summary.md).  
 - **Shipping intent (long-term):** browser beta first; later Steam (Electron/Tauri) and mobile (e.g. Capacitor). Same web core.
+
+---
+
+## Sprint: the new core (v0.1 phase 1)
+
+A one-minute run in plain shapes: lead a squad through gate pairs, fight counted packs, shoot crates open for powers, charge the barricades. Title → **Sprint (new)** → `SprintScene` (`'Sprint'`). Numbers: [`STATS.md`](STATS.md#sprint-v01-core).
+
+- **Rules** live in [`src/sim/run/`](src/sim/run/); [`Run`](src/sim/run/Run.ts) is the only entry point: `step(dtMs, { targetX })`, `choose(cardIndex)`, readable parts (`squad`, `gates.list`, …) and `drainEvents()`. Same seed and calls = same run.
+- **Numbers** live in [`src/sim/content/`](src/sim/content/) (cars, powers, combat, patterns) and [`src/sim/modes/sprint.ts`](src/sim/modes/sprint.ts) (timeline, gate budget, finale, score). Another mode is another `ModeConfig`.
+- **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/sprint/Projection.ts) stretches it to the screen.
+- **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
+- **All soldier gains and losses** go through [`Soldiers`](src/sim/run/Soldiers.ts), all hits through [`Combat`](src/sim/run/Combat.ts).
+- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events. Everything uses one generated texture ([`sheet.ts`](src/view/sprint/sheet.ts)); [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs.
+- **Real seconds:** `SprintScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
+- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add behaviour to [`PowerEffects`](src/sim/run/PowerEffects.ts).
+- **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/).
 
 ---
 
@@ -43,7 +59,8 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | `npm run build`| `tsc --noEmit` + production build|
 | `npm run preview` | Serve `dist/`                 |
 | `npm test`     | Vitest unit tests (`tests/`), no browser |
-| `npm run smoke`| Plays the built `dist/` in headless Chromium at phone size; run `npm run build` first. Uses a **globally** installed Playwright (not a dependency; not run in CI) |
+| `npm run balance` | Four bots play 300 sprints each (about 20 s) and print squad, damage, crate and score tables; `-- 100` for fewer |
+| `npm run smoke`| Plays the built `dist/` in headless Chromium at phone size, including one whole sprint at high speed; run `npm run build` first. Uses a **globally** installed Playwright (not a dependency; not run in CI) |
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs `npm ci`, tests and build on every push and pull request.
 
@@ -55,15 +72,16 @@ Read once from the URL by [`src/debug/debugParams.ts`](src/debug/debugParams.ts)
 
 | Parameter | Effect |
 |-----------|--------|
-| `play=1` | Skip the title and start a run |
+| `play=1` / `play=sprint` | Skip the title and start a classic run / a sprint |
 | `seed=7` | Seed for every run on this page (0–4294967295) |
 | `t=170` or `t=2:50` | Start time, up to 5:00; bosses due before it count as beaten |
 | `char=ranger`, `weapon=shotgun` | Loadout (`CharacterId`, `WeaponId`) |
-| `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1 |
-| `god=1` | Hits cost no health |
+| `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1. Sprint: `powers=tesla_coil:3,recruiter`, level 1–3, at most 3 |
+| `squad=40` | Sprint only: starting soldiers, 0–60. Without it a late start gets the size the mode intends by then |
+| `god=1` | Hits cost no health (soldiers still fall) |
 | `debug=1` | FPS, object count and last seed overlay; also sets `window.__game` |
 
-Runs using `t`, `powers` or `god` never write to the save.
+Runs using `t`, `powers`, `squad` or `god` never write to the save. In a sprint, `t=60` goes straight to the charge: `/?play=sprint&t=60&squad=45`.
 
 ---
 
@@ -72,7 +90,11 @@ Runs using `t`, `powers` or `god` never write to the save.
 | Path | Role |
 |------|------|
 | [`src/main.ts`](src/main.ts) | Phaser bootstrap, scale (`FIT` + `NO_CENTER`), scene list (`Boot` → `Title` → …) |
-| [`src/sim/`](src/sim/) | Phaser-free groundwork for the new core: seeded `Rng`, `RunClock`, `FixedStep`. `tests/architecture.test.ts` rejects outside imports, browser globals and `Math.random` here |
+| [`src/sim/`](src/sim/) | The new core, Phaser-free: `run/`, `content/`, `modes/`, plus seeded `Rng`, `RunClock`, `FixedStep`. `tests/architecture.test.ts` rejects outside imports, browser globals and `Math.random` here |
+| [`src/view/sprint/`](src/view/sprint/) | Everything the sprint draws: road, crowds, gates, HUD, cards, end screen |
+| [`src/view/input/DragSteering.ts`](src/view/input/DragSteering.ts) | Relative drag and keys; gives the sim a target x |
+| [`src/scenes/SprintScene.ts`](src/scenes/SprintScene.ts) | Wires input, sim and view; phases `playing`, `paused`, `draft`, `over` |
+| [`tools/balance/`](tools/balance/) | Bots and report behind `npm run balance`; also used by the soak tests |
 | [`src/view/layout.ts`](src/view/layout.ts) | `getLayout()`: logical width 720, height 1280–1600, safe-area insets in logical px |
 | [`src/view/viewport.ts`](src/view/viewport.ts) | Keeps the layout in step with the page; `lockRunHeight` for runs, `restartOnLayoutChange` for menus, `LAYOUT_CHANGED_EVENT` |
 | [`src/view/leaving.ts`](src/view/leaving.ts) | `whenPlayerLeaves`: tab hidden, blur, rotation, page closing |

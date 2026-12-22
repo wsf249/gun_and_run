@@ -278,3 +278,61 @@ Allocations are **per character**, **per weapon**, or **global**. Effective run 
 | chestCadencePurchases | 26 | chest spawn delay mult **−0.048** (`max(0.52, 1 - 0.048 × n)`) | **10** |
 
 Persisted meta: [`save.ts`](src/game/meta/save.ts) — schema **v2**; migrates legacy **`dollars` → `souls`** and **`dollarIncomePurchases` → `soulIncomePurchases`** on load.
+
+---
+
+## Sprint (v0.1 core)
+
+**Sources:** [`src/sim/content/`](src/sim/content/), [`src/sim/modes/sprint.ts`](src/sim/modes/sprint.ts). Curves are straight lines between the points given. Check changes with `npm run balance`.
+
+### Squad and car
+
+| What | Value |
+|------|-------|
+| Soldiers | Start 10, cap 60 |
+| Squad fire | 2.175 damage/s per soldier (40 ≈ the car), 6 volleys/s in 3 streams, 5 from 25 soldiers |
+| Overdrive | Fire rate ×1.6 for 0.13 s per soldier over the cap, up to 6 s |
+| Rustbucket | 100 health, 2 barrels × 8 volleys/s × 5.44 = 87 damage/s, +2 on add gates |
+| Road speed | 235 units/s; 420 in the charge. Sight 1040, gun range 940 |
+
+### Enemies and crates
+
+| What | Value |
+|------|-------|
+| Raider | 22 health; runs 45/s faster than the road, chases sideways at 130/s within 600 |
+| Clash | One for one over 0.5 s (at least 14 trades/s); an unblocked raider costs the car 3 health |
+| Pack size | 10 at 0:00, 20 at 0:16, 30 at 0:24, 36 at 0:35, 30 at 0:39, 34 at 0:48, 60 at 0:51, 40 at 0:55; × pattern size (0.45–1.4) × ±10% × lean 0.5–1.45 (square root of squad / intended squad) |
+| Rammer | 230 → 420 health, 1.5 s warning, crushes 8 soldiers, 25 car damage if the car is in the lane; destroying it repairs 20 |
+| Crate | 300 / 460 / 580 health; unbroken it costs 5 soldiers, or 15 car health with none left |
+
+### Gates
+
+| What | Value |
+|------|-------|
+| Add | 3 → 8 over 50 s, × budget 0.6–1.6 ((intended / actual squad)^0.75) × ±15%; the lesser add is 30% of it |
+| Subtract | 4 → 12, ±20% |
+| Charging | 40 → 80 damage per point; adds rise by up to 3, subtracts up to the same number positive |
+| ×2 | At most one before the last, and only for squads up to 28; otherwise a larger add |
+| ÷2 | Rounds up |
+| Intended squad | 10 at 0:00, 18 at 0:12, 32 at 0:30, 40 at 0:50 |
+
+### Powers (levels 1 / 2 / 3; the sprint starts them at 2, 3 slots)
+
+| Power | Numbers |
+|-------|---------|
+| Recruiter | +1 soldier per 8 / 5 / 3 kills; level 3: +10 per vehicle |
+| Field Medic | 20 / 35 / 45% of soldiers lost to packs, rammers and crates return after 0.9 s; level 3: red gates take half |
+| Last Stand | Each fallen soldier deals 16 / 26 / 36 in a radius of 130 / 150 / 210; level 3 halts raiders for 0.9 s |
+| War Drums | Squad fire rate +1 / 1.8 / 2.6% per soldier; level 3: Overdrive lasts twice as long |
+| Tesla Coil | 2 × 34 every 1.5 s / 3 × 44 every 1.2 s / 4 × 54 every 1.1 s with a 0.5 s stun |
+| Mortar Crew | 80 every 2.6 s / 115 every 2.2 s / 3 × 90 every 2.2 s |
+| Gate Jammer | Charging ×1.5 / 2 / 2.5, cap +3 / 5 / 8; level 3 can turn ×2 into ×3 |
+| Extra Barrel | +1 / 2 / 4 barrels at 70% damage |
+
+With nothing left to raise, cards offer +8 soldiers or a full repair.
+
+### Charge and score
+
+15 lines, 250 units apart, costing 3, 5, 7 … 31 soldiers. 30 damage takes one off a line, down to half its cost. Without soldiers the car pays 12 health per point.
+
+Score = 10 per second (up to 1:00) + 5 per raider + 100 per rammer + 100 per crate + 300 per line, counting the paid share of the line that held.
