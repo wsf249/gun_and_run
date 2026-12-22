@@ -210,7 +210,8 @@ export class RunView {
     const x = this.projection.x(event.x, 0);
     const y = this.projection.carY;
     const color = good ? COLORS.good : COLORS.bad;
-    effects.number(x, y - 130, gateLabel(event.value), good ? COLORS.goodLight : 0xfca5a5, multiplied ? 170 : 120, 850, 120);
+    // Over the squad itself, so it never covers what is coming next.
+    effects.number(x, y - 30, gateLabel(event.value), good ? COLORS.goodLight : 0xfca5a5, multiplied ? 170 : 120, 650, 60);
     effects.ring(x, y, multiplied ? 300 : 190, color, 420);
     effects.burst(x, y, multiplied ? 34 : 16, color, multiplied ? 900 : 600, 0.8);
     if (multiplied) {

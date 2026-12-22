@@ -19,6 +19,11 @@ const DRAFT_DELAY_MS = 380;
 const END_DELAY_MS = 1300;
 /** Longest frame that still plays in real time; a longer stall is skipped, not fast-forwarded. */
 const MAX_FRAME_MS = 100;
+/** First-time players only: when each hint shows, and what it says. */
+const HINTS: readonly (readonly [number, string])[] = [
+  [0, 'Drag to steer'],
+  [4500, 'Shots raise gates'],
+];
 const HINT_MS = 3000;
 
 type Phase = 'playing' | 'paused' | 'draft' | 'over';
@@ -39,6 +44,7 @@ export class SprintScene extends Phaser.Scene {
   private cardKeys: readonly Phaser.Input.Keyboard.Key[] = [];
   /** Counts down to the panel for a draft or the end; null once it is showing. */
   private panelInMs: number | null = null;
+  private hintsLeft: (readonly [number, string])[] = [];
   private lastFrameAt: number | null = null;
 
   constructor() {
@@ -78,7 +84,7 @@ export class SprintScene extends Phaser.Scene {
     const { ESC, ONE, TWO, THREE } = Phaser.Input.Keyboard.KeyCodes;
     this.pauseKey = this.input.keyboard!.addKey(ESC);
     this.cardKeys = [ONE, TWO, THREE].map((code) => this.input.keyboard!.addKey(code));
-    if (loadMeta().sprint.bestScore === 0) this.hud.showHint('Drag to steer', HINT_MS);
+    this.hintsLeft = loadMeta().sprint.bestScore === 0 ? [...HINTS] : [];
 
     this.game.events.on(LAYOUT_CHANGED_EVENT, this.hud.applyLayout, this.hud);
     whenPlayerLeaves(this, () => this.pauseRun());
@@ -106,6 +112,9 @@ export class SprintScene extends Phaser.Scene {
   }
 
   private play(dtMs: number): void {
+    if (this.hintsLeft.length > 0 && this.run.timeMs >= this.hintsLeft[0]![0]) {
+      this.hud.showHint(this.hintsLeft.shift()![1], HINT_MS);
+    }
     this.steering.updateKeys(dtMs);
     const { targetX } = this.steering;
     this.stepper.advance(this.view.takeFreeze(dtMs), (stepMs) => this.run.step(stepMs, { targetX }));

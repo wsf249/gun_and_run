@@ -4,6 +4,7 @@ import type { Run } from '../../sim/run/Run';
 import { UI_FONT, onTap } from '../../game/ui/UiLayer';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { COLORS, DEPTH } from './palette';
+import { Projection } from './Projection';
 import { ensureSheet } from './sheet';
 import { addFill, type Sprite } from './sprites';
 
@@ -56,7 +57,7 @@ export class SprintHud {
     }
     this.clock = text(BAR_LEFT - 56, 34, 30, '#ffffff');
     this.slots = text(LOGICAL_WIDTH / 2, 70, 22, '#ddd6fe');
-    this.banner = text(LOGICAL_WIDTH / 2, 128, 60, '#ffffff').setVisible(false);
+    this.banner = text(LOGICAL_WIDTH / 2, new Projection().carY + 290, 60, '#ffffff').setVisible(false);
     this.hint = text(LOGICAL_WIDTH / 2, getLayout().height - getLayout().safe.bottom - 70, 38, '#ffffff');
 
     const button = scene.add
@@ -69,7 +70,7 @@ export class SprintHud {
       addFill(scene, COLORS.white, DEPTH.hud).setPosition(LOGICAL_WIDTH - 50 + dx, 44).setDisplaySize(9, 34).setScrollFactor(0),
     );
     this.pauseParts = [button, ...stripes];
-    this.all.push(this.clock, this.slots, this.banner, button, ...stripes);
+    this.all.push(this.clock, this.slots, button, ...stripes);
     this.applyLayout();
   }
 
@@ -86,7 +87,7 @@ export class SprintHud {
     }
   }
 
-  /** One or two words at the top edge, clear of the gates and lines being read below. */
+  /** One or two words behind the squad, so the road ahead stays clear. */
   announce(words: string, lifeMs: number): void {
     this.bannerMs = lifeMs;
     this.banner.setText(words).setVisible(true).setAlpha(1);

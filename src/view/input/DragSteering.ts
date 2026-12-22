@@ -16,8 +16,6 @@ export class DragSteering {
   private finger: { readonly id: number; lastX: number } | null = null;
   private readonly left: readonly Phaser.Input.Keyboard.Key[];
   private readonly right: readonly Phaser.Input.Keyboard.Key[];
-  /** Set once the player has steered at all, to retire the hint. */
-  hasSteered = false;
 
   constructor(scene: Phaser.Scene) {
     const key = (code: number): Phaser.Input.Keyboard.Key => scene.input.keyboard!.addKey(code);
@@ -58,7 +56,6 @@ export class DragSteering {
   }
 
   private steerBy(distance: number): void {
-    if (distance !== 0) this.hasSteered = true;
     this.target = clampToRoad(this.target + distance);
   }
 }

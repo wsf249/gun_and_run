@@ -62,11 +62,13 @@ class PanelView {
       scale: number;
       value: GateValue;
       charge: number | null;
+      /** Fades a passed gate out before it slides under the squad's number. */
+      fade: number;
       mood: 'plain' | 'aimed' | 'dimmed' | 'taken' | 'missed';
     },
     dtMs: number,
   ): void {
-    const { x, y, scale, value, charge, mood } = look;
+    const { x, y, scale, value, charge, fade, mood } = look;
     this.pulseMs = Math.max(0, this.pulseMs - dtMs);
     this.flashMs = Math.max(0, this.flashMs - dtMs);
     const width = (ROAD_HALF_WIDTH - 6) * scale;
@@ -79,12 +81,12 @@ class PanelView {
       .setPosition(x, y)
       .setDisplaySize(width, height)
       .setTint(this.flashMs > 0 ? COLORS.white : color)
-      .setAlpha(alpha);
+      .setAlpha(alpha * fade);
     this.rim
       .setPosition(x, y - height / 2)
       .setDisplaySize(width, POST * (mood === 'aimed' ? 1.5 : 1) * scale)
       .setTint(mood === 'aimed' ? COLORS.white : color)
-      .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.3 : 1);
+      .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.3 * fade : 1);
 
     const showCharge = charge !== null && mood !== 'taken' && mood !== 'missed';
     const barWidth = width * 0.8;
@@ -105,7 +107,7 @@ class PanelView {
     this.label
       .setPosition(x, y - 7 * scale)
       .setScale(((base / LABEL_SIZE) * scale * pop) || 0.01)
-      .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.45 : 1);
+      .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.6 * fade : 1);
   }
 }
 
@@ -174,6 +176,7 @@ export class GateViews {
           scale,
           value: this.gates.valueOf(panel),
           charge: this.gates.chargeOf(panel),
+          fade: Math.max(0, Math.min(1, 1 + (z + 50) / 90)),
           mood: pair.taken !== null ? (mine ? 'taken' : 'missed') : aimed ? (mine ? 'aimed' : 'dimmed') : 'plain',
         },
         this.dtMs,
