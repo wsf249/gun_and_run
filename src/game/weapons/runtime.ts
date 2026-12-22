@@ -1,6 +1,7 @@
 import type { WeaponDefinition } from './types';
 import { rollProjectileDamage } from '../combat/damage';
-import { ProjectileManager } from './projectiles';
+import type { RunContext } from '../run/RunContext';
+import type { ProjectileManager } from './projectiles';
 
 export type AimTarget = { x: number; y: number };
 
@@ -73,6 +74,7 @@ export class WeaponRuntime {
   constructor(
     private readonly def: WeaponDefinition,
     private readonly projectiles: ProjectileManager,
+    private readonly run: RunContext,
   ) {
     if (this.def.fireMode === 'burst') {
       this.burstShotsPending = this.def.burstSize ?? 3;
@@ -222,7 +224,7 @@ export class WeaponRuntime {
       const speed = this.def.projectileSpeed;
       const vx = Math.cos(theta) * speed;
       const vy = Math.sin(theta) * speed;
-      const damage = rollProjectileDamage(dmgEach, critChance, critMult);
+      const damage = rollProjectileDamage(this.run.rng, dmgEach, critChance, critMult);
       this.projectiles.spawn(
         muzzleX,
         muzzleY,

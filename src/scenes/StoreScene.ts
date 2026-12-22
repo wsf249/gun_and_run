@@ -1,9 +1,7 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../game/constants';
+import { GAME_WIDTH } from '../game/constants';
 import { ALL_CHARACTER_IDS } from '../game/characters/definitions';
-import type { CharacterId } from '../game/characters/types';
 import { ALL_WEAPON_IDS } from '../game/weapons/definitions';
-import type { WeaponId } from '../game/weapons/types';
 import { getEffectiveCharacter, getEffectiveWeapon } from '../game/meta/effective';
 import {
   canDecrementCharacter,
@@ -32,25 +30,20 @@ import {
   type WeaponUpgradeStat,
 } from '../game/meta/purchases';
 import { loadMeta, saveMeta, type MetaState } from '../game/meta/save';
-import type { GameSceneInitData } from './GameScene';
+import { resolveLoadout, type Loadout } from '../game/run/loadout';
+import { onTap } from '../game/ui/UiLayer';
+import { getLayout } from '../view/layout';
+import { restartOnLayoutChange } from '../view/viewport';
 
 const SCENE_KEY = 'Store';
 const FONT = 'system-ui, Segoe UI, sans-serif';
-
-export type StoreSceneData = GameSceneInitData;
-
-function isCharacterId(value: string): value is CharacterId {
-  return (ALL_CHARACTER_IDS as readonly string[]).includes(value);
-}
-
-function isWeaponId(value: string): value is WeaponId {
-  return (ALL_WEAPON_IDS as readonly string[]).includes(value);
-}
 
 export class StoreScene extends Phaser.Scene {
   private meta!: MetaState;
   private characterIndex = 0;
   private weaponIndex = 0;
+  /** Rows are laid out from here, below any notch. */
+  private top = 0;
   private moneyText!: Phaser.GameObjects.Text;
   private dynamicRoot!: Phaser.GameObjects.Container;
 
@@ -58,27 +51,21 @@ export class StoreScene extends Phaser.Scene {
     super(SCENE_KEY);
   }
 
-  init(data?: StoreSceneData): void {
-    if (data?.characterId !== undefined && isCharacterId(data.characterId)) {
-      const i = ALL_CHARACTER_IDS.indexOf(data.characterId);
-      this.characterIndex = i >= 0 ? i : 0;
-    } else {
-      this.characterIndex = 0;
-    }
-    if (data?.weaponId !== undefined && isWeaponId(data.weaponId)) {
-      const j = ALL_WEAPON_IDS.indexOf(data.weaponId);
-      this.weaponIndex = j >= 0 ? j : 0;
-    } else {
-      this.weaponIndex = 0;
-    }
+  init(data?: Partial<Loadout>): void {
+    const { characterId, weaponId } = resolveLoadout(data);
+    this.characterIndex = ALL_CHARACTER_IDS.indexOf(characterId);
+    this.weaponIndex = ALL_WEAPON_IDS.indexOf(weaponId);
   }
 
   create(): void {
+    restartOnLayoutChange(this, () => this.selectedLoadout());
+    const { height, safe } = getLayout();
+    this.top = safe.top;
     this.meta = loadMeta();
     this.cameras.main.setBackgroundColor(0x0f0f14);
 
     this.add
-      .text(GAME_WIDTH / 2, 28, 'Store', {
+      .text(GAME_WIDTH / 2, this.top + 28, 'Store', {
         fontFamily: FONT,
         fontSize: '40px',
         color: '#f2f4f8',
@@ -87,7 +74,7 @@ export class StoreScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.moneyText = this.add
-      .text(GAME_WIDTH / 2, 68, '', {
+      .text(GAME_WIDTH / 2, this.top + 68, '', {
         fontFamily: FONT,
         fontSize: '22px',
         color: '#86efac',
@@ -97,27 +84,27 @@ export class StoreScene extends Phaser.Scene {
     this.dynamicRoot = this.add.container(0, 0);
 
     const cx = GAME_WIDTH / 2;
-    this.makeCarouselArrow(cx - 208, 118, '◀', () => {
+    this.makeCarouselArrow(cx - 208, this.top + 118, '◀', () => {
       this.characterIndex =
         (this.characterIndex - 1 + ALL_CHARACTER_IDS.length) % ALL_CHARACTER_IDS.length;
       this.rebuildDynamic();
     });
-    this.makeCarouselArrow(cx + 208, 118, '▶', () => {
+    this.makeCarouselArrow(cx + 208, this.top + 118, '▶', () => {
       this.characterIndex = (this.characterIndex + 1) % ALL_CHARACTER_IDS.length;
       this.rebuildDynamic();
     });
 
-    this.makeCarouselArrow(cx - 208, 458, '◀', () => {
+    this.makeCarouselArrow(cx - 208, this.top + 458, '◀', () => {
       this.weaponIndex = (this.weaponIndex - 1 + ALL_WEAPON_IDS.length) % ALL_WEAPON_IDS.length;
       this.rebuildDynamic();
     });
-    this.makeCarouselArrow(cx + 208, 458, '▶', () => {
+    this.makeCarouselArrow(cx + 208, this.top + 458, '▶', () => {
       this.weaponIndex = (this.weaponIndex + 1) % ALL_WEAPON_IDS.length;
       this.rebuildDynamic();
     });
 
     this.add
-      .text(cx, 92, 'Character upgrades', {
+      .text(cx, this.top + 92, 'Character upgrades', {
         fontFamily: FONT,
         fontSize: '18px',
         color: '#8b95a8',
@@ -125,7 +112,7 @@ export class StoreScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(cx, 432, 'Weapon upgrades', {
+      .text(cx, this.top + 432, 'Weapon upgrades', {
         fontFamily: FONT,
         fontSize: '18px',
         color: '#8b95a8',
@@ -133,14 +120,14 @@ export class StoreScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(cx, 752, 'General upgrades', {
+      .text(cx, this.top + 752, 'General upgrades', {
         fontFamily: FONT,
         fontSize: '18px',
         color: '#8b95a8',
       })
       .setOrigin(0.5);
 
-    const backY = GAME_HEIGHT - 52;
+    const backY = height - safe.bottom - 52;
     const backW = 300;
     const backH = 64;
     const backBtn = this.add
@@ -154,7 +141,7 @@ export class StoreScene extends Phaser.Scene {
         color: '#f8fafc',
       })
       .setOrigin(0.5);
-    backBtn.on('pointerup', () => this.goTitle());
+    onTap(backBtn, () => this.goTitle());
     backBtn.on('pointerover', () => backBtn.setFillStyle(0x3d4f63, 1));
     backBtn.on('pointerout', () => backBtn.setFillStyle(0x334155, 1));
 
@@ -162,10 +149,14 @@ export class StoreScene extends Phaser.Scene {
   }
 
   private goTitle(): void {
-    this.scene.start('Title', {
-      characterId: ALL_CHARACTER_IDS[this.characterIndex],
-      weaponId: ALL_WEAPON_IDS[this.weaponIndex],
-    });
+    this.scene.start('Title', this.selectedLoadout());
+  }
+
+  private selectedLoadout(): Loadout {
+    return {
+      characterId: ALL_CHARACTER_IDS[this.characterIndex]!,
+      weaponId: ALL_WEAPON_IDS[this.weaponIndex]!,
+    };
   }
 
   private rebuildDynamic(): void {
@@ -178,7 +169,7 @@ export class StoreScene extends Phaser.Scene {
     const wEff = getEffectiveWeapon(wid, this.meta);
 
     const nameC = this.add
-      .text(GAME_WIDTH / 2, 118, cEff.displayName, {
+      .text(GAME_WIDTH / 2, this.top + 118, cEff.displayName, {
         fontFamily: FONT,
         fontSize: '22px',
         color: '#f2f4f8',
@@ -188,7 +179,7 @@ export class StoreScene extends Phaser.Scene {
     this.dynamicRoot.add(nameC);
 
     const nameW = this.add
-      .text(GAME_WIDTH / 2, 458, wEff.displayName, {
+      .text(GAME_WIDTH / 2, this.top + 458, wEff.displayName, {
         fontFamily: FONT,
         fontSize: '22px',
         color: '#f2f4f8',
@@ -197,7 +188,7 @@ export class StoreScene extends Phaser.Scene {
       .setOrigin(0.5);
     this.dynamicRoot.add(nameW);
 
-    let y = 148;
+    let y = this.top + 148;
     const rowH = 38;
     const addCharRow = (label: string, stat: CharacterUpgradeStat): void => {
       const level = getCharacterUpgradeLevel(this.meta, cid, stat);
@@ -233,7 +224,7 @@ export class StoreScene extends Phaser.Scene {
     addCharRow(`Armor ${cEff.defense} (+1)`, 'defensePurchases');
     addCharRow(`Crit ${Math.round(cEff.critChance * 100)}% (+2%)`, 'critChancePurchases');
 
-    y = 488;
+    y = this.top + 488;
     const addWRow = (label: string, stat: WeaponUpgradeStat): void => {
       const level = getWeaponUpgradeLevel(this.meta, wid, stat);
       const cap = getWeaponUpgradeCap(stat) ?? 10;
@@ -272,7 +263,7 @@ export class StoreScene extends Phaser.Scene {
     addWRow(`Crit mult ×${wEff.critMultiplier.toFixed(2)} (+0.06)`, 'critMultPurchases');
     addWRow(`Pierce ${wEff.pierceCount} (+1, max +2)`, 'piercePurchases');
 
-    y = 782;
+    y = this.top + 782;
     const addGRow = (label: string, stat: GlobalUpgradeStat): void => {
       const level = getGlobalUpgradeLevel(this.meta, stat);
       const cap = getGlobalUpgradeCap(stat) ?? 10;
@@ -388,7 +379,7 @@ export class StoreScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     if (enabled) {
-      hit.on('pointerup', onClick);
+      onTap(hit, onClick);
       hit.on('pointerover', () => label.setColor('#f2f4f8'));
       hit.on('pointerout', () => label.setColor('#c5cdd8'));
     } else {
@@ -412,7 +403,7 @@ export class StoreScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    hit.on('pointerup', onClick);
+    onTap(hit, onClick);
     hit.on('pointerover', () => label.setColor('#f2f4f8'));
     hit.on('pointerout', () => label.setColor('#c5cdd8'));
   }

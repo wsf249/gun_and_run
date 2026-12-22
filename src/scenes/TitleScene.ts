@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../game/constants';
+import { GAME_WIDTH } from '../game/constants';
 import { ALL_CHARACTER_IDS } from '../game/characters/definitions';
 import type { CharacterDefinition, CharacterId } from '../game/characters/types';
 import { ALL_WEAPON_IDS } from '../game/weapons/definitions';
@@ -19,7 +19,10 @@ import {
   getWeaponUpgradeLevel,
 } from '../game/meta/purchases';
 import { loadMeta, type MetaState } from '../game/meta/save';
-import type { GameSceneInitData } from './GameScene';
+import { resolveLoadout, type Loadout } from '../game/run/loadout';
+import { onTap } from '../game/ui/UiLayer';
+import { getLayout } from '../view/layout';
+import { restartOnLayoutChange } from '../view/viewport';
 
 const SCENE_KEY = 'Title';
 
@@ -41,20 +44,13 @@ const TIER_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
   lineSpacing: 2,
 };
 
-const INSTRUCTIONS =
-  'HOW TO PLAY\n' +
-  '\n' +
-  'Move: A/D, arrow keys, or pointer drag. Your hero auto-fires; aim assist favors enemies near the bottom.\n' +
-  '\n' +
-  'Each minute the in-game clock spawns a boss — normal enemy spawns pause until it dies, but gates and chests keep coming. Beat all five bosses to win. Bosses 1–4 open a power draft.\n' +
-  '\n' +
-  'Gates float down lanes; pass through one for a single bonus. Gold chests take bullet damage — breaking one opens a paused power draft. Keys 1–3 pick a row, R rerolls (3 rerolls per run).\n' +
-  '\n' +
-  'Powers include lane beams (Kamahaha briefly roots you), lightning chains, Time stone slows on-screen enemies, Soul feast heals on kills, and Thorns when contact costs HP.\n' +
-  '\n' +
-  'Kills earn Souls (top-right). Reallocate them in the Store anytime — arrows adjust levels; refunds are instant.\n' +
-  '\n' +
-  'Pause: top-left button or ESC.';
+const INSTRUCTIONS = [
+  'Move with A/D, arrow keys or by dragging. Your hero fires automatically.',
+  'A boss arrives every minute. Beat all five to win.',
+  'Drive through gates for a bonus. Shoot gold chests open for a choice of three powers.',
+  'Kills earn Souls. Spend them in the Store; refunds are free.',
+  'Pause with the top-left button or ESC. In a draft: keys 1–3 pick, R rerolls.',
+].join('\n\n');
 
 function formatCharacterStatBlock(c: CharacterDefinition): string {
   const critPct = Math.round(c.critChance * 100);
@@ -118,14 +114,6 @@ function formatTitleGlobalTiers(meta: MetaState): string {
   ].join(' · ');
 }
 
-function isCharacterId(value: string): value is CharacterId {
-  return (ALL_CHARACTER_IDS as readonly string[]).includes(value);
-}
-
-function isWeaponId(value: string): value is WeaponId {
-  return (ALL_WEAPON_IDS as readonly string[]).includes(value);
-}
-
 export class TitleScene extends Phaser.Scene {
   private spaceKey!: Phaser.Input.Keyboard.Key;
   private enterKey!: Phaser.Input.Keyboard.Key;
@@ -136,73 +124,61 @@ export class TitleScene extends Phaser.Scene {
     super(SCENE_KEY);
   }
 
-  init(data?: GameSceneInitData): void {
-    if (data?.characterId !== undefined && isCharacterId(data.characterId)) {
-      const i = ALL_CHARACTER_IDS.indexOf(data.characterId);
-      this.characterIndex = i >= 0 ? i : 0;
-    }
-    if (data?.weaponId !== undefined && isWeaponId(data.weaponId)) {
-      const j = ALL_WEAPON_IDS.indexOf(data.weaponId);
-      this.weaponIndex = j >= 0 ? j : 0;
-    }
+  init(data?: Partial<Loadout>): void {
+    const { characterId, weaponId } = resolveLoadout(data);
+    this.characterIndex = ALL_CHARACTER_IDS.indexOf(characterId);
+    this.weaponIndex = ALL_WEAPON_IDS.indexOf(weaponId);
   }
 
   create(): void {
+    restartOnLayoutChange(this, () => this.selectedLoadout());
     const meta = loadMeta();
     this.cameras.main.setBackgroundColor(0x0f0f14);
 
+    const { height, safe } = getLayout();
+    const cx = GAME_WIDTH / 2;
+    const wrap = { width: GAME_WIDTH - 48 };
+    // Fixed-size blocks stacked from the top; tall screens spread the slack above and below.
+    const buttonsY = height - safe.bottom - 120;
+    const blockH = 960;
+    const top = safe.top + 40 + Math.max(0, (buttonsY - 60 - safe.top - 40 - blockH) / 2);
+    const heading = (y: number, label: string): void => {
+      this.add
+        .text(cx, y, label, { fontFamily: FONT, fontSize: '20px', color: '#8b95a8' })
+        .setOrigin(0.5, 0);
+    };
+    const carouselName = (y: number): Phaser.GameObjects.Text =>
+      this.add
+        .text(cx, y, '', { fontFamily: FONT, fontSize: '26px', color: '#f2f4f8', fontStyle: 'bold' })
+        .setOrigin(0.5);
+
     this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.1, 'Gun and Run', {
+      .text(cx, top + 32, 'Gun and Run', {
         fontFamily: FONT,
         fontSize: '52px',
         color: '#f2f4f8',
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-
+    heading(top + 74, 'v0.02 browser beta');
     this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.135, 'v0.02 browser beta', {
+      .text(cx, top + 106, `Souls ${meta.souls}`, {
         fontFamily: FONT,
-        fontSize: '20px',
-        color: '#8b95a8',
-      })
-      .setOrigin(0.5);
-
-    const cx = GAME_WIDTH / 2;
-
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.152, `Souls ${meta.souls}`, {
-        fontFamily: FONT,
-        fontSize: '20px',
+        fontSize: '22px',
         color: '#86efac',
       })
-      .setOrigin(0.5);
-
-    this.add
-      .text(cx, GAME_HEIGHT * 0.178, 'Character', {
-        fontFamily: FONT,
-        fontSize: '20px',
-        color: '#8b95a8',
-      })
-      .setOrigin(0.5);
-
-    const characterNameText = this.add
-      .text(cx, GAME_HEIGHT * 0.208, '', {
-        fontFamily: FONT,
-        fontSize: '26px',
-        color: '#f2f4f8',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-
-    const characterStatsText = this.add
-      .text(cx, GAME_HEIGHT * 0.234, '', STAT_STYLE)
       .setOrigin(0.5, 0);
 
+    const characterY = top + 164;
+    heading(characterY, 'Character');
+    const characterNameText = carouselName(characterY + 50);
+    const characterStatsText = this.add
+      .text(cx, characterY + 78, '', STAT_STYLE)
+      .setOrigin(0.5, 0);
     const characterTierText = this.add
-      .text(cx, GAME_HEIGHT * 0.272, '', TIER_STYLE)
+      .text(cx, characterY + 128, '', TIER_STYLE)
       .setOrigin(0.5, 0)
-      .setWordWrapWidth(GAME_WIDTH - 48);
+      .setWordWrapWidth(wrap.width);
 
     const refreshCharacterRow = (): void => {
       const id = ALL_CHARACTER_IDS[this.characterIndex]!;
@@ -213,44 +189,26 @@ export class TitleScene extends Phaser.Scene {
     };
     refreshCharacterRow();
 
-    this.makeCarouselArrow(cx - 234, GAME_HEIGHT * 0.208, '◀', () => {
+    this.makeCarouselArrow(cx - 234, characterY + 50, '◀', () => {
       this.characterIndex =
         (this.characterIndex - 1 + ALL_CHARACTER_IDS.length) % ALL_CHARACTER_IDS.length;
       refreshCharacterRow();
     });
-    this.makeCarouselArrow(cx + 234, GAME_HEIGHT * 0.208, '▶', () => {
+    this.makeCarouselArrow(cx + 234, characterY + 50, '▶', () => {
       this.characterIndex = (this.characterIndex + 1) % ALL_CHARACTER_IDS.length;
       refreshCharacterRow();
     });
 
-    this.add
-      .text(cx, GAME_HEIGHT * 0.302, 'Weapon', {
-        fontFamily: FONT,
-        fontSize: '20px',
-        color: '#8b95a8',
-      })
-      .setOrigin(0.5);
-
-    const weaponNameText = this.add
-      .text(cx, GAME_HEIGHT * 0.328, '', {
-        fontFamily: FONT,
-        fontSize: '26px',
-        color: '#f2f4f8',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-
+    const weaponY = characterY + 176;
+    heading(weaponY, 'Weapon');
+    const weaponNameText = carouselName(weaponY + 50);
     const weaponStatsText = this.add
-      .text(cx, GAME_HEIGHT * 0.356, '', {
-        ...STAT_STYLE,
-        wordWrap: { width: GAME_WIDTH - 56 },
-      })
+      .text(cx, weaponY + 78, '', { ...STAT_STYLE, wordWrap: wrap })
       .setOrigin(0.5, 0);
-
     const weaponTierText = this.add
-      .text(cx, GAME_HEIGHT * 0.398, '', TIER_STYLE)
+      .text(cx, weaponY + 152, '', TIER_STYLE)
       .setOrigin(0.5, 0)
-      .setWordWrapWidth(GAME_WIDTH - 48);
+      .setWordWrapWidth(wrap.width);
 
     const refreshWeaponRow = (): void => {
       const id = ALL_WEAPON_IDS[this.weaponIndex]!;
@@ -261,48 +219,38 @@ export class TitleScene extends Phaser.Scene {
     };
     refreshWeaponRow();
 
-    this.makeCarouselArrow(cx - 234, GAME_HEIGHT * 0.328, '◀', () => {
-      this.weaponIndex =
-        (this.weaponIndex - 1 + ALL_WEAPON_IDS.length) % ALL_WEAPON_IDS.length;
+    this.makeCarouselArrow(cx - 234, weaponY + 50, '◀', () => {
+      this.weaponIndex = (this.weaponIndex - 1 + ALL_WEAPON_IDS.length) % ALL_WEAPON_IDS.length;
       refreshWeaponRow();
     });
-    this.makeCarouselArrow(cx + 234, GAME_HEIGHT * 0.328, '▶', () => {
+    this.makeCarouselArrow(cx + 234, weaponY + 50, '▶', () => {
       this.weaponIndex = (this.weaponIndex + 1) % ALL_WEAPON_IDS.length;
       refreshWeaponRow();
     });
 
     this.add
-      .text(cx, GAME_HEIGHT * 0.432, formatTitleGlobalTiers(meta), {
-        ...TIER_STYLE,
-        wordWrap: { width: GAME_WIDTH - 48 },
-      })
+      .text(cx, weaponY + 196, formatTitleGlobalTiers(meta), { ...TIER_STYLE, wordWrap: wrap })
       .setOrigin(0.5, 0);
 
+    const helpY = weaponY + 248;
+    heading(helpY, 'How to play');
     this.add
-      .text(cx, GAME_HEIGHT * 0.458, INSTRUCTIONS, {
+      .text(cx, helpY + 40, INSTRUCTIONS, {
         fontFamily: FONT,
         fontSize: '19px',
         color: '#c5cdd8',
         align: 'center',
-        wordWrap: { width: GAME_WIDTH - 48 },
+        wordWrap: wrap,
         lineSpacing: 4,
       })
       .setOrigin(0.5, 0);
 
-    const startY = GAME_HEIGHT * 0.9;
+    const startY = buttonsY;
     const goPlay = (): void => {
-      const payload: GameSceneInitData = {
-        characterId: ALL_CHARACTER_IDS[this.characterIndex],
-        weaponId: ALL_WEAPON_IDS[this.weaponIndex],
-      };
-      this.scene.start('Game', payload);
+      this.scene.start('Game', this.selectedLoadout());
     };
-
     const goStore = (): void => {
-      this.scene.start('Store', {
-        characterId: ALL_CHARACTER_IDS[this.characterIndex],
-        weaponId: ALL_WEAPON_IDS[this.weaponIndex],
-      });
+      this.scene.start('Store', this.selectedLoadout());
     };
 
     const startW = 292;
@@ -333,7 +281,7 @@ export class TitleScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    startBtn.on('pointerup', goPlay);
+    onTap(startBtn, goPlay);
     startBtn.on('pointerover', () => startBtn.setFillStyle(0xff5a75, 1));
     startBtn.on('pointerout', () => startBtn.setFillStyle(0xe94560, 1));
 
@@ -349,7 +297,7 @@ export class TitleScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    storeBtn.on('pointerup', goStore);
+    onTap(storeBtn, goStore);
     storeBtn.on('pointerover', () => storeBtn.setFillStyle(0x4c3d8f, 1));
     storeBtn.on('pointerout', () => storeBtn.setFillStyle(0x3b2f6b, 1));
 
@@ -357,7 +305,7 @@ export class TitleScene extends Phaser.Scene {
     this.enterKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
 
     this.add
-      .text(cx, GAME_HEIGHT * 0.94, 'Start Game: tap or Enter / Space · Store: tap', {
+      .text(cx, startY + 58, 'Start Game: tap or Enter / Space · Store: tap', {
         fontFamily: FONT,
         fontSize: '17px',
         color: '#5c6575',
@@ -389,17 +337,21 @@ export class TitleScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5);
-    hit.on('pointerup', onClick);
+    onTap(hit, onClick);
     hit.on('pointerover', () => label.setColor('#f2f4f8'));
     hit.on('pointerout', () => label.setColor('#c5cdd8'));
   }
 
+  private selectedLoadout(): Loadout {
+    return {
+      characterId: ALL_CHARACTER_IDS[this.characterIndex]!,
+      weaponId: ALL_WEAPON_IDS[this.weaponIndex]!,
+    };
+  }
+
   update(): void {
     if (Phaser.Input.Keyboard.JustDown(this.spaceKey) || Phaser.Input.Keyboard.JustDown(this.enterKey)) {
-      this.scene.start('Game', {
-        characterId: ALL_CHARACTER_IDS[this.characterIndex],
-        weaponId: ALL_WEAPON_IDS[this.weaponIndex],
-      });
+      this.scene.start('Game', this.selectedLoadout());
     }
   }
 }

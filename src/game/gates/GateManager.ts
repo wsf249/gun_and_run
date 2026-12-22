@@ -1,15 +1,16 @@
 import Phaser from 'phaser';
 import {
-  GAME_HEIGHT,
   GAME_WIDTH,
   ROAD_TOP_Y,
   enemyPerspectiveScale,
+  gameHeight,
   roadHalfWidthAlongPerspective,
 } from '../constants';
 import { ALL_GATE_IDS, getGate } from './definitions';
 import { sampleNormalPositive } from '../random';
+import type { RunContext } from '../run/RunContext';
 import { createGateVisual, type GateVisual } from './GateVisual';
-import type { GateDefinition, GateId } from './types';
+import type { GateDefinition } from './types';
 
 /** Next spawn delay: normal μ=10s, σ=5s, ≥ min. */
 const SPAWN_DELAY_MEAN_MS = 10_000;
@@ -27,7 +28,7 @@ const DESPAWN_BELOW_PX = 220;
  * 1. Spawn at Y above the viewport (`spawnY < ROAD_TOP_Y`), centered on a lane at that depth.
  * 2. Each frame: move down `def.descendSpeed` px/s; X tracks lane center:
  *    `x = GAME_WIDTH/2 + lateralT * roadHalfWidthAlongPerspective(y)`.
- * 3. Despawn when `y > GAME_HEIGHT + DESPAWN_BELOW_PX`.
+ * 3. Despawn when `y > gameHeight() + DESPAWN_BELOW_PX`.
  */
 
 /** Lane centers as fraction of road half-width at current Y. */
@@ -57,6 +58,7 @@ export class GateManager {
 
   constructor(
     private readonly scene: Phaser.Scene,
+    private readonly run: RunContext,
     private readonly handlers: GateEffectHandlers,
   ) {
     this.nextSpawnInMs = FIRST_GATE_DELAY_MS;
@@ -88,7 +90,7 @@ export class GateManager {
       sprite.x = cx + g.lateralT * half;
       sprite.setScale(enemyPerspectiveScale(sprite.y));
 
-      if (sprite.y > GAME_HEIGHT + DESPAWN_BELOW_PX) {
+      if (sprite.y > gameHeight() + DESPAWN_BELOW_PX) {
         sprite.destroy(true);
         this.active.splice(i, 1);
         continue;
@@ -148,13 +150,10 @@ export class GateManager {
   }
 
   private spawnGate(): void {
-    const rollIdx = Phaser.Math.Between(0, ALL_GATE_IDS.length - 1);
-    const id = ALL_GATE_IDS[rollIdx] as GateId;
-    const def = getGate(id);
-    const laneIdx = Phaser.Math.Between(0, 2) as 0 | 1 | 2;
-    const lateralT = LANE_LATERAL_T[laneIdx];
+    const def = getGate(this.run.rng.pick(ALL_GATE_IDS));
+    const lateralT = this.run.rng.pick(LANE_LATERAL_T);
 
-    const spawnY = ROAD_TOP_Y - Phaser.Math.FloatBetween(72, 220);
+    const spawnY = ROAD_TOP_Y - this.run.rng.float(72, 220);
     const cx = GAME_WIDTH / 2;
     const x = cx + lateralT * roadHalfWidthAlongPerspective(spawnY);
 
@@ -171,6 +170,7 @@ export class GateManager {
 
   private rollNextSpawnDelay(): void {
     this.nextSpawnInMs = sampleNormalPositive(
+      this.run.rng,
       SPAWN_DELAY_MEAN_MS,
       SPAWN_DELAY_STD_MS,
       SPAWN_DELAY_MIN_MS,

@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './game/constants';
+import { installDebugOverlay } from './debug/debugOverlay';
+import { getDebugParams } from './debug/debugParams';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { StoreScene } from './scenes/StoreScene';
 import { TitleScene } from './scenes/TitleScene';
+import { initLayout, watchViewport } from './view/viewport';
+
+const { width, height } = initLayout();
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'app',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
   backgroundColor: '#0f0f14',
   scale: {
     mode: Phaser.Scale.FIT,
@@ -21,8 +23,8 @@ const config: Phaser.Types.Core.GameConfig = {
      * pointer/hit-area math against the rendered button positions.
      */
     autoCenter: Phaser.Scale.NO_CENTER,
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
+    width,
+    height,
     /** Keep input aligned when the window resizes (dvh / zoom / devtools). */
     resizeInterval: 100,
   },
@@ -34,6 +36,7 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(config);
-window.addEventListener('resize', () => {
-  game.scale.refresh();
-});
+watchViewport(game);
+if (getDebugParams().overlay) {
+  installDebugOverlay(game);
+}

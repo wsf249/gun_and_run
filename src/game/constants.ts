@@ -1,6 +1,11 @@
-/** Internal game resolution (9:16). Scale.FIT letterboxes on wide viewports. */
-export const GAME_WIDTH = 720;
-export const GAME_HEIGHT = 1280;
+import { LOGICAL_WIDTH, getLayout } from '../view/layout';
+
+export const GAME_WIDTH = LOGICAL_WIDTH;
+
+/** Logical canvas height: 1280–1600 by device shape, fixed for the length of a run. */
+export function gameHeight(): number {
+  return getLayout().height;
+}
 
 /** Road trapezoid half-widths (centered). Bottom = full screen width; top ≈ 50% screen width. */
 export const ROAD_HALF_WIDTH_BOTTOM = GAME_WIDTH / 2;
@@ -9,10 +14,14 @@ export const ROAD_HALF_WIDTH_TOP = GAME_WIDTH * 0.25;
 
 /** Road spans full viewport height (no separate sky band). */
 export const ROAD_TOP_Y = 0;
-export const ROAD_BOTTOM_Y = GAME_HEIGHT;
+export function roadBottomY(): number {
+  return gameHeight();
+}
 
 /** Player anchor Y (feet line). */
-export const PLAYER_Y = ROAD_BOTTOM_Y - 24;
+export function playerY(): number {
+  return roadBottomY() - 24;
+}
 
 /** Player hitbox half-width (lane clamp + touch overlap vs `PLAYER_DISPLAY_*`). */
 export const PLAYER_HALF_WIDTH = 28;
@@ -40,7 +49,7 @@ export function roadHalfWidthAtBottom(): number {
  * Half-width of the road at a given Y (linear interpolation top→bottom).
  */
 export function roadHalfWidthAtY(y: number): number {
-  const span = ROAD_BOTTOM_Y - ROAD_TOP_Y;
+  const span = roadVerticalSpan();
   const t = span <= 0 ? 1 : Math.min(1, Math.max(0, (y - ROAD_TOP_Y) / span));
   return ROAD_HALF_WIDTH_TOP + t * (ROAD_HALF_WIDTH_BOTTOM - ROAD_HALF_WIDTH_TOP);
 }
@@ -49,7 +58,7 @@ export function roadHalfWidthAtY(y: number): number {
  * Road half-width at Y with extrapolation above the horizon (spawn band) and cap at bottom.
  */
 export function roadHalfWidthAlongPerspective(y: number): number {
-  const span = ROAD_BOTTOM_Y - ROAD_TOP_Y;
+  const span = roadVerticalSpan();
   const rawT = (y - ROAD_TOP_Y) / span;
   const t = Math.min(1, Math.max(-0.45, rawT));
   return ROAD_HALF_WIDTH_TOP + t * (ROAD_HALF_WIDTH_BOTTOM - ROAD_HALF_WIDTH_TOP);
@@ -61,19 +70,19 @@ export function enemyPerspectiveScale(y: number): number {
   return Math.max(0.12, w / ROAD_HALF_WIDTH_TOP);
 }
 
-export const PLAYER_HIT_INVULN_MS = 650;
-
 /** Full vertical span of the road (for percentage bands). */
-export const ROAD_VERTICAL_SPAN = ROAD_BOTTOM_Y - ROAD_TOP_Y;
+function roadVerticalSpan(): number {
+  return roadBottomY() - ROAD_TOP_Y;
+}
 
 /** Enemies at or below this Y switch to chasing the player (bottom 10% of road). */
 export function enemyChaseThresholdY(): number {
-  return ROAD_BOTTOM_Y - 0.1 * ROAD_VERTICAL_SPAN;
+  return roadBottomY() - 0.1 * roadVerticalSpan();
 }
 
 /** Aim-assist only considers enemies with `y >=` this (bottom 15% of road). */
 export function aimAssistBandMinY(): number {
-  return ROAD_BOTTOM_Y - 0.15 * ROAD_VERTICAL_SPAN;
+  return roadBottomY() - 0.15 * roadVerticalSpan();
 }
 
 /** Horizontal pursuit speed when swarming (px/s). */

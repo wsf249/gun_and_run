@@ -1,21 +1,22 @@
 import Phaser from 'phaser';
 import {
-  GAME_HEIGHT,
   GAME_WIDTH,
   PLAYER_HALF_WIDTH,
   ROAD_TOP_Y,
   enemyChaseThresholdY,
+  gameHeight,
   roadHalfWidthAtY,
 } from '../constants';
 import { applyFlatArmor } from '../combat/damage';
-import { spawnEnemyDamageNumber } from '../fx/damageNumbers';
+import type { DamageNumbers } from '../fx/damageNumbers';
+import type { RunContext } from '../run/RunContext';
 import {
   ENEMY_KILLED_EVENT,
   type ActiveEnemyInstance,
   type EnemyKilledPayload,
   type EnemyManager,
 } from '../enemies/EnemyManager';
-import { ALL_POWER_IDS, getPower, getPowerStatsAtLevel } from './definitions';
+import { ALL_POWER_IDS, MAX_POWER_LEVEL, getPower, getPowerStatsAtLevel } from './definitions';
 import type { LightningStats, PowerId } from './types';
 
 /** Sky strike + chain segments; cleared after `lightningBoltUntilMs`. */
@@ -130,7 +131,9 @@ export class PowerRuntime {
 
   constructor(
     private readonly scene: Phaser.Scene,
+    private readonly run: RunContext,
     private readonly enemyManager: EnemyManager,
+    private readonly damageNumbers: DamageNumbers,
     opts?: PowerRuntimeOptions,
   ) {
     this.rerollsRemaining = opts?.initialRerolls ?? 3;
@@ -187,24 +190,17 @@ export class PowerRuntime {
         hit.push(i);
       }
     }
-    hit.sort((a, b) => b - a);
-    for (const idx of hit) {
-      this.applyPowerDamageToEnemy(idx, raw, true);
-    }
+    this.damageEnemies(hit, raw);
   }
 
   hasDraftPool(): boolean {
-    return ALL_POWER_IDS.some((id) => this.levels[id] < 5);
+    return ALL_POWER_IDS.some((id) => this.levels[id] < MAX_POWER_LEVEL);
   }
 
   /** Distinct powers below max level; up to `max` entries. */
   sampleDraftOptions(max: number): PowerId[] {
-    const pool = ALL_POWER_IDS.filter((id) => this.levels[id] < 5);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Phaser.Math.Between(0, i);
-      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-    }
-    return pool.slice(0, Math.min(max, pool.length));
+    const pool = ALL_POWER_IDS.filter((id) => this.levels[id] < MAX_POWER_LEVEL);
+    return this.run.rng.shuffle(pool).slice(0, max);
   }
 
   /**
@@ -215,7 +211,7 @@ export class PowerRuntime {
    */
   incrementPower(id: PowerId): void {
     const prev = this.levels[id];
-    if (prev >= 5) return;
+    if (prev >= MAX_POWER_LEVEL) return;
     this.levels[id] = prev + 1;
 
     if (id === 'damage_shield') {
@@ -289,7 +285,7 @@ export class PowerRuntime {
     }
     const row = getPowerStatsAtLevel('kamahaha_wave', lv);
     const st = row.stats;
-    const now = this.scene.time.now;
+    const now = this.run.clock.nowMs;
 
     if (this.kamahahaFirstPickPending) {
       this.kamahahaFirstPickPending = false;
@@ -338,7 +334,7 @@ export class PowerRuntime {
     const left = this.kamahahaBeamAnchorX - beamHalfWidthPx;
     const right = this.kamahahaBeamAnchorX + beamHalfWidthPx;
     const top = ROAD_TOP_Y + 4;
-    const bottom = GAME_HEIGHT - 2;
+    const bottom = gameHeight() - 2;
     const active = this.enemyManager.getActive();
     const hit: number[] = [];
     for (let i = 0; i < active.length; i++) {
@@ -346,10 +342,7 @@ export class PowerRuntime {
       const overlap = !(b.right < left || b.left > right || b.bottom < top || b.top > bottom);
       if (overlap) hit.push(i);
     }
-    hit.sort((a, b) => b - a);
-    for (const idx of hit) {
-      this.applyPowerDamageToEnemy(idx, damagePerTick, true);
-    }
+    this.damageEnemies(hit, damagePerTick);
   }
 
   private updateLightning(deltaMs: number): void {
@@ -389,14 +382,14 @@ export class PowerRuntime {
       const hitX = e.sprite.x;
       const hitY = e.sprite.y;
       poly.push({ x: hitX, y: hitY });
-      this.applyPowerDamageToEnemy(idx, st.damagePerHop, true);
+      this.applyPowerDamageToEnemy(idx, st.damagePerHop);
       curX = hitX;
       curY = hitY;
     }
 
     if (poly.length >= 2) {
       this.lightningBoltPolyline = poly;
-      this.lightningBoltUntilMs = this.scene.time.now + LIGHTNING_BOLT_VISIBLE_MS;
+      this.lightningBoltUntilMs = this.run.clock.nowMs + LIGHTNING_BOLT_VISIBLE_MS;
     }
   }
 
@@ -407,16 +400,16 @@ export class PowerRuntime {
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const y = active[i]!.sprite.y;
-      const w = 0.35 + 0.65 * Phaser.Math.Clamp((y - ROAD_TOP_Y) / (GAME_HEIGHT - ROAD_TOP_Y), 0, 1);
+      const w = 0.35 + 0.65 * Phaser.Math.Clamp((y - ROAD_TOP_Y) / (gameHeight() - ROAD_TOP_Y), 0, 1);
       weights.push(w);
       sum += w;
     }
-    let r = Math.random() * sum;
+    let r = this.run.rng.float(0, sum);
     for (let i = 0; i < n; i++) {
       r -= weights[i]!;
       if (r <= 0) return i;
     }
-    return Phaser.Math.Between(0, n - 1);
+    return n - 1;
   }
 
   private resolveEnemyIndexBySprite(
@@ -465,13 +458,13 @@ export class PowerRuntime {
     this.timeStoneAccumMs += deltaMs;
     if (this.timeStoneAccumMs < st.pulseIntervalMs) return;
     this.timeStoneAccumMs -= st.pulseIntervalMs;
-    const now = this.scene.time.now;
+    const now = this.run.clock.nowMs;
     const until = now + st.slowDurationMs;
     const mult = st.slowMoveMult;
     for (const e of this.enemyManager.getActive()) {
       const b = e.sprite.getBounds();
       const onScreen =
-        b.right > 0 && b.left < GAME_WIDTH && b.bottom > 0 && b.top < GAME_HEIGHT;
+        b.right > 0 && b.left < GAME_WIDTH && b.bottom > 0 && b.top < gameHeight();
       if (onScreen) {
         e.slowUntilMs = until;
         e.slowMoveMult = mult;
@@ -523,9 +516,7 @@ export class PowerRuntime {
           hit.push(i);
         }
       }
-      for (const idx of hit) {
-        this.applyPowerDamageToEnemy(idx, stats.damagePerTick, true);
-      }
+      this.damageEnemies(hit, stats.damagePerTick);
     }
   }
 
@@ -539,7 +530,7 @@ export class PowerRuntime {
       this.firewallAccumMs -= stats.tickIntervalMs;
 
       const bandTop = firewallBandTopY(stats.extendAboveChasePx);
-      const bandBottom = GAME_HEIGHT - 6;
+      const bandBottom = gameHeight() - 6;
 
       const active = this.enemyManager.getActive();
       const hit: number[] = [];
@@ -549,10 +540,7 @@ export class PowerRuntime {
           hit.push(i);
         }
       }
-      hit.sort((a, b) => b - a);
-      for (const idx of hit) {
-        this.applyPowerDamageToEnemy(idx, stats.damagePerTick, true);
-      }
+      this.damageEnemies(hit, stats.damagePerTick);
     }
   }
 
@@ -561,7 +549,7 @@ export class PowerRuntime {
     if (lvl <= 0 || p.isBoss) return;
     const row = getPowerStatsAtLevel('martyrdom', lvl);
     const stats = row.stats;
-    if (Math.random() >= stats.procChance) return;
+    if (!this.run.rng.chance(stats.procChance)) return;
 
     const sprite = this.scene.add.rectangle(p.worldX, p.worldY, 26, 26, 0xff6b35);
     sprite.setStrokeStyle(2, 0xffddaa, 1);
@@ -575,7 +563,7 @@ export class PowerRuntime {
   }
 
   private updateMines(deltaMs: number): void {
-    const pulseT = this.scene.time.now / 180;
+    const pulseT = this.run.clock.nowMs / 180;
     for (let i = this.mines.length - 1; i >= 0; i--) {
       const m = this.mines[i]!;
       const s = 1 + 0.12 * Math.sin(pulseT + i * 0.7);
@@ -609,42 +597,30 @@ export class PowerRuntime {
           hit.push(j);
         }
       }
-      hit.sort((a, b) => b - a);
-      for (const idx of hit) {
-        this.applyPowerDamageToEnemy(idx, dmg, true);
-      }
+      this.damageEnemies(hit, dmg);
     }
   }
 
-  private applyPowerDamageToEnemy(index: number, rawDamage: number, showHitFx: boolean): void {
-    const active = this.enemyManager.getActive();
-    const e = active[index];
+  /** Highest index first: a kill splices the list, which would shift every later index. */
+  private damageEnemies(indexes: readonly number[], rawDamage: number): void {
+    for (const index of [...indexes].sort((a, b) => b - a)) {
+      this.applyPowerDamageToEnemy(index, rawDamage);
+    }
+  }
+
+  private applyPowerDamageToEnemy(index: number, rawDamage: number): void {
+    const e = this.enemyManager.getActive()[index];
     if (e === undefined) return;
     let dealt = applyFlatArmor(rawDamage, e.def.defense);
     if (e.bossMinuteIndex !== null) {
       dealt = Math.max(1, Math.floor(dealt * this.bossOutgoingDamageMult));
     }
     e.hp -= dealt;
-    if (dealt > 0) {
-      const s = e.sprite;
-      spawnEnemyDamageNumber(this.scene, s.x, s.y - s.height * 0.25, dealt, 'power');
-    }
-    if (showHitFx && dealt > 0) {
-      this.flashEnemyPowerHit(e.sprite);
-    }
+    this.damageNumbers.show(e.sprite.x, e.sprite.y - e.sprite.height * 0.25, dealt, 'power');
+    this.enemyManager.flashHit(e);
     if (e.hp <= 0) {
       this.enemyManager.killEnemyAt(index, 'power');
     }
-  }
-
-  private flashEnemyPowerHit(sprite: Phaser.GameObjects.Rectangle): void {
-    const orig = sprite.fillColor;
-    sprite.setFillStyle(0xffffff);
-    this.scene.time.delayedCall(90, () => {
-      if (sprite.active) {
-        sprite.setFillStyle(orig);
-      }
-    });
   }
 
   /** Matches playable road trapezoid between chase line and bottom. */
@@ -680,7 +656,7 @@ export class PowerRuntime {
   private redrawPowerFx(playerX: number, playerY: number): void {
     const g = this.fx;
     g.clear();
-    const t = this.scene.time.now;
+    const t = this.run.clock.nowMs;
 
     const auraLv = this.levels.damage_aura;
     if (auraLv > 0) {
@@ -698,7 +674,7 @@ export class PowerRuntime {
     if (fwLv > 0) {
       const fwRow = getPowerStatsAtLevel('fire_wall', fwLv);
       const bandTop = firewallBandTopY(fwRow.stats.extendAboveChasePx);
-      const bandBottom = GAME_HEIGHT - 6;
+      const bandBottom = gameHeight() - 6;
       const flicker = 0.075 + 0.035 * Math.sin(t / 400);
       const edgeA = 0.38 + 0.12 * Math.sin(t / 320);
       this.drawFirewallRoadTrapezoid(g, bandTop, bandBottom, flicker, edgeA);
@@ -724,7 +700,7 @@ export class PowerRuntime {
       } else if (this.kamahahaPhase === 'beam') {
         const left = this.kamahahaBeamAnchorX - hw;
         const w = hw * 2;
-        const h = GAME_HEIGHT - ROAD_TOP_Y - 6;
+        const h = gameHeight() - ROAD_TOP_Y - 6;
         g.fillStyle(0x3399ff, 0.45);
         g.fillRect(left, ROAD_TOP_Y + 4, w, h);
         g.lineStyle(3, 0xaaeeff, 0.85);

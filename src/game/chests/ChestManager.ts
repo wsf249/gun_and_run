@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
 import {
-  GAME_HEIGHT,
   GAME_WIDTH,
   ROAD_TOP_Y,
   enemyPerspectiveScale,
+  gameHeight,
   roadHalfWidthAlongPerspective,
 } from '../constants';
 import { sampleNormalPositive } from '../random';
+import type { RunContext } from '../run/RunContext';
 import type { ProjectileManager } from '../weapons/projectiles';
 
 /** Next chest spawn: normal μ=20s, σ=5s, ≥ min. */
@@ -42,6 +43,7 @@ export class ChestManager {
 
   constructor(
     private readonly scene: Phaser.Scene,
+    private readonly run: RunContext,
     private readonly options: ChestManagerOptions,
     opts?: { spawnDelayMult?: number },
   ) {
@@ -78,7 +80,7 @@ export class ChestManager {
       root.x = cx + c.lateralT * half;
       root.setScale(enemyPerspectiveScale(root.y));
 
-      if (root.y > GAME_HEIGHT + DESPAWN_BELOW_PX) {
+      if (root.y > gameHeight() + DESPAWN_BELOW_PX) {
         root.destroy();
         this.active.splice(i, 1);
       }
@@ -91,39 +93,20 @@ export class ChestManager {
   tryDamageFromBullets(projectiles: ProjectileManager): void {
     const bullets = projectiles.getBullets();
     for (let i = bullets.length - 1; i >= 0; i--) {
-      const bullet = bullets[i];
-      const bb = bullet.getBounds();
-      const dmgRaw = bullet.getData('damage');
-      const damage = typeof dmgRaw === 'number' && !Number.isNaN(dmgRaw) ? dmgRaw : 0;
+      const bullet = bullets[i]!;
+      const bb = bullet.sprite.getBounds();
 
       for (let j = this.active.length - 1; j >= 0; j--) {
-        const chest = this.active[j];
-        if (!Phaser.Geom.Rectangle.Overlaps(bb, chest.root.getBounds())) {
+        const chest = this.active[j]!;
+        if (
+          bullet.alreadyHit.has(chest) ||
+          !Phaser.Geom.Rectangle.Overlaps(bb, chest.root.getBounds())
+        ) {
           continue;
         }
 
-        let pierceHit = bullet.getData('pierceHitChests') as
-          | Set<Phaser.GameObjects.GameObject>
-          | undefined;
-        if (pierceHit === undefined) {
-          pierceHit = new Set();
-          bullet.setData('pierceHitChests', pierceHit);
-        }
-        if (pierceHit.has(chest.root)) {
-          continue;
-        }
-        pierceHit.add(chest.root);
-
-        chest.hp -= damage;
-
-        let pierceRemRaw = bullet.getData('pierceRemaining');
-        let pierceRem =
-          typeof pierceRemRaw === 'number' && !Number.isNaN(pierceRemRaw) ? pierceRemRaw : 1;
-        pierceRem -= 1;
-        bullet.setData('pierceRemaining', pierceRem);
-        if (pierceRem <= 0) {
-          projectiles.removeBulletAt(i);
-        }
+        chest.hp -= bullet.damage;
+        projectiles.registerHit(i, chest);
 
         if (chest.hp <= 0) {
           chest.root.destroy();
@@ -136,10 +119,9 @@ export class ChestManager {
   }
 
   private spawnChest(): void {
-    const laneIdx = Phaser.Math.Between(0, 2) as 0 | 1 | 2;
-    const lateralT = LANE_LATERAL_T[laneIdx];
+    const lateralT = this.run.rng.pick(LANE_LATERAL_T);
 
-    const spawnY = ROAD_TOP_Y - Phaser.Math.FloatBetween(72, 220);
+    const spawnY = ROAD_TOP_Y - this.run.rng.float(72, 220);
     const cx = GAME_WIDTH / 2;
     const x = cx + lateralT * roadHalfWidthAlongPerspective(spawnY);
 
@@ -160,7 +142,12 @@ export class ChestManager {
   }
 
   private rollNextSpawnDelay(): void {
-    const raw = sampleNormalPositive(SPAWN_DELAY_MEAN_MS, SPAWN_DELAY_STD_MS, SPAWN_DELAY_MIN_MS);
+    const raw = sampleNormalPositive(
+      this.run.rng,
+      SPAWN_DELAY_MEAN_MS,
+      SPAWN_DELAY_STD_MS,
+      SPAWN_DELAY_MIN_MS,
+    );
     this.nextSpawnInMs = Math.max(SPAWN_DELAY_MIN_MS, Math.floor(raw * this.spawnDelayMult));
   }
 }
