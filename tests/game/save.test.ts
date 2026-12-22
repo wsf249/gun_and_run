@@ -14,6 +14,7 @@ import {
   META_STORAGE_KEY,
   createDefaultMeta,
   loadMeta,
+  recordSprintScore,
   saveMeta,
 } from '../../src/game/meta/save';
 import { RunEarnings } from '../../src/game/run/RunEarnings';
@@ -54,6 +55,23 @@ describe('save', () => {
     '{"souls":-5,"character":{"starter":"x"},"global":{"rerollPurchases":{}}}',
   ])('damaged data loads as an empty save: %s', (raw) => {
     expect(load(raw)).toEqual(createDefaultMeta());
+  });
+
+  it('keeps everything from saves made before sprints existed', () => {
+    const meta = load('{"schemaVersion":2,"souls":321,"character":{"ranger":{"maxHealthPurchases":2}}}');
+    expect(meta.souls).toBe(321);
+    expect(meta.character.ranger?.maxHealthPurchases).toBe(2);
+    expect(meta.sprint).toEqual({ bestScore: 0 });
+  });
+
+  it('records only better sprint scores and leaves the rest of the save alone', () => {
+    load('{"souls":50}');
+    expect(recordSprintScore(900)).toEqual({ best: 900, isNewBest: true });
+    expect(recordSprintScore(900)).toEqual({ best: 900, isNewBest: false });
+    expect(recordSprintScore(400)).toEqual({ best: 900, isNewBest: false });
+    expect(loadMeta()).toMatchObject({ souls: 50, sprint: { bestScore: 900 } });
+    expect(load('{"sprint":{"bestScore":"x"}}').sprint.bestScore).toBe(0);
+    expect(load('{"sprint":{"bestScore":1e99}}').sprint.bestScore).toBe(999_999);
   });
 
   it('clamps levels, ignores unknown ids and survives absurd numbers', () => {

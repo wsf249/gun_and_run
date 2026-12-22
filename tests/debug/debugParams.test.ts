@@ -7,7 +7,7 @@ describe('debug links', () => {
       '?play=1&debug=1&seed=42&t=2:50&char=ranger&weapon=shotgun&powers=lightning:3,thorns&god=1',
     );
     expect(p).toEqual({
-      skipToRun: true,
+      skipTo: 'legacy',
       overlay: true,
       seed: 42,
       startMs: 170_000,
@@ -17,9 +17,21 @@ describe('debug links', () => {
         ['lightning', 3],
         ['thorns', 1],
       ]),
+      sprintPowers: new Map(),
+      squad: null,
       godMode: true,
     });
     expect(parseDebugParams('?t=90').startMs).toBe(90_000);
+  });
+
+  it('reads sprint links', () => {
+    const p = parseDebugParams('?play=sprint&t=45&squad=40&powers=tesla_coil:3,recruiter&god=1');
+    expect(p).toMatchObject({ skipTo: 'sprint', startMs: 45_000, squad: 40, godMode: true });
+    expect([...p.sprintPowers]).toEqual([
+      ['tesla_coil', 3],
+      ['recruiter', 1],
+    ]);
+    expect(p.powers.size).toBe(0);
   });
 
   it('ignores anything invalid', () => {
@@ -30,14 +42,14 @@ describe('debug links', () => {
           '&powers=lightning:9,lightning:x,lightning:0,thorns:1.5,constructor:1,:,thorns:1:2',
       ),
     ).toEqual(none);
-    for (const bad of ['t=301', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x']) {
+    for (const bad of ['t=301', 'squad=61', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x']) {
       expect(parseDebugParams(`?${bad}`)).toEqual(none);
     }
   });
 
   it('only a head start, powers or god mode count as assisted', () => {
     const assisted = (q: string): boolean => isAssistedRun(parseDebugParams(q));
-    expect(['?t=5', '?powers=thorns', '?god=1'].map(assisted)).toEqual([true, true, true]);
-    expect(['', '?play=1&seed=3&char=ranger&debug=1'].map(assisted)).toEqual([false, false]);
+    expect(['?t=5', '?powers=thorns', '?powers=recruiter', '?squad=9', '?god=1'].every(assisted)).toBe(true);
+    expect(['', '?play=1&seed=3&char=ranger&debug=1', '?play=sprint&seed=3'].some(assisted)).toBe(false);
   });
 });

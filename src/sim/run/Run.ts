@@ -140,12 +140,13 @@ export class Run {
     this.director.step();
 
     const speed = this.roadSpeed;
+    // Shooting comes first: the steps after it also clear away whatever was destroyed.
     this.guns.step(dtMs);
+    this.effects.step(dtMs);
     this.gates.step(dtMs, speed);
     this.packs.step(dtMs, speed);
     this.crates.step(dtMs, speed);
     this.rammers.step(dtMs);
-    this.effects.step(dtMs);
     this.soldiers.step();
     this.stepFinale(dtMs, speed);
 
