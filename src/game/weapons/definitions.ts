@@ -89,6 +89,10 @@ export const ALL_WEAPON_IDS: readonly WeaponId[] = ['assault_rifle', 'shotgun', 
 
 export const DEFAULT_WEAPON_ID: WeaponId = 'assault_rifle';
 
+export function isWeaponId(value: string): value is WeaponId {
+  return (ALL_WEAPON_IDS as readonly string[]).includes(value);
+}
+
 export function getWeapon(id: WeaponId): WeaponDefinition {
   return BY_ID[id];
 }

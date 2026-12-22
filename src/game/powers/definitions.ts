@@ -25,6 +25,12 @@ export const ALL_POWER_IDS: readonly PowerId[] = [
   'thorns',
 ] as const;
 
+export const MAX_POWER_LEVEL = 5;
+
+export function isPowerId(value: string): value is PowerId {
+  return (ALL_POWER_IDS as readonly string[]).includes(value);
+}
+
 const BY_ID: Record<PowerId, PowerDefinition> = {
   damage_shield: {
     id: 'damage_shield',
@@ -228,7 +234,7 @@ export function getPowerStatsAtLevel(id: 'thorns', level: number): {
 };
 /** `level` must be 1–5. */
 export function getPowerStatsAtLevel(id: PowerId, level: number): PowerStatsAtLevel {
-  const idx = Math.min(5, Math.max(1, level)) - 1;
+  const idx = Math.min(MAX_POWER_LEVEL, Math.max(1, level)) - 1;
   switch (id) {
     case 'damage_shield':
       return { powerId: 'damage_shield', stats: SHIELD_BY_LEVEL[idx]! };
@@ -253,7 +259,7 @@ export function getPowerStatsAtLevel(id: PowerId, level: number): PowerStatsAtLe
 
 /** One-line summary of what improves when going from `currentLevel` → `currentLevel + 1`. Empty if not an upgrade pick. */
 export function formatPowerUpgradeHint(id: PowerId, currentLevel: number): string {
-  if (currentLevel < 1 || currentLevel >= 5) return '';
+  if (currentLevel < 1 || currentLevel >= MAX_POWER_LEVEL) return '';
 
   const fmtSec = (ms: number): string => {
     const s = ms / 1000;

@@ -29,6 +29,10 @@ export const ALL_CHARACTER_IDS: readonly CharacterId[] = ['starter', 'ranger'];
 
 export const DEFAULT_CHARACTER_ID: CharacterId = 'starter';
 
+export function isCharacterId(value: string): value is CharacterId {
+  return (ALL_CHARACTER_IDS as readonly string[]).includes(value);
+}
+
 export function getCharacter(id: CharacterId): CharacterDefinition {
   return BY_ID[id];
 }
