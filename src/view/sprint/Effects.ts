@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import type { ObjectPool } from '../../util/ObjectPool';
+import { ART, ART_SCALE, type ArtFrame } from './art';
 import { DEPTH } from './palette';
-import type { Frame } from './sheet';
+import { SHEET, type Frame } from './sheet';
 import { addDigits, addSprite, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
 
 interface Particle {
@@ -17,6 +18,7 @@ interface Particle {
   arc: number;
   /** Length of a bolt piece, or 0 for shapes that keep their proportions. */
   strip: number;
+  alpha: number;
 }
 
 /** Everything but colour and life has a resting value. */
@@ -34,6 +36,8 @@ interface Look {
   /** For bolts: a thin strip of this length at this angle. */
   readonly length?: number;
   readonly angle?: number;
+  readonly alpha?: number;
+  readonly depth?: number;
 }
 
 const BOLT_WIDTH = 7;
@@ -144,15 +148,15 @@ export class Effects {
   }
 
   /** A runner knocked out of the crowd. */
-  tumble(frame: Frame, x: number, y: number, vx: number, vy: number, scale: number): void {
-    this.emit(frame, x, y, {
+  tumble(frame: ArtFrame, x: number, y: number, vx: number, vy: number, scale: number): void {
+    this.emitFrom(ART, frame, x, y, {
       color: 0xffffff,
       vx,
       vy,
       spin: (Math.random() - 0.5) * 0.03,
       lifeMs: 420 + Math.random() * 180,
-      fromScale: scale,
-      toScale: scale * 0.55,
+      fromScale: scale * ART_SCALE,
+      toScale: scale * ART_SCALE * 0.55,
       drag: 0.003,
     });
   }
@@ -199,21 +203,35 @@ export class Effects {
     );
   }
 
-  private emit(
-    frame: Frame,
-    x: number,
-    y: number,
-    look: Look,
-  ): void {
+  /** Kicked-up sand that drifts back with the road. */
+  dust(x: number, y: number, size: number, roadPxPerSecond: number): void {
+    this.emitFrom(ART, 'puff', x, y, {
+      color: 0xd9b98c,
+      vx: (Math.random() - 0.5) * 40,
+      vy: roadPxPerSecond * (0.55 + Math.random() * 0.3),
+      lifeMs: 420 + Math.random() * 260,
+      fromScale: size * 0.35 * ART_SCALE,
+      toScale: size * ART_SCALE,
+      alpha: 0.3,
+      depth: DEPTH.dust,
+    });
+  }
+
+  private emit(frame: Frame, x: number, y: number, look: Look): void {
+    this.emitFrom(SHEET, frame, x, y, look);
+  }
+
+  private emitFrom(texture: string, frame: string, x: number, y: number, look: Look): void {
     if (this.particles.length >= MAX_PARTICLES) return;
     const sprite = this.sprites.acquire();
     sprite
-      .setFrame(frame)
+      .setTexture(texture, frame)
+      .setDepth(look.depth ?? DEPTH.effects)
       .setPosition(x, y)
       .setTint(look.color)
       .setRotation(look.angle ?? 0)
       .setScale(look.fromScale)
-      .setAlpha(1)
+      .setAlpha(look.alpha ?? 1)
       .setVisible(true);
     const particle = this.spareParticles.pop() ?? ({} as Particle);
     particle.sprite = sprite;
@@ -227,6 +245,7 @@ export class Effects {
     particle.drag = look.drag ?? 0;
     particle.arc = look.arc ?? 0;
     particle.strip = look.length ?? 0;
+    particle.alpha = look.alpha ?? 1;
     this.particles.push(particle);
   }
 
@@ -246,7 +265,7 @@ export class Effects {
       p.sprite.x += (p.vx * dtMs) / 1000;
       p.sprite.y += (p.vy * dtMs) / 1000;
       p.sprite.rotation += p.spin * dtMs;
-      p.sprite.setAlpha(p.arc > 0 ? 1 : Math.min(1, left * 1.6));
+      p.sprite.setAlpha(p.arc > 0 ? 1 : Math.min(1, left * 1.6) * p.alpha);
       if (p.strip > 0) p.sprite.setDisplaySize(p.strip, BOLT_WIDTH * left);
       else p.sprite.setScale(p.toScale + (p.fromScale - p.toScale) * left + p.arc * 4 * left * (1 - left));
       this.particles[kept++] = p;

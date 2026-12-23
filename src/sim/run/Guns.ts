@@ -17,6 +17,8 @@ export interface Bullet {
 /** The car's gun and the squad's shared streams. Everything flies straight up the road. */
 export class Guns {
   readonly bullets: Bullet[] = [];
+  /** Car volleys fired so far, so the view knows when to recoil. */
+  carVolleys = 0;
   private readonly spare: Bullet[] = [];
   private carWaitMs = 0;
   private squadWaitMs = 0;
@@ -39,6 +41,7 @@ export class Guns {
     this.carWaitMs -= dtMs * this.squad.fireRate;
     if (this.carWaitMs > 0) return;
     this.carWaitMs += 1000 / gun.volleysPerSecond;
+    this.carVolleys += 1;
     const extra = this.powers.tier('extra_barrel');
     const barrels = gun.barrels + (extra?.barrels ?? 0);
     const firstExtra = (extra?.barrels ?? 0) / 2;

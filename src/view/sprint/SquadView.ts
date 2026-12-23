@@ -2,35 +2,33 @@ import type Phaser from 'phaser';
 import { ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS, type Point } from '../../sim/geometry';
 import type { Car } from '../../sim/run/Car';
 import type { GainCause } from '../../sim/run/events';
+import type { Run } from '../../sim/run/Run';
 import type { Squad } from '../../sim/run/Squad';
 import { Crowd } from './Crowd';
+import { CarView } from './CarView';
 import type { Effects } from './Effects';
 import { COLORS, DEPTH } from './palette';
 import { lerp, type Projection } from './Projection';
-import { addDigits, addFill, addSprite, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
+import { addArt, addDigits, addFill, addSprite, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
 
 const COUNT_SIZE = 112;
 /** Below the crowd at its widest, so the number never moves up or down. */
-const COUNT_BELOW_CAR = 172;
+const COUNT_BELOW_CAR = 186;
 const BAR_WIDTH = 150;
 const POP_MS = 260;
-const RECOIL_MS = 70;
 
 /** The hero car, the crowd around it and the big number that says how many they are. */
 export class SquadView {
   private readonly crowd: Crowd;
-  private readonly body: Sprite;
+  private readonly carView: CarView;
   private readonly aura: Sprite;
   private readonly count: Digits;
   private readonly healthBack: Sprite;
   private readonly health: Sprite;
   private popMs = 0;
   private popColor: number = COLORS.white;
-  private recoilMs = 0;
-  private hurtMs = 0;
   private blow: Point = { x: 0, z: 80 };
   private joinFrom: 'roadside' | 'squad' = 'roadside';
-  private lean = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -39,15 +37,18 @@ export class SquadView {
     squad: Squad,
     car: Car,
   ) {
-    const soldiers = hiddenPool(() => addSprite(scene, 'soldier0', DEPTH.squad));
+    const soldiers = hiddenPool(() => addArt(scene, 'soldier0', DEPTH.squad));
     this.crowd = new Crowd(soldiers, projection, {
-      frames: ['soldier0', 'soldier1'],
+      frames: ['soldier0', 'soldier1', 'soldier2', 'soldier3'],
+      depth: DEPTH.squad,
+      depthAhead: DEPTH.squadAhead,
+      stretch: 1.22,
       coreSlots: SQUAD_CORE_SLOTS,
       roadLimit: ROAD_HALF_WIDTH - 8,
     });
     this.crowd.grow(squad.count, car.x, null);
     this.aura = addSprite(scene, 'glow', DEPTH.marks).setTint(COLORS.playerLight).setVisible(false);
-    this.body = addSprite(scene, 'car', DEPTH.car);
+    this.carView = new CarView(scene, projection, effects);
     this.count = addDigits(scene, COUNT_SIZE, DEPTH.labels);
     this.healthBack = addFill(scene, COLORS.ink, DEPTH.labels);
     this.health = addFill(scene, COLORS.player, DEPTH.labels);
@@ -64,19 +65,17 @@ export class SquadView {
     this.pop(COLORS.enemyLight);
   }
 
-  shot(): void {
-    this.recoilMs = RECOIL_MS;
-  }
-
   hurt(): void {
-    this.hurtMs = 160;
+    this.carView.hurt();
   }
 
-  update(dtMs: number, timeMs: number, alpha: number, car: Car, squad: Squad): void {
+  update(dtMs: number, timeMs: number, alpha: number, run: Run): void {
+    const { car, squad } = run;
     const x = lerp(car.prevX, car.x, alpha);
     this.matchCount(squad.count, x);
     this.crowd.update(dtMs, timeMs, x, 0, true);
-    this.drawCar(dtMs, timeMs, x, car, squad);
+    this.carView.update(dtMs, timeMs, x, run);
+    this.drawAura(timeMs, x, squad);
     this.drawNumbers(dtMs, x, car, squad);
   }
 
@@ -108,21 +107,11 @@ export class SquadView {
     }
   }
 
-  private drawCar(dtMs: number, timeMs: number, x: number, car: Car, squad: Squad): void {
-    this.recoilMs = Math.max(0, this.recoilMs - dtMs);
-    this.hurtMs = Math.max(0, this.hurtMs - dtMs);
-    const turn = Math.max(-0.3, Math.min(0.3, (car.x - car.prevX) * 0.02));
-    this.lean += (turn - this.lean) * Math.min(1, dtMs / 60);
-    const bounce = Math.sin(timeMs * 0.03) * 1.2;
-    const [px, py] = [this.projection.x(x, 0), this.projection.y(0)];
-    this.body
-      .setPosition(px, py + bounce + 5 * (this.recoilMs / RECOIL_MS))
-      .setRotation(this.lean)
-      .setTint(this.hurtMs > 0 ? 0xff9a9a : COLORS.white);
+  private drawAura(timeMs: number, x: number, squad: Squad): void {
     const overdrive = squad.overdriveMs > 0;
     this.aura
       .setVisible(overdrive)
-      .setPosition(px, py)
+      .setPosition(this.projection.x(x, 0), this.projection.carY)
       .setScale(3.4 + Math.sin(timeMs * 0.02) * 0.25)
       .setAlpha(0.55);
   }

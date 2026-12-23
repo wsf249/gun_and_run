@@ -1,17 +1,12 @@
 import Phaser from 'phaser';
 
-/** Every grey-box shape sits on one generated texture, so hundreds of them draw in one batch. */
+/** Shapes that have no final art yet, and effects, sit on one generated texture, so hundreds of them draw in one batch. */
 export const SHEET = 'sprint-sheet';
 export const DIGITS = 'sprint-digits';
 
 export type Frame =
   | 'px'
   | 'fill'
-  | 'soldier0'
-  | 'soldier1'
-  | 'raider0'
-  | 'raider1'
-  | 'car'
   | 'rammer'
   | 'crate0'
   | 'crate1'
@@ -29,15 +24,6 @@ type Paint = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
 const INK = '#14161a';
 
-function blob(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string): void {
-  ctx.fillStyle = fill;
-  ctx.strokeStyle = INK;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-}
-
 function box(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -53,19 +39,6 @@ function box(
   ctx.roundRect(x, y, w, h, r);
   ctx.fill();
   ctx.stroke();
-}
-
-/** Seen from above: two boots, shoulders, a gun and a helmet. `ahead` is -1 up the road, 1 down. */
-function runner(body: string, head: string, gun: string, ahead: 1 | -1, stride: 1 | -1): Paint {
-  return (ctx, w, h) => {
-    const [cx, cy] = [w / 2, h / 2];
-    ctx.lineWidth = 1.8;
-    blob(ctx, cx - 5, cy + stride * 7, 3.5, 5, INK);
-    blob(ctx, cx + 5, cy - stride * 7, 3.5, 5, INK);
-    box(ctx, cx + 5, cy + (ahead < 0 ? -15 : 1), 4, 14, 1, gun);
-    blob(ctx, cx, cy, 11.5, 7.8, body);
-    blob(ctx, cx, cy + ahead, 5.2, 5.2, head);
-  };
 }
 
 const crate = (stage: number): Paint => (ctx, w, h) => {
@@ -95,28 +68,6 @@ const FRAMES: Record<Exclude<Frame, 'fill'>, readonly [number, number, Paint]> =
     (ctx, w, h) => {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, w, h);
-    },
-  ],
-  soldier0: [32, 36, runner('#2dd4bf', '#f0fffd', '#e6fffb', -1, 1)],
-  soldier1: [32, 36, runner('#2dd4bf', '#f0fffd', '#e6fffb', -1, -1)],
-  raider0: [32, 36, runner('#e0602f', '#8f1d1d', '#7a3b26', 1, 1)],
-  raider1: [32, 36, runner('#e0602f', '#8f1d1d', '#7a3b26', 1, -1)],
-  car: [
-    80,
-    122,
-    (ctx, w, h) => {
-      ctx.lineWidth = 4;
-      for (const y of [16, h - 42]) {
-        box(ctx, 3, y, 14, 28, 4, '#2a2d33');
-        box(ctx, w - 17, y, 14, 28, 4, '#2a2d33');
-      }
-      box(ctx, 11, 8, w - 22, h - 14, 14, '#2dd4bf');
-      box(ctx, 19, 34, w - 38, 20, 5, '#134e4a');
-      box(ctx, 19, 56, w - 38, 32, 5, '#f0fffd');
-      ctx.fillStyle = '#f0fffd';
-      ctx.fillRect(w / 2 - 5, 11, 10, 21);
-      box(ctx, 21, 0, 9, 28, 2, '#cbd5e1');
-      box(ctx, w - 30, 0, 9, 28, 2, '#cbd5e1');
     },
   ],
   rammer: [

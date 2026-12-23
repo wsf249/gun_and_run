@@ -5,10 +5,11 @@ import { Crowd, type CrowdStyle } from './Crowd';
 import type { Effects } from './Effects';
 import { COLORS, DEPTH } from './palette';
 import { lerp, type Projection } from './Projection';
-import { KeyedViews, addDigits, addSprite, hiddenPool, setDigits, type Digits } from './sprites';
+import { KeyedViews, addArt, addDigits, hiddenPool, setDigits, type Digits } from './sprites';
 
 const STYLE: CrowdStyle = {
-  frames: ['raider0', 'raider1'],
+  frames: ['raider0', 'raider1', 'raider2', 'raider3'],
+  depth: DEPTH.raiders,
   coreSlots: PACK_CORE_SLOTS,
   roadLimit: ROAD_HALF_WIDTH - 10,
 };
@@ -37,7 +38,7 @@ export class PackViews {
     private readonly projection: Projection,
     private readonly effects: Effects,
   ) {
-    const raiders = hiddenPool(() => addSprite(scene, 'raider0', DEPTH.raiders));
+    const raiders = hiddenPool(() => addArt(scene, 'raider0', DEPTH.raiders));
     const create = (): PackView => ({
       crowd: new Crowd(raiders, projection, STYLE),
       label: addDigits(scene, 58, DEPTH.labels).setTint(COLORS.enemyLight),

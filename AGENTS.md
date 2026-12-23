@@ -2,7 +2,7 @@
 
 This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
 
-**Last updated:** 2026-12-22 (v0.1 phase 1: the grey-box sprint is playable; next comes the owner's go/no-go). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
+**Last updated:** 2026-12-23 (v0.1 phase 2 has started: the owner approved the squad idea. Final-style samples of the car, soldier, raider and road are in the sprint, awaiting the owner's approval before the rest is drawn). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
 
 > **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
 
@@ -25,7 +25,8 @@ A one-minute run in plain shapes: lead a squad through gate pairs, fight counted
 - **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/sprint/Projection.ts) stretches it to the screen.
 - **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
 - **All soldier gains and losses** go through [`Soldiers`](src/sim/run/Soldiers.ts), all hits through [`Combat`](src/sim/run/Combat.ts).
-- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events. Everything uses one generated texture ([`sheet.ts`](src/view/sprint/sheet.ts)); [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs.
+- **Art:** drawn as SVG in code in [`art/`](art/) (shared materials and outline rules in [`style.mjs`](art/style.mjs)). `npm run art` packs it into `public/assets/sprint/`; commit the results. Add a name to `ArtFrame` in [`art.ts`](src/view/sprint/art.ts) and draw it with `addArt`. Sprites are stored at 2×, so scale by `ART_SCALE`.
+- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events. Shapes without final art yet, and effects, use one generated texture ([`sheet.ts`](src/view/sprint/sheet.ts)); [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs.
 - **Real seconds:** `SprintScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
 - **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add behaviour to [`PowerEffects`](src/sim/run/PowerEffects.ts).
 - **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/).
@@ -59,6 +60,7 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | `npm run build`| `tsc --noEmit` + production build|
 | `npm run preview` | Serve `dist/`                 |
 | `npm test`     | Vitest unit tests (`tests/`), no browser |
+| `npm run art` | Redraws `public/assets/sprint/` from `art/`; only needed after changing a drawing |
 | `npm run balance` | Four bots play 300 sprints each (about 20 s) and print squad, damage, crate and score tables; `-- 100` for fewer |
 | `npm run smoke`| Plays the built `dist/` in headless Chromium at phone size, including one whole sprint at high speed; run `npm run build` first. Uses a **globally** installed Playwright (not a dependency; not run in CI) |
 

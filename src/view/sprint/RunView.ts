@@ -67,7 +67,7 @@ export class RunView {
     this.obstacles.update(dtMs, this.timeMs, alpha, run.crates.list, run.rammers.list);
     this.packs.update(dtMs, this.timeMs, alpha, run.packs.list);
     this.bullets.update(run.guns.bullets, alpha);
-    this.squad.update(dtMs, this.timeMs, alpha, run.car, run.squad);
+    this.squad.update(dtMs, this.timeMs, alpha, run);
     this.effects.update(dtMs);
   }
 

@@ -3,10 +3,7 @@
  * powers and crates purple. Nothing else may use these.
  */
 export const COLORS = {
-  ground: 0x6b6358,
-  road: 0x4b4f56,
-  roadEdge: 0x8a8478,
-  dash: 0x737880,
+  ground: 0xcfae82,
   player: 0x2dd4bf,
   playerLight: 0xe6fffb,
   enemy: 0xc2502c,
@@ -26,6 +23,8 @@ export const DEPTH = {
   roadside: 1,
   road: 2,
   marks: 3,
+  props: 5,
+  dust: 6,
   warning: 4,
   barricade: 10,
   gate: 12,
@@ -33,8 +32,10 @@ export const DEPTH = {
   crate: 16,
   vehicle: 17,
   raiders: 18,
+  carShadow: 19,
   car: 20,
   squad: 21,
+  squadAhead: 18.5,
   fallen: 22,
   effects: 24,
   labels: 26,

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { ObjectPool } from '../../util/ObjectPool';
+import { ART, ART_SCALE, type ArtFrame } from './art';
 import { DIGITS, SHEET, type Frame } from './sheet';
 
 export type Sprite = Phaser.GameObjects.Image;
@@ -7,6 +8,11 @@ export type Digits = Phaser.GameObjects.BitmapText;
 
 export function addSprite(scene: Phaser.Scene, frame: Frame, depth: number): Sprite {
   return scene.add.image(0, 0, SHEET, frame).setDepth(depth);
+}
+
+/** A drawing from `art/`, at its normal size. */
+export function addArt(scene: Phaser.Scene, frame: ArtFrame, depth: number): Sprite {
+  return scene.add.image(0, 0, ART, frame).setDepth(depth).setScale(ART_SCALE);
 }
 
 /** A plain rectangle cut from the shared sheet, so it batches with everything else. */

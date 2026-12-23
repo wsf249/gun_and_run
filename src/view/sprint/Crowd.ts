@@ -1,5 +1,6 @@
 import type { ObjectPool } from '../../util/ObjectPool';
 import { slotOffset, type Point } from '../../sim/geometry';
+import { ART_SCALE, type ArtFrame } from './art';
 import type { Projection } from './Projection';
 import type { Sprite } from './sprites';
 
@@ -20,14 +21,21 @@ interface Runner {
 }
 
 export interface CrowdStyle {
-  readonly frames: readonly [string, string];
+  /** Four steps of one run. */
+  readonly frames: readonly ArtFrame[];
+  readonly depth: number;
+  /** For runners up the road from the middle, when something stands in the crowd. */
+  readonly depthAhead?: number;
+  /** Stretches the crowd lengthwise; only the picture, the sim's crowd stays round. */
+  readonly stretch?: number;
   readonly coreSlots: number;
   /** Half-width of the road, so nobody runs off it. */
   readonly roadLimit: number;
 }
 
-const STRIDE_PER_MS = 0.0125;
-const BOB = 4;
+/** Full run cycles per millisecond. */
+const STRIDES_PER_MS = 0.0023;
+const BOB = 3;
 const DAMPING = 1.55;
 const JOIN_FLASH_MS = 320;
 const JITTER = 4;
@@ -64,11 +72,12 @@ export class Crowd {
       runner.vx = 0;
       runner.vz = 0;
       runner.stiffness = 9 + Math.random() * 8;
-      runner.phase = Math.random() * Math.PI * 2;
+      runner.phase = Math.random();
       runner.jitterX = (Math.random() - 0.5) * JITTER;
       runner.jitterZ = (Math.random() - 0.5) * JITTER;
       runner.flashMs = from === null ? 0 : JOIN_FLASH_MS;
       this.runners.push(runner);
+      this.layer(runner);
     }
   }
 
@@ -89,8 +98,16 @@ export class Crowd {
       if (runner.slot < total) continue;
       while (held.has(gap)) gap += 1;
       runner.slot = gap;
+      this.layer(runner);
       gap += 1;
     }
+  }
+
+  /** Whoever stands nearer covers whoever is further up the road. */
+  private layer(r: Runner): void {
+    const { z } = slotOffset(r.slot, this.style.coreSlots);
+    const { depth, depthAhead = depth } = this.style;
+    r.sprite.setDepth((z > 0 ? depthAhead : depth) - z / 1000);
   }
 
   clear(): void {
@@ -104,10 +121,11 @@ export class Crowd {
   update(dtMs: number, timeMs: number, centerX: number, centerZ: number, running: boolean): void {
     const dt = Math.min(dtMs, 34) / 1000;
     const { projection, style } = this;
+    const { stretch = 1 } = style;
     for (const r of this.runners) {
       const slot = slotOffset(r.slot, style.coreSlots);
       const goalX = clampTo(centerX + slot.x + r.jitterX, style.roadLimit);
-      const goalZ = slot.z + r.jitterZ;
+      const goalZ = slot.z * stretch + r.jitterZ;
       const pull = r.stiffness * r.stiffness;
       const drag = DAMPING * r.stiffness;
       r.vx += (pull * (goalX - r.x) - drag * r.vx) * dt;
@@ -128,12 +146,14 @@ export class Crowd {
   ): void {
     const z = centerZ + r.z;
     const scale = projection.scale(z);
-    const swing = running ? Math.sin(timeMs * STRIDE_PER_MS + r.phase) : 0;
+    const stride = running ? (timeMs * STRIDES_PER_MS + r.phase) % 1 : 0.3;
+    const swing = Math.sin(stride * Math.PI * 2);
+    const { frames } = this.style;
     r.sprite
       .setPosition(projection.x(r.x, z), projection.y(z) - Math.abs(swing) * BOB)
-      .setScale(scale)
-      .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.06)
-      .setFrame(this.style.frames[swing > 0 ? 1 : 0]!, false, false);
+      .setScale(scale * ART_SCALE)
+      .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05)
+      .setFrame(frames[Math.floor(stride * frames.length)]!, false, false);
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
       r.sprite.setTint(r.flashMs > 0 ? 0x86efac : 0xffffff);
