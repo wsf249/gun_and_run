@@ -12,7 +12,7 @@ import type { Hazards } from './enemies/Hazards';
 import type { Rammers } from './enemies/Rammers';
 import type { ShieldTrucks } from './enemies/ShieldTrucks';
 import { otherSide, type GatePanel, type GateSide, type Gates } from './Gates';
-import { applyGate, type GateValue } from './gateMath';
+import { applyGate, isGoodGate, type GateValue } from './gateMath';
 import type { Packs } from './Packs';
 import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
@@ -275,6 +275,8 @@ export class Director {
       }
       case 'finalMultiply':
         return this.multiplier(2, add);
+      case 'lessonMultiply':
+        return this.multiplier(2, 0);
       case 'lessonChoice':
         return [plus(5), plus(-3)];
       case 'lessonCharge':
@@ -305,13 +307,17 @@ export class Director {
 
   private panel(base: GateValue, atMs: number): GatePanel {
     const { gates } = this.ctx.mode;
-    return { base, start: base.op === 'add' ? base.amount : 0, costPerPoint: sampleCurve(gates.costPerPoint, atMs), banked: 0 };
+    // A squad ahead of plan shoots harder too, and would run away with every green gate.
+    const dearer = isGoodGate(base) ? Math.max(1, Math.pow(this.behind(atMs), -AHEAD_COST)) : 1;
+    return { base, start: base.op === 'add' ? base.amount : 0, costPerPoint: sampleCurve(gates.costPerPoint, atMs) * dearer, banked: 0 };
   }
 }
 
 const FILLER_DECK: readonly PatternId[] = ['charge', 'guardedAdd', 'headOn'];
 /** Of the multipliers, the biggest that isn't too much of a gift. */
 const FACTORS = [2, 1.5] as const;
+/** How steeply points get dearer for a squad that is ahead of plan. */
+const AHEAD_COST = 0.4;
 const WORTH_FILLING_MS = 4000;
 /** More would fill the road from side to side. */
 const BIGGEST_PACK = 75;

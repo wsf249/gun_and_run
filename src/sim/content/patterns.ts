@@ -13,7 +13,9 @@ export type GatePairKind =
   | 'finalMultiply'
   /** Stage 1's first gates: one obviously good, then one that only shooting makes good. */
   | 'lessonChoice'
-  | 'lessonCharge';
+  | 'lessonCharge'
+  /** Stage 2's first multiplier: always a ×2. */
+  | 'lessonMultiply';
 
 export type PatternSide = 'best' | 'other' | 'middle';
 
@@ -152,6 +154,8 @@ export const PATTERNS = {
   lessonCharge: { difficulty: 1, gates: 'lessonCharge', extras: [] },
   lessonCrate: { difficulty: 1, gates: 'twoAdds', extras: [{ kind: 'crate', side: 'middle', leadMs: 1700 }] },
   lessonPack: { difficulty: 1, gates: 'twoAdds', extras: [{ kind: 'pack', side: 'middle', leadMs: 1500, size: 0.8 }] },
+
+  lessonMultiply: { difficulty: 1, gates: 'lessonMultiply', extras: [] },
 
   // One new thing at a time.
 
@@ -352,6 +356,7 @@ const NOT_DEALT: ReadonlySet<PatternId> = new Set([
   'lessonCharge',
   'lessonCrate',
   'lessonPack',
+  'lessonMultiply',
 ]);
 
 export function threatsIn({ slides, extras }: Pattern): readonly Threat[] {

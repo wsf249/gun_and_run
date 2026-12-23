@@ -333,7 +333,7 @@ export class Overlord extends BossFight<Act> {
         this.setExposed(true);
         // Every other time raiders come to its help from the free side.
         if (this.turn % 2 === 0 || enraged) {
-          packs.spawn(this.goalX > 0 ? -170 : 170, SIGHT, this.world.packSize(enraged ? 0.6 : 0.45));
+          packs.spawn(this.goalX > 0 ? -170 : 170, SIGHT, this.world.packSize(enraged ? 0.6 : 0.45), 'raider', this.softness);
         }
         this.go('overheat');
         return;

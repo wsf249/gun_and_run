@@ -33,7 +33,7 @@ const menu = sound('menu', 3);
 export const SOUNDS: Readonly<Record<SoundId, SoundDefinition>> = {
   tap: menu(-27, 2, 30, 0.03),
   gun_rustbucket: patter(-33, 3, 50, 0.05),
-  squad: patter(-38, 2, 70, 0.1),
+  squad: patter(-35, 2, 70, 0.1),
   hit_raider: patter(-36, 3, 45, 0.12),
   gate_tick: action(-29, 3, 40),
   gate_good: moment(-20, 2, 80),

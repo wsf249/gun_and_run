@@ -300,7 +300,7 @@ export class GalleryScene extends Phaser.Scene {
       }
     };
     gate(TOP + 90, 'gatePanelGood', COLORS.good, '+12', 'gatePanelBad', COLORS.bad, '-6');
-    gate(TOP + 260, 'gatePanelTimes', COLORS.good, 'x2', 'gatePanelNeutral', COLORS.neutral, '0');
+    gate(TOP + 260, 'gatePanelTimes', COLORS.good, 'x1.5', 'gatePanelNeutral', COLORS.neutral, '0');
     (['crate0', 'crate1', 'crate2', 'crate3'] as const).forEach((frame, i) => {
       const [x, y] = [120 + i * 160, TOP + 410];
       castShadow(this.art('crateShadow', x, y, DEPTH.shadows), x, y, this.look.light, 1);

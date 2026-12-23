@@ -181,6 +181,18 @@ describe('Twin Fangs', () => {
 describe('The Hive', () => {
   const hive = (run: Run) => run.bosses.fight as Hive;
 
+  it('sends softer raiders the longer the fight drags on, so a wall of them never holds for ever', () => {
+    const run = meet('hive', 1e6, { squad: 0, godMode: true });
+    const { raiderHealth } = run.mode;
+    until(run, () => run.bosses.fight?.phase === 'fighting');
+    let last = 0;
+    while (hive(run).fightMs < 90_000) {
+      play(run, 100, 300);
+      last = run.packs.list.at(-1)?.raiderHealth ?? last;
+    }
+    expect(last).toBeLessThan(raiderHealth[0]![1] / 3);
+  });
+
   it('lets raiders out of one door after another until they are shot', () => {
     const run = meet('hive', 1e6, { godMode: true });
     until(run, () => hive(run)?.act === 'open');

@@ -126,7 +126,7 @@ describe('gate pairs', () => {
       playRun(seed, { mode: stageMode(1), bot: 'average', onStep: (run) => run.gates.list.forEach(({ left, right }) => seen.add(left.base.op).add(right.base.op)) });
       expect([...seen]).toEqual(['add']);
       let lesson = false;
-      playRun(seed, { mode: stageMode(2), bot: 'average', onStep: (run) => (lesson ||= run.timeMs < 9700 && run.gates.list.some(({ left, right }) => left.base.op === 'times' || right.base.op === 'times')) });
+      playRun(seed, { mode: stageMode(2), bot: 'average', onStep: (run) => (lesson ||= run.timeMs < 4500 && run.gates.list.some(({ left, right }) => left.base.op === 'times' || right.base.op === 'times')) });
       expect(lesson).toBe(true);
     }
   });

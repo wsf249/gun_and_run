@@ -118,8 +118,8 @@ Simulating every soldier with their own health, steering and gun is where mobs u
 | --- | --- | --- | --- |
 | C1 | Squad is one integer | Start at 5, cap at 60. Every soldier on screen counts as one, so the number never lies | v0.1 |
 | C2 | Soldiers follow fixed slots | Each slot sits on a spiral around the car. Runners spring toward their slot like a damped follower, with no soldier-to-soldier physics | v0.1 |
-| C3 | Squad fires as a group | A few shared bullet streams carry the whole squad’s damage. 40 soldiers roughly equal the car’s starting gun | v0.1 |
-| C4 | Mob against mob is subtraction | Contact removes soldiers and raiders one for one, spread over about half a second so you see it grind | v0.1 |
+| C3 | Squad fires as a group | A few shared bullet streams carry the whole squad’s damage. 40 soldiers roughly equal the car’s starting gun *(changed after the first playtest: nobody saw them shoot, so every shot now comes from a soldier’s own rifle, over the full width of the crowd, and the squad does more of the damage)* | v0.1 |
+| C4 | Mob against mob is subtraction | Contact removes soldiers and raiders one for one, spread over about half a second so you see it grind *(changed after the first playtest: only raiders who reach the squad trade; the rest of a wide pack runs past)* | v0.1 |
 | C5 | Soldiers shield the car | Packs hit soldiers first. Rams, bombs and bosses can still reach the car | v0.1 |
 | C6 | Overflow becomes Overdrive | Soldiers gained past the cap turn into a short fire-rate burst, so a big gate is never wasted | v0.1 |
 | C7 | Width is a tradeoff | A bigger squad is wider, so it clips more hazards. Narrow gaps cost soldiers | v0.1 |
@@ -131,8 +131,8 @@ Simulating every soldier with their own health, steering and gun is where mobs u
 | ID | Suggestion | Detail | Call |
 | --- | --- | --- | --- |
 | G1 | Gates come in pairs that span the road | Every gate moment is a forced choice, about every 7 seconds | v0.1 |
-| G2 | Four kinds of math | +N, −N, ×2, ÷2. Multiply gates are rare and usually sit beside a safe add | v0.1 |
-| G3 | Shoot to charge | Each hit raises an add or subtract gate, up to a cap. Red gates can turn green | v0.1 |
+| G2 | Four kinds of math | +N, −N, ×2, ÷2. Multiply gates are rare and usually sit beside a safe add *(changed after the first playtest: ×1.5 too, more often, and beside an add that may be worth more)* | v0.1 |
+| G3 | Shoot to charge | Each hit raises an add or subtract gate, up to a cap. Red gates can turn green *(changed after the first playtest: no cap; each point costs more than the last)* | v0.1 |
 | G4 | Gate director | Picks pairs from a budget based on run time and squad size, so a run can’t be ruined by luck alone *(built: pack sizes lean the same way)* | v0.1 |
 | G5 | Moving gates | Gates slide sideways later in a run *(built: the line between the two gates slides, so a pair always spans the road)* | v0.1 |
 | G6 | Guarded gates | A pack sits in front of the best option | v0.1 |
@@ -145,7 +145,7 @@ Simulating every soldier with their own health, steering and gun is where mobs u
 | --- | --- | --- | --- |
 | S1 | Tough crates, choice of three | Breaking one pauses the run and offers three powers | v0.1 |
 | S2 | A real cost to open | About 3 to 4 seconds of focused fire for a typical build. Toughness follows run time, not your damage, so a strong build feels strong | v0.1 |
-| S3 | Crates compete with everything else | While you shoot the crate, you aren’t shooting the pack or charging the gate | v0.1 |
+| S3 | Crates compete with everything else | While you shoot the crate, you aren’t shooting the pack or charging the gate *(changed after the first playtest: from stage 3 on it also stands before the lesser gate or among raiders)* | v0.1 |
 | S4 | Visible progress | A number and three stages of cracks, then a burst | v0.1 |
 | S5 | Missing one hurts | An unbroken crate plows through and costs a few soldiers | v0.1 |
 | S6 | About 12 picks in a 5-minute run | Roughly 8 crates plus one pick from each of 4 elites, down from about 20 today | v0.1 |

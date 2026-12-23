@@ -109,8 +109,9 @@ export class Packs implements TargetGroup<Pack> {
     return count;
   }
 
-  spawn(x: number, z: number, count: number, variant: PackKind = 'raider'): void {
-    const raiderHealth = sampleCurve(this.ctx.mode.raiderHealth, this.ctx.roadMs) * this.ctx.toughness;
+  /** `softness` divides their health. */
+  spawn(x: number, z: number, count: number, variant: PackKind = 'raider', softness = 1): void {
+    const raiderHealth = (sampleCurve(this.ctx.mode.raiderHealth, this.ctx.roadMs) * this.ctx.toughness) / softness;
     this.list.push({
       id: this.ctx.nextId(),
       x,

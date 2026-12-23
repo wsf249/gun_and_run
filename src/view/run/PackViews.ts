@@ -167,6 +167,8 @@ export class PackViews {
     setDigits(view.label, String(pack.count));
     view.labelX += (x - view.labelX) * Math.min(1, dtMs * LABEL_PER_MS);
     view.label
+      // Once they are past nobody needs it, and it would run into the squad's own number.
+      .setAlpha(Math.max(0, Math.min(1, 1 + (z + 30) / 70)))
       .setPosition(this.projection.x(view.labelX, z), this.projection.y(z) - lift)
       .setScale(this.projection.scale(z) * labelSize(pack.count) * (1 + 0.25 * (view.pulseMs / PULSE_MS)));
   }

@@ -117,7 +117,7 @@ export abstract class BossFight<Act extends string = string> {
   /** Returns what it really cost, or 0 where nothing gets through. */
   hurt(part: BossPart, amount: number, source: DamageSource, x?: number, z?: number): number {
     if (this.phase !== 'fighting') return 0;
-    const dealt = Math.min(part.health, amount * part.armor * (1 + this.overtime * BOSS_RUSH.damagePerSecond));
+    const dealt = Math.min(part.health, amount * part.armor * this.softness);
     part.health -= dealt;
     const { ctx } = this.world;
     ctx.recordDamage(source, dealt);
@@ -132,6 +132,11 @@ export abstract class BossFight<Act extends string = string> {
   /** Seconds that the fight has gone on for too long. */
   private get overtime(): number {
     return Math.max(0, this.fightMs - this.rushAfterMs) / 1000;
+  }
+
+  /** How much more every hit does, to the boss and to the raiders it calls: a wall of them must not hold for ever. */
+  protected get softness(): number {
+    return 1 + this.overtime * BOSS_RUSH.damagePerSecond;
   }
 
   protected get rushAfterMs(): number {

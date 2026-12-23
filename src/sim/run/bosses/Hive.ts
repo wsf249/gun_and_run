@@ -63,7 +63,7 @@ export class Hive extends BossFight<Act> {
         if (this.actMs < HIVE.warnMs) return;
         this.doors[this.active] = 'open';
         this.doorParts[this.active]!.armor = 1;
-        packs.spawn(this.doorX, this.z - HIVE.halfLength - 70, this.world.packSize(HIVE.packSize));
+        packs.spawn(this.doorX, this.z - HIVE.halfLength - 70, this.world.packSize(HIVE.packSize), 'raider', this.softness);
         this.expose();
         this.go('open');
         return;
