@@ -47,8 +47,11 @@ const MIN_FLIGHT_S = 0.12;
 
 export type CarHitListener = (hit: Hit, bullet: Readonly<Bullet>) => void;
 
-/** Turns taken by this share of the squad at a time never bunch up on one side, however many there are. */
-const TURN = 0.618034;
+/**
+ * How far through the crowd the next shooter is, as a share of it. Not the golden ratio: the places
+ * lie on a golden spiral, and at 34 or 55 soldiers neighbours would fire one after another.
+ */
+const TURN = 0.48426;
 
 /** The car's gun, the soldiers' rifles, and every bullet a power fires. */
 export class Guns {

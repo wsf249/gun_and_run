@@ -55,6 +55,18 @@ describe('squad', () => {
     expect(many.length).toBeGreaterThan(few.length * 3);
   });
 
+  it('shots come from all over the crowd at any size, never from one corner for long', () => {
+    for (let soldiers = 10; soldiers <= 80; soldiers += 5) {
+      const run = emptyRun({ car: 'mule', squad: soldiers });
+      const places = eventsOf(play(run, 2500), 'squadShot').map((e) => slotOffset(e.soldier, SQUAD_CORE_SLOTS));
+      const lopsided = places.slice(5).map((_, i) => {
+        const six = places.slice(i, i + 6);
+        return Math.hypot(six.reduce((n, p) => n + p.x, 0), six.reduce((n, p) => n + p.z, 0)) / 6;
+      });
+      expect(lopsided.reduce((a, b) => a + b) / lopsided.length).toBeLessThan(run.squad.radius * 0.6);
+    }
+  });
+
   it('never fills the road with bullets, whatever speeds it up: shots get stronger instead', () => {
     const run = withPower('war_drums', 3, { squad: 60 });
     run.squad.startOverdrive(60, 2);
