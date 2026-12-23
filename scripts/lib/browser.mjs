@@ -28,13 +28,14 @@ export async function openGame() {
   const browsers = [];
   return {
     errors,
+    url,
     async launch() {
       const browser = await chromium.launch();
       browsers.push(browser);
       return browser;
     },
-    /** Every frame counts as a long one. `prepare` runs in the page before the game does. */
-    async openPage(browser, query, prepare, argument) {
+    /** Every frame counts as a long one. `prepare` runs in the page before the game does; `from` is another server. */
+    async openPage(browser, query, prepare, argument, from = url) {
       const context = await browser.newContext({ viewport: VIEW, hasTouch: true, isMobile: true });
       const page = await context.newPage();
       page.on('pageerror', (e) => errors.push(`page error on ${query}: ${e.message}`));
@@ -48,7 +49,7 @@ export async function openGame() {
         window.requestAnimationFrame = (callback) => real(() => callback((now += frameMs)));
       }, FAST_FRAME_MS);
       if (prepare !== undefined) await page.addInitScript(prepare, argument);
-      await page.goto(`${url}?debug=1&${query}`);
+      await page.goto(`${from}?debug=1&${query}`);
       return page;
     },
     async close() {

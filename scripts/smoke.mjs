@@ -3,13 +3,19 @@
  * than normal, and fails on any page or console error. Five players at once: someone new, from
  * the first launch through stage 1, its summary and a first upgrade; someone half way through the
  * campaign who plays a sprint; someone who wins the last stage and sets a best in endless; someone
- * who switches every setting off; and debug links to a boss and to endless, plus browsers that
- * refuse to store anything. `npm run career` plays whole campaigns. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
+ * who switches every setting off; debug links to a boss and to endless, plus browsers that refuse
+ * to store anything; and someone who loses the connection, plays on without, gets a new version and
+ * uses the back button. `npm run career` plays whole campaigns. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
  */
-import { FAST_FRAME_MS, SAVE_KEY, VIEW, arrive, check, openGame, readSave, tap } from './lib/browser.mjs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { writeWorker } from '../offline/plugin.mjs';
+import { FAST_FRAME_MS, SAVE_KEY, VIEW, arrive, check, openGame, readSave, root, tap } from './lib/browser.mjs';
+import { servePages } from './lib/pages.mjs';
 import { buildPilot, goToGarage, playRun, startMode, takeNewestCar } from './lib/pilot.mjs';
 
-const { errors, launch, openPage, close } = await openGame();
+const { errors, url, launch, openPage, close } = await openGame();
 const UNSEEN_FRAMES = 5;
 
 const readRun = (page) =>
@@ -258,6 +264,71 @@ async function followLinks(browser) {
   await old.context().close();
 }
 
+/** On a copy of the live site: a bad first load, then no connection at all, then a new version. */
+async function loseConnection(browser) {
+  const pages = await servePages(`${root}/dist`);
+  const newer = mkdtempSync(join(tmpdir(), 'gun-and-run-'));
+  try {
+    cpSync(`${root}/dist`, newer, { recursive: true });
+    writeFileSync(`${newer}/index.html`, readFileSync(`${newer}/index.html`, 'utf8').replace('<title>', '<title>New '));
+    writeWorker(newer);
+
+    const page = await openPage(browser, 'seed=2', undefined, undefined, pages.url);
+    await arrive(page, 'Run');
+    const has = async (what) => {
+      for (let i = 0; i < 120; i++) {
+        if (await page.evaluate(async (key) => (await navigator.serviceWorker.getRegistration())?.[key]?.state !== undefined, what)) return;
+        await page.waitForTimeout(250);
+      }
+      throw new Error(`No ${what} version of the game was kept`);
+    };
+    await has('active');
+    pages.down = true;
+    await page.context().setOffline(true);
+    await page.reload();
+    await arrive(page, 'Run');
+    await page.touchscreen.tap(VIEW.width / 2, VIEW.height * 0.9);
+    await page.waitForFunction(() => window.__game.scene.getScene('Run').run.timeMs > 1500);
+    await page.goBack();
+    await page.waitForFunction(() => window.__game.scene.getScene('Run').phase === 'paused');
+    await tap(page, 'Leave for the garage');
+    await tap(page, 'Leave');
+    await arrive(page, 'Garage');
+    // Needs all three road looks, which nothing has shown so far.
+    await tap(page, 'Stages');
+    await arrive(page, 'Map');
+    await page.goBack();
+    await arrive(page, 'Garage');
+
+    pages.down = false;
+    pages.folder = newer;
+    await page.context().setOffline(false);
+    await page.reload();
+    await arrive(page, 'Garage');
+    check((await page.title()) === 'Gun and Run', 'The new version came in the middle of a launch');
+    await has('waiting');
+    await page.reload();
+    await page.waitForFunction(() => document.title.startsWith('New ') && window.__game?.scene.isActive('Garage'), undefined, { timeout: 20_000 });
+    const kept = await page.evaluate(() => caches.keys());
+    check(kept.length === 1, `Old versions stay behind: ${kept.join(', ')}`);
+    await page.context().close();
+  } finally {
+    rmSync(newer, { recursive: true, force: true });
+    await pages.close();
+  }
+
+  // A picture that can't be had at first.
+  const poor = await browser.newContext({ viewport: VIEW, serviceWorkers: 'block' });
+  const page = await poor.newPage();
+  await page.route('**/menu.webp', (route) => route.abort());
+  await page.goto(`${url}?debug=1&seed=2`);
+  await page.getByText('Try again').waitFor();
+  await page.unroute('**/menu.webp');
+  await page.getByText('Try again').click();
+  await arrive(page, 'Run');
+  await poor.close();
+}
+
 const named = (name, play) => launch().then(play).catch((e) => void errors.push(`${name}: ${e.message}`));
 let stage;
 let sprint;
@@ -268,6 +339,7 @@ try {
     named('sprint', async (browser) => void (sprint = await playSprint(browser))),
     named('links', followLinks),
     named('settings', trySettings),
+    named('connection', loseConnection),
     named('campaign end', async (browser) => void (endless = await finishCampaign(browser))),
   ]);
 } finally {
@@ -279,5 +351,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; the end of the campaign and endless by touch (${endless.score} m); a boss, no storage and an old save; sound, and every setting on and off.`,
+  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; the end of the campaign and endless by touch (${endless.score} m); a boss, no storage and an old save; sound, and every setting on and off; offline, a new version, the back button and a failed download.`,
 );
