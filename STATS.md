@@ -161,12 +161,12 @@ Score = 10 per second (up to 1:00) + 5 per raider + 100 per vehicle + 100 per cr
 
 ## Measured
 
-With `npm run balance`, December 2026, after the first playtest; ± is a 95% interval. Tries per stage of a player who starts as a newcomer and learns, and of one who is average from the start (128 careers each, about 50 minutes of play):
+With `npm run balance`, December 2026, after the first playtest; ± is a 95% interval. Tries per stage of a player who starts as a newcomer and learns, and of one who is average from the start (96 careers each, about 50 minutes of play):
 
 | Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Learner | 1.0 | 1.0 | 1.1 | 1.5 | 1.7 | 1.6 | 1.9 | 2.1 | 1.9 | 2.4 ±0.3 |
-| Average | 1.0 | 1.0 | 1.0 | 1.1 | 1.1 | 1.3 | 1.4 | 1.8 | 2.0 | 2.3 ±0.3 |
+| Learner | 1.0 | 1.0 | 1.1 | 1.6 | 1.7 | 1.5 | 1.9 | 2.4 | 1.8 | 2.6 ±0.4 |
+| Average | 1.0 | 1.0 | 1.0 | 1.1 | 1.2 | 1.2 | 1.5 | 2.1 | 1.9 | 2.4 ±0.4 |
 
 What the average player makes of the road (96 runs each, ±2 points for gates). The Longhorn stands in for the Nomad, who has no squad:
 
@@ -204,6 +204,7 @@ Runs won by the average player with the upgrades of the time, 144 seeds, ±8 poi
 | Endless, median | 4.8 min | 4.8 min | 5.4 min | 5.0 min | 5.1 min |
 
 - **Fights:** elites 13 to 22 s in the median; The Overlord 45 to 55 s.
+- **A new car without upgrades** is far weaker than one that got the old car's scrap back: at skill 1.3 the bare Nomad wins stage 9 in 7% of runs instead of 66%, the bare Longhorn stage 8 in 29% instead of 58% (100 runs each). The bots always take the refund; a player who misses it hits a wall. This was so before the first playtest too.
 - **First endless run:** 3.7 / 5.4 / 5.9 minutes (10th percentile / median / 90th), elites included. Most end just before or at The Overlord, five minutes in. An expert with everything lasts 6 to 13.
 - **Squads** peak at 51 to 64 on average and halve in nearly every run from stage 3 on, in 13% and 44% of the runs of stages 1 and 2.
 - **Powers:** started with in place of another one, none moves the campaign's win rate by more than −10 to +18 points (±11). As drafted none does more than 25% of the damage on average, or 34% in one run of ten.
