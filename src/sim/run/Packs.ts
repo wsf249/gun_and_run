@@ -244,7 +244,8 @@ export class Packs implements TargetGroup<Pack> {
       this.fell(pack, pack.count, true);
     }
     const traders = Math.min(pack.count, this.squad.soldiers || pack.count);
-    pack.tradeRate = Math.max(PACK.minTradesPerSecond, (traders * 1000) / PACK.tradeMs);
+    // A fight that lost touch for a moment goes on at the pace it had.
+    pack.tradeRate = Math.max(PACK.minTradesPerSecond, pack.tradeRate, (traders * 1000) / PACK.tradeMs);
     return true;
   }
 
