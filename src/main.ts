@@ -2,12 +2,14 @@ import Phaser from 'phaser';
 import { installDebugOverlay } from './debug/debugOverlay';
 import { getDebugParams } from './debug/debugParams';
 import { BootScene } from './scenes/BootScene';
-import { GameScene } from './scenes/GameScene';
+import { GarageScene } from './scenes/GarageScene';
+import { MapScene } from './scenes/MapScene';
 import { RunScene } from './scenes/RunScene';
-import { StoreScene } from './scenes/StoreScene';
-import { TitleScene } from './scenes/TitleScene';
+import { UpgradesScene } from './scenes/UpgradesScene';
+import { loadFont } from './view/ui/font';
 import { initLayout, watchViewport } from './view/viewport';
 
+void loadFont();
 const { width, height } = initLayout();
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -33,7 +35,7 @@ const config: Phaser.Types.Core.GameConfig = {
     keyboard: true,
     activePointers: 3,
   },
-  scene: [BootScene, TitleScene, GameScene, RunScene, StoreScene],
+  scene: [BootScene, GarageScene, MapScene, UpgradesScene, RunScene],
 };
 
 const game = new Phaser.Game(config);

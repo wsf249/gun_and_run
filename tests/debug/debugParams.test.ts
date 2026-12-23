@@ -1,29 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { isAssistedRun, parseDebugParams } from '../../src/debug/debugParams';
+import { isDebugSession, parseDebugParams } from '../../src/debug/debugParams';
 
 describe('debug links', () => {
   it('reads every parameter', () => {
     const p = parseDebugParams(
-      '?play=1&debug=1&seed=42&t=2:50&char=ranger&weapon=shotgun&powers=lightning:3,thorns&god=1&look=dusk&gallery=1',
+      '?play=stage&stage=7&boss=hive&enemy=bomber&save=stage4&debug=1&seed=42&t=2:50&powers=tesla_coil:3,recruiter&car=nomad&slots=5&squad=80&god=1&look=dusk&gallery=1',
     );
     expect(p).toEqual({
-      skipTo: 'legacy',
-      stage: null,
-      boss: null,
-      enemy: null,
+      play: 'campaign',
+      stage: 7,
+      boss: 'hive',
+      enemy: 'bomber',
+      save: 4,
       overlay: true,
       seed: 42,
       startMs: 170_000,
-      characterId: 'ranger',
-      weaponId: 'shotgun',
       powers: new Map([
-        ['lightning', 3],
-        ['thorns', 1],
+        ['tesla_coil', 3],
+        ['recruiter', 1],
       ]),
-      sprintPowers: new Map(),
-      car: null,
-      slots: null,
-      squad: null,
+      car: 'nomad',
+      slots: 5,
+      squad: 80,
       godMode: true,
       look: 'dusk',
       gallery: true,
@@ -31,43 +29,29 @@ describe('debug links', () => {
     expect(parseDebugParams('?t=90').startMs).toBe(90_000);
   });
 
-  it('reads sprint links', () => {
-    const p = parseDebugParams('?play=sprint&t=45&squad=40&powers=tesla_coil:3,recruiter&god=1');
-    expect(p).toMatchObject({ skipTo: 'sprint', startMs: 45_000, squad: 40, godMode: true });
-    expect([...p.sprintPowers]).toEqual([
-      ['tesla_coil', 3],
-      ['recruiter', 1],
-    ]);
-    expect(p.powers.size).toBe(0);
-  });
-
-  it('reads stage and endless links with a car and more slots', () => {
-    const p = parseDebugParams('?play=stage&stage=7&car=nomad&slots=5&squad=80');
-    expect(p).toMatchObject({ skipTo: 'campaign', stage: 7, car: 'nomad', slots: 5, squad: 80 });
-    expect(parseDebugParams('?play=endless').skipTo).toBe('endless');
+  it('knows every mode and every kind of save', () => {
+    expect(['sprint', 'stage', 'endless'].map((mode) => parseDebugParams(`?play=${mode}`).play)).toEqual(['sprint', 'campaign', 'endless']);
+    expect(['new', 'stage1', 'stage10', 'done'].map((save) => parseDebugParams(`?save=${save}`).save)).toEqual([0, 1, 10, 11]);
   });
 
   it('goes straight to a boss or an enemy, with or without a mode', () => {
-    expect(parseDebugParams('?boss=hive')).toMatchObject({ skipTo: 'campaign', boss: 'hive', stage: null });
-    expect(parseDebugParams('?enemy=bomber&play=endless')).toMatchObject({ skipTo: 'endless', enemy: 'bomber' });
+    expect(parseDebugParams('?boss=hive')).toMatchObject({ play: 'campaign', boss: 'hive', stage: null });
+    expect(parseDebugParams('?enemy=bomber&play=endless')).toMatchObject({ play: 'endless', enemy: 'bomber' });
   });
 
   it('ignores anything invalid', () => {
     const none = parseDebugParams('');
-    expect(
-      parseDebugParams(
-        '?play=yes&debug&seed=-1&t=99:99&char=toString&weapon=&god=true' +
-          '&powers=lightning:9,lightning:x,lightning:0,thorns:1.5,constructor:1,:,thorns:1:2',
-      ),
-    ).toEqual(none);
-    for (const bad of ['t=301', 'squad=81', 'car=tank', 'car=toString', 'slots=0', 'slots=6', 'slots=x', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x', 'look=noon', 'stage=0', 'stage=11', 'stage=2.5', 'boss=king', 'enemy=raider', 'play=constructor', 'gallery=yes']) {
-      expect(parseDebugParams(`?${bad}`)).toEqual(none);
-    }
+    const bad = [
+      'play=yes', 'play=1', 'play=constructor', 'debug', 'seed=-1', 'seed=1.5', 'seed=99999999999', 'seed=x', 't=99:99', 't=301', 't=1e9', 't=-5', 't=NaN',
+      'god=true', 'powers=tesla_coil:4,recruiter:x,recruiter:0,plating:1.5,constructor:1,:,plating:1:2', 'squad=91', 'squad=-1', 'squad=x', 'car=tank', 'car=toString',
+      'slots=0', 'slots=6', 'slots=x', 'look=noon', 'stage=0', 'stage=11', 'stage=2.5', 'boss=king', 'enemy=raider', 'gallery=yes', 'save=stage0', 'save=stage11', 'save=7', 'save=stage',
+    ];
+    for (const query of bad) expect(parseDebugParams(`?${query}`), query).toEqual(none);
   });
 
-  it('only a head start, powers or god mode count as assisted', () => {
-    const assisted = (q: string): boolean => isAssistedRun(parseDebugParams(q));
-    expect(['?t=5', '?powers=thorns', '?powers=recruiter', '?squad=9', '?god=1', '?car=mule', '?slots=5', '?boss=plow', '?enemy=rammer', '?play=stage&stage=3'].every(assisted)).toBe(true);
-    expect(['', '?play=1&seed=3&char=ranger&debug=1', '?play=sprint&seed=3&look=night', '?play=endless'].some(assisted)).toBe(false);
+  it('that skip ahead or change a run keep away from the save', () => {
+    const apart = (q: string): boolean => isDebugSession(parseDebugParams(q));
+    expect(['?t=5', '?powers=recruiter', '?squad=9', '?god=1', '?car=mule', '?slots=5', '?boss=plow', '?enemy=rammer', '?stage=3', '?play=sprint', '?save=stage7', '?save=new'].every(apart)).toBe(true);
+    expect(['', '?seed=3&look=night&debug=1', '?gallery=1'].some(apart)).toBe(false);
   });
 });

@@ -1,38 +1,40 @@
 import Phaser from 'phaser';
 import { getDebugParams } from '../debug/debugParams';
-import {
-  HERO_SOLDIER_IMAGE_URL,
-  HERO_SOLDIER_TEXTURE_KEY,
-  HERO_SOLDIER_WALK_IMAGE_URL,
-  HERO_SOLDIER_WALK_TEXTURE_KEY,
-} from '../game/assets';
-import { resolveLoadout } from '../game/run/loadout';
-import { loadSheet } from '../view/sprint/art';
+import { getSave } from '../save/session';
+import { loadSheet } from '../view/art/sheets';
+import { behindDoors } from '../view/ui/curtain';
+import { loadFont } from '../view/ui/font';
+import { SCENES } from './keys';
 import type { RunSetup } from './RunScene';
 
-const SCENE_KEY = 'Boot';
-
+/** Loads what every screen needs, then opens the garage, or the road for someone new. */
 export class BootScene extends Phaser.Scene {
   constructor() {
-    super(SCENE_KEY);
+    super(SCENES.boot);
   }
 
   preload(): void {
+    behindDoors(this, false);
     loadSheet(this, 'run');
-    this.load.image(HERO_SOLDIER_TEXTURE_KEY, HERO_SOLDIER_IMAGE_URL);
-    this.load.image(HERO_SOLDIER_WALK_TEXTURE_KEY, HERO_SOLDIER_WALK_IMAGE_URL);
+    loadSheet(this, 'menu');
   }
 
   create(): void {
-    const debug = getDebugParams();
-    if (debug.gallery) {
+    void loadFont().then(() => this.leave());
+  }
+
+  private leave(): void {
+    const { gallery, play, stage } = getDebugParams();
+    if (gallery) {
       // Not part of the game, so nobody else downloads it.
-      void import('./GalleryScene').then(({ GalleryScene }) => this.scene.add('Gallery', GalleryScene, true));
+      void import('./GalleryScene').then(({ GalleryScene }) => {
+        this.scene.add(SCENES.gallery, GalleryScene, true);
+        this.scene.stop();
+      });
       return;
     }
-    const loadout = resolveLoadout(debug);
-    if (debug.skipTo === null) this.scene.start('Title', loadout);
-    else if (debug.skipTo === 'legacy') this.scene.start('Game', loadout);
-    else this.scene.start('Run', { ...loadout, mode: debug.skipTo, ...(debug.stage === null ? {} : { stage: debug.stage }) } satisfies RunSetup);
+    if (play !== null) this.scene.start(SCENES.run, { mode: play, ...(stage === null ? {} : { stage }) } satisfies RunSetup);
+    else if (getSave().data.started) this.scene.start(SCENES.garage);
+    else this.scene.start(SCENES.run, { mode: 'campaign', stage: 1 } satisfies RunSetup);
   }
 }

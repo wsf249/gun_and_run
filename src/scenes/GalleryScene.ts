@@ -1,21 +1,23 @@
 import Phaser from 'phaser';
 import { getDebugParams } from '../debug/debugParams';
-import { UI_FONT, onTap } from '../game/ui/UiLayer';
 import type { LookId } from '../sim/modes/types';
 import { LOGICAL_WIDTH, getLayout } from '../view/layout';
 import { getCar } from '../sim/content/cars';
-import { ART_SCALE, loadLook, loadSheet, propsTexture, type ArtFrame, type RunFrame, type SheetName } from '../view/sprint/art';
-import { CarView } from '../view/sprint/CarView';
-import { ensureDigits } from '../view/sprint/digits';
-import { DEBRIS, Effects } from '../view/sprint/Effects';
-import { FRAMES, PROPS } from '../view/sprint/frames';
-import { LOOKS, type RoadLook } from '../view/sprint/looks';
-import { COLORS, DEPTH } from '../view/sprint/palette';
-import { Projection } from '../view/sprint/Projection';
-import { CAR_RIGS, CHAIN, ELITE_RIGS, ENEMY_RIGS, OVERLORD_RIG } from '../view/sprint/rigs';
-import { RoadView } from '../view/sprint/RoadView';
-import { addArt, addDigits, castShadow, setDigits, type Sprite } from '../view/sprint/sprites';
-import { Weather } from '../view/sprint/Weather';
+import { ART_SCALE, loadLook, loadSheet, propsTexture, type ArtFrame, type RunFrame, type SheetName } from '../view/art/sheets';
+import { CarView } from '../view/run/CarView';
+import { ensureDigits } from '../view/art/digits';
+import { DEBRIS, Effects } from '../view/run/Effects';
+import { FRAMES, PROPS } from '../view/art/frames';
+import { LOOKS, type RoadLook } from '../view/art/looks';
+import { COLORS, DEPTH } from '../view/art/palette';
+import { Projection } from '../view/run/Projection';
+import { CAR_RIGS, CHAIN, ELITE_RIGS, ENEMY_RIGS, OVERLORD_RIG } from '../view/art/rigs';
+import { RoadView } from '../view/run/RoadView';
+import { addArt, addDigits, castShadow, setDigits, type Sprite } from '../view/art/sprites';
+import { Weather } from '../view/run/Weather';
+import { FONT } from '../view/ui/font';
+import { onTap } from '../view/ui/press';
+import { SCENES } from './keys';
 
 const LOOK_IDS = Object.keys(LOOKS) as LookId[];
 const SHEETS = Object.keys(FRAMES) as SheetName[];
@@ -42,7 +44,7 @@ export class GalleryScene extends Phaser.Scene {
   private animate: ((dtMs: number, timeMs: number) => void)[] = [];
 
   constructor() {
-    super('Gallery');
+    super(SCENES.gallery);
   }
 
   init(data: Partial<GalleryData>): void {
@@ -114,7 +116,7 @@ export class GalleryScene extends Phaser.Scene {
 
   private label(x: number, y: number, words: string, size = 18): Phaser.GameObjects.Text {
     return this.add
-      .text(x, y, words, { fontFamily: UI_FONT, fontSize: `${size}px`, fontStyle: 'bold', color: '#ffffff', stroke: '#14161a', strokeThickness: 5 })
+      .text(x, y, words, { fontFamily: FONT, fontSize: `${size}px`, color: '#ffffff', stroke: '#14161a', strokeThickness: 5 })
       .setOrigin(0.5)
       .setDepth(DEPTH.labels);
   }

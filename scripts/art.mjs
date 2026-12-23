@@ -1,6 +1,6 @@
 /**
  * Turns the drawings in `art/` into the images the game loads, and lists their names in
- * `src/view/sprint/frames.ts`. The results are committed, so only whoever changes a drawing needs
+ * `src/view/art/frames.ts`. The results are committed, so only whoever changes a drawing needs
  * to run `npm run art`.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,9 +25,10 @@ import { roadObjects } from '../art/road-objects.mjs';
 import { ROAD_LOOKS, ROAD_TILE, roadTile } from '../art/road.mjs';
 import { runners } from '../art/runners.mjs';
 import { shots } from '../art/shots.mjs';
+import { ui } from '../art/ui.mjs';
 
-const OUT = fileURLToPath(new URL('../public/assets/sprint/', import.meta.url));
-const FRAMES_TS = fileURLToPath(new URL('../src/view/sprint/frames.ts', import.meta.url));
+const OUT = fileURLToPath(new URL('../public/assets/art/', import.meta.url));
+const FRAMES_TS = fileURLToPath(new URL('../src/view/art/frames.ts', import.meta.url));
 /** Sprites are stored at twice their size on the road, so they stay clean when turned or shrunk. */
 const DENSITY = 2;
 /** The largest texture every phone can hold. */
@@ -45,7 +46,8 @@ const SHEETS = {
   run: { ...runners, ...rustbucket, ...skitter, ...mule, ...longhorn, ...nomad, ...vehicles, ...roadObjects, ...shots, ...gear, ...effects },
   elites: { ...plow, ...fangs, ...hive },
   overlord,
-  menu: { ...icons, ...branding },
+  /** The interface, in menus and during a run. */
+  menu: { ...icons, ...branding, ...ui },
 };
 
 const svg = (w, h, inner, scale, origin = 'middle') =>

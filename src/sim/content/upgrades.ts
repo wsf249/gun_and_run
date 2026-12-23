@@ -145,7 +145,7 @@ export function sharedTrackWords(track: SharedTrack, level: number): string {
   const amount = PER_LEVEL[track] * level;
   switch (track) {
     case 'start_squad':
-      return level === 0 ? 'No extra soldiers at the start' : `+${amount} at the start`;
+      return level === 0 ? 'No extra soldiers at the start' : `+${amount} soldier${amount === 1 ? '' : 's'} at the start`;
     case 'squad_cap':
       return level === 0 ? 'Standard squad limit' : `Squad limit +${amount}`;
     case 'rerolls':

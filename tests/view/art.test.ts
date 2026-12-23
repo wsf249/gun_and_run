@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_POWER_IDS, BOOSTS } from '../../src/sim/content/powers';
-import { FRAMES, PROPS } from '../../src/view/sprint/frames';
-import { LOOKS } from '../../src/view/sprint/looks';
+import { FRAMES, PROPS } from '../../src/view/art/frames';
+import { LOOKS } from '../../src/view/art/looks';
 
 interface Atlas {
   readonly frames: Record<string, unknown>;
   readonly meta: { readonly size: { readonly w: number; readonly h: number } };
 }
-const atlases = import.meta.glob<Atlas>('../../public/assets/sprint/*.json', { import: 'default', eager: true });
-const atlas = (file: string): Atlas => atlases[`../../public/assets/sprint/${file}.json`]!;
+const atlases = import.meta.glob<Atlas>('../../public/assets/art/*.json', { import: 'default', eager: true });
+const atlas = (file: string): Atlas => atlases[`../../public/assets/art/${file}.json`]!;
 const sorted = (names: Iterable<string>): string[] => [...names].sort();
 
 describe('sprite sheets', () => {

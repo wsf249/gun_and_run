@@ -1,36 +1,45 @@
 import Phaser from 'phaser';
 import { RUN_SEED_KEY } from '../debug/debugOverlay';
-import { getDebugParams, isAssistedRun, type DebugParams } from '../debug/debugParams';
-import { loadMeta, recordSprintScore } from '../game/meta/save';
-import { resolveLoadout, type Loadout } from '../game/run/loadout';
-import { PauseOverlay } from '../game/ui/PauseOverlay';
-import { ENDLESS, FixedStep, Run, SPRINT, STAGES, stageMode, unlockedBefore } from '../sim';
+import { getDebugParams, type DebugParams } from '../debug/debugParams';
+import { unlockedIn, upgradesFor, type RunOutcome } from '../save/progress';
+import { RunBank } from '../save/RunBank';
+import type { SaveData } from '../save/SaveData';
+import { getSave } from '../save/session';
+import { ENDLESS, FixedStep, Run, SPRINT, STAGES, stageMode } from '../sim';
 import type { CarId } from '../sim/content/cars';
+import { onlyScrapIncome } from '../sim/content/upgrades';
 import { bossMode, bossStartMs, previewMode } from '../sim/modes/debug';
 import type { LookId, ModeConfig, ModeId } from '../sim/modes/types';
+import { loadLook, loadSheet } from '../view/art/sheets';
+import { feel } from '../view/haptics';
 import { DragSteering } from '../view/input/DragSteering';
 import { whenPlayerLeaves } from '../view/leaving';
-import { loadLook, loadSheet } from '../view/sprint/art';
-import { DraftCards } from '../view/sprint/DraftCards';
-import { Lessons } from '../view/sprint/Lessons';
-import { RunEnd } from '../view/sprint/RunEnd';
-import { RunHud } from '../view/sprint/RunHud';
-import { RunView } from '../view/sprint/RunView';
+import { openSettings } from '../view/menu/SettingsPanel';
+import { DraftCards } from '../view/run/DraftCards';
+import { Lessons } from '../view/run/Lessons';
+import { PauseMenu } from '../view/run/PauseMenu';
+import { RunHud } from '../view/run/RunHud';
+import { RunView } from '../view/run/RunView';
+import { Summary } from '../view/run/Summary';
+import { UnlockReveal } from '../view/run/UnlockReveal';
+import { onBack } from '../view/ui/back';
+import { behindDoors, goTo } from '../view/ui/curtain';
+import { ask } from '../view/ui/Modal';
 import { LAYOUT_CHANGED_EVENT, lockRunHeight } from '../view/viewport';
+import { SCENES } from './keys';
 
-const SCENE_KEY = 'Run';
-const DEFAULT_CAR: CarId = 'rustbucket';
 /** Let the crate burst, and the end sink in, before a panel covers them. */
-const DRAFT_DELAY_MS = 380;
+const DRAFT_DELAY_MS = 260;
 const END_DELAY_MS = 1300;
 /** Longest frame that still plays in real time; a longer stall is skipped, not fast-forwarded. */
 const MAX_FRAME_MS = 100;
 
-/** Which run to play. The legacy loadout is only passed through, so the title still remembers it. */
-export interface RunSetup extends Partial<Loadout> {
+/** Which run to play. */
+export interface RunSetup {
   readonly mode: ModeId;
   /** Campaign only. */
   readonly stage?: number;
+  /** The one chosen in the garage unless given. */
   readonly car?: CarId;
 }
 
@@ -43,44 +52,51 @@ function chooseMode(setup: RunSetup, debug: DebugParams): ModeConfig {
   return debug.enemy === null ? base : previewMode(debug.enemy, stage);
 }
 
-/** Wires input, sim and view together for one run of any mode. Restarting the scene is a new run. */
+/** Someone who has done this before needs no advice. */
+function knows(mode: ModeConfig, { cleared, bests }: SaveData): boolean {
+  return mode.stage === null ? mode.id === 'sprint' && bests.sprint > 0 : mode.stage <= cleared;
+}
+
+/** Wires input, sim and view together for one run of any mode. Starting the scene is a new run. */
 export class RunScene extends Phaser.Scene {
   private setup!: RunSetup;
   private mode!: ModeConfig;
   private phase: Phase = 'playing';
   private run!: Run;
+  private bank!: RunBank;
+  private outcome!: RunOutcome;
   private view!: RunView;
   private hud!: RunHud;
   private lessons!: Lessons;
   private steering!: DragSteering;
   private stepper!: FixedStep;
-  private pauseOverlay!: PauseOverlay;
+  private pauseMenu!: PauseMenu;
   private draftCards!: DraftCards;
-  private endScreen!: RunEnd;
-  private pauseKey!: Phaser.Input.Keyboard.Key;
   private cardKeys: readonly Phaser.Input.Keyboard.Key[] = [];
   /** Counts down to the panel for a draft or the end; null once it is showing. */
   private panelInMs: number | null = null;
   private lastFrameAt: number | null = null;
 
   constructor() {
-    super(SCENE_KEY);
+    super(SCENES.run);
   }
 
   init(data: Partial<RunSetup>): void {
-    const debug = getDebugParams();
-    this.setup = { mode: 'sprint', ...data };
-    this.mode = chooseMode(this.setup, debug);
+    this.setup = { mode: 'campaign', ...data };
+    this.mode = chooseMode(this.setup, getDebugParams());
   }
 
   private get look(): LookId {
     return getDebugParams().look ?? this.mode.look;
   }
 
+  private get car(): CarId {
+    return getDebugParams().car ?? this.setup.car ?? getSave().data.car;
+  }
+
   preload(): void {
+    behindDoors(this);
     loadLook(this, this.look);
-    // Power icons.
-    loadSheet(this, 'menu');
     const { meetings, rota } = this.mode;
     const bosses = new Set([...meetings.map((meeting) => meeting.id), ...(rota?.order ?? [])]);
     if (bosses.has('overlord')) loadSheet(this, 'overlord');
@@ -88,21 +104,25 @@ export class RunScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { mode, setup } = this;
+    const { mode, car } = this;
     const debug = getDebugParams();
+    const store = getSave();
     const seed = debug.seed ?? Math.floor(Math.random() * 0x1_0000_0000);
     this.game.registry.set(RUN_SEED_KEY, seed);
+    const upgrades = upgradesFor(store.data, car);
     this.run = new Run({
       mode,
-      car: debug.car ?? setup.car ?? DEFAULT_CAR,
+      car,
       seed,
       startMs: debug.boss === null ? debug.startMs : bossStartMs(mode),
       ...(debug.squad === null ? {} : { squad: debug.squad }),
       ...(debug.slots === null ? {} : { slots: debug.slots }),
-      ...(mode.stage === null ? {} : { unlocked: unlockedBefore(mode.stage).powers }),
-      powers: debug.sprintPowers,
+      unlocked: unlockedIn(store.data).powers,
+      upgrades: mode.id === 'sprint' ? onlyScrapIncome(upgrades) : upgrades,
+      powers: debug.powers,
       godMode: debug.godMode,
     });
+    this.bank = new RunBank(store, this.run);
     this.phase = 'playing';
     this.panelInMs = null;
     this.lastFrameAt = null;
@@ -110,21 +130,24 @@ export class RunScene extends Phaser.Scene {
 
     const unlockHeight = lockRunHeight(this.game);
     this.hud = new RunHud(this, this.run, () => this.pauseRun());
-    // The sprint's hints are for whoever has never finished one.
-    const knowsIt = mode.id === 'sprint' && loadMeta().sprint.bestScore > 0;
     this.lessons = new Lessons(this.run, this.hud);
-    if (knowsIt) this.lessons.skip();
-    this.view = new RunView(this, this.run, this.look, this.hud, (event) => this.lessons.hear(event));
+    if (knows(mode, store.data)) this.lessons.skip();
+    this.view = new RunView(this, this.run, this.look, this.hud, (event) => {
+      this.lessons.hear(event);
+      feel(event);
+    });
     this.steering = new DragSteering(this, this.run.car.halfWidth);
-    this.pauseOverlay = new PauseOverlay(this);
+    this.pauseMenu = new PauseMenu(this);
     this.draftCards = new DraftCards(this, this.run.squad.onFoot);
-    this.endScreen = new RunEnd(this);
-    const { ESC, ONE, TWO, THREE } = Phaser.Input.Keyboard.KeyCodes;
-    this.pauseKey = this.input.keyboard!.addKey(ESC);
+    const { ONE, TWO, THREE } = Phaser.Input.Keyboard.KeyCodes;
     this.cardKeys = [ONE, TWO, THREE].map((code) => this.input.keyboard!.addKey(code));
 
+    onBack(this, () => this.pauseRun());
     this.game.events.on(LAYOUT_CHANGED_EVENT, this.hud.applyLayout, this.hud);
-    whenPlayerLeaves(this, () => this.pauseRun());
+    whenPlayerLeaves(this, () => {
+      this.bank.keep();
+      this.pauseRun();
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(LAYOUT_CHANGED_EVENT, this.hud.applyLayout, this.hud);
       unlockHeight();
@@ -136,11 +159,6 @@ export class RunScene extends Phaser.Scene {
     const elapsed = this.lastFrameAt === null ? 0 : now - this.lastFrameAt;
     this.lastFrameAt = now;
     const dtMs = Phaser.Math.Clamp(elapsed, 0, MAX_FRAME_MS);
-
-    if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
-      if (this.phase === 'paused') this.resumeRun();
-      else this.pauseRun();
-    }
     if (this.phase === 'paused') return;
     if (this.phase === 'playing') this.play(dtMs);
     else this.waitForPanel(dtMs);
@@ -153,8 +171,13 @@ export class RunScene extends Phaser.Scene {
     this.steering.updateKeys(dtMs);
     const { targetX } = this.steering;
     this.stepper.advance(this.view.takeFreeze(dtMs), (stepMs) => this.run.step(stepMs, { targetX }));
-    if (this.run.result !== null) this.leavePlay('over', END_DELAY_MS);
-    else if (this.run.cards !== null) this.leavePlay('draft', DRAFT_DELAY_MS);
+    if (this.run.result !== null) {
+      // Saved at once, in case the player is gone before the summary shows.
+      this.outcome = this.bank.finish();
+      this.leavePlay('over', END_DELAY_MS);
+    } else if (this.run.cards !== null) {
+      this.leavePlay('draft', DRAFT_DELAY_MS);
+    }
   }
 
   private leavePlay(phase: 'draft' | 'over', panelInMs: number): void {
@@ -173,41 +196,43 @@ export class RunScene extends Phaser.Scene {
     this.panelInMs -= dtMs;
     if (this.panelInMs > 0) return;
     this.panelInMs = null;
-    if (this.phase === 'over') this.showEnd();
-    else this.draftCards.show(this.run.cards!, (index) => this.pick(index));
+    if (this.phase === 'over') new UnlockReveal(this).show(this.outcome.unlocks, () => this.showSummary());
+    else this.showCards(false);
+  }
+
+  private showCards(again: boolean): void {
+    const { run } = this;
+    const onReroll = (): void => {
+      run.reroll();
+      this.showCards(true);
+    };
+    this.draftCards.show(run.cards!, { onPick: (index) => this.pick(index), onReroll: run.canReroll ? onReroll : null, rerollsLeft: run.rerollsLeft }, again);
   }
 
   private pick(index: number): void {
     if (this.run.cards?.[index] === undefined) return;
     this.run.choose(index);
     if (this.run.cards !== null) {
-      this.draftCards.show(this.run.cards, (next) => this.pick(next));
+      this.showCards(true);
       return;
     }
     this.draftCards.hide();
     this.continuePlay();
   }
 
-  private showEnd(): void {
+  private showSummary(): void {
     const result = this.run.result!;
-    const { setup } = this;
-    const assisted = isAssistedRun(getDebugParams());
-    const record = assisted || result.mode !== 'sprint' ? null : recordSprintScore(result.score);
+    const { setup, mode, car, outcome } = this;
     const nextStage = result.won && result.stage !== null && result.stage < STAGES.length ? result.stage + 1 : null;
-    this.endScreen.show(
-      {
-        result,
-        assisted,
-        lines: this.mode.finale?.lines ?? 0,
-        best: record === null ? null : { score: record.best, isNew: record.isNewBest },
-        counts: this.run.squad.onFoot ? 'soldiers' : 'cells',
-      },
-      {
-        again: () => this.scene.restart(setup),
-        next: nextStage === null ? null : () => this.scene.restart({ ...setup, stage: nextStage } satisfies RunSetup),
-        quit: () => this.scene.start('Title', resolveLoadout(setup)),
-      },
-    );
+    const actions = {
+      again: () => goTo(this, SCENES.run, setup),
+      next: nextStage === null ? null : () => goTo(this, SCENES.run, { ...setup, stage: nextStage } satisfies RunSetup),
+      garage: () => goTo(this, SCENES.garage),
+      upgrades: () => goTo(this, SCENES.upgrades),
+    };
+    new Summary(this).show({ result, mode, car, outcome, save: getSave().data }, actions);
+    this.input.keyboard?.once('keydown-ENTER', actions.next ?? actions.again);
+    onBack(this, actions.garage);
   }
 
   /** Only a run in progress can pause, so this never disturbs a draft or the end screen. */
@@ -216,14 +241,25 @@ export class RunScene extends Phaser.Scene {
     this.phase = 'paused';
     this.steering.release();
     this.hud.setPauseVisible(false);
-    this.pauseOverlay.show(
-      () => this.resumeRun(),
-      () => this.scene.start('Title', resolveLoadout(this.setup)),
-    );
+    this.pauseMenu.show(this.run, {
+      resume: () => this.resumeRun(),
+      settings: () => openSettings(this, { onChange: () => this.hud.applyLayout() }),
+      restart: () => this.confirmEnd('Start again?', 'Start again', () => goTo(this, SCENES.run, this.setup)),
+      quit: () => this.confirmEnd('Leave this run?', 'Leave', () => goTo(this, SCENES.garage)),
+    });
+  }
+
+  private confirmEnd(title: string, yes: string, leave: () => void): void {
+    const words = `You keep the ${this.run.scrap} scrap you have earned.`;
+    const onYes = (): void => {
+      this.bank.quit();
+      leave();
+    };
+    ask(this, { title, words, yes, no: 'Drive on', onYes });
   }
 
   private resumeRun(): void {
-    this.pauseOverlay.hide();
+    this.pauseMenu.hide();
     this.continuePlay();
   }
 

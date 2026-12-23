@@ -13,6 +13,9 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    // The engine hardly ever changes, so a new version of the game downloads without it.
+    rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
+    chunkSizeWarningLimit: 2000,
   },
   server: {
     port: 5173,
