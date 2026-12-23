@@ -230,7 +230,7 @@ describe('ram plate', () => {
       run.rammers.list[0]!.z = 175;
       run.rammers.list[0]!.health = 100;
       play(run, 400);
-      expect(run.stats.rammersDestroyed).toBe(1);
+      expect(run.stats.vehiclesDestroyed).toBe(1);
       return 20 - run.squad.count;
     };
     expect([lost(2) > 0, lost(3)]).toEqual([true, 0]);

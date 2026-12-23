@@ -3,7 +3,6 @@ import { FixedStep, SIM_STEP_MS } from '../../../src/sim/FixedStep';
 import { BEHIND, ROAD_HALF_WIDTH } from '../../../src/sim/geometry';
 import { ALL_CAR_IDS } from '../../../src/sim/content/cars';
 import { ALL_POWER_IDS } from '../../../src/sim/content/powers';
-import { PRACTICE } from '../../../src/sim/modes/practice';
 import { SPRINT } from '../../../src/sim/modes/sprint';
 import { Rng } from '../../../src/sim/rng';
 import { Run, type RunOptions } from '../../../src/sim/run/Run';
@@ -116,9 +115,8 @@ describe('soak', () => {
     }
   });
 
-  it.each(ALL_CAR_IDS)('%s survives a sprint and five minutes with the same rules', (car) => {
+  it.each(ALL_CAR_IDS)('%s survives many sprints', (car) => {
     for (let seed = 1; seed <= 8; seed++) playRun(20_000 + seed, { car, onStep: watch(car) });
-    for (let seed = 1; seed <= 2; seed++) playRun(seed, { car, mode: PRACTICE, onStep: watch(car) });
   });
 
   it('five random level 3 powers at once never break a run', () => {

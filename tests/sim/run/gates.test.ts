@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GATE } from '../../../src/sim/content/combat';
 import { gateSideAt } from '../../../src/sim/run/Gates';
 import { applyGate, gateLabel } from '../../../src/sim/run/gateMath';
 import { addPanel, emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
@@ -34,7 +35,24 @@ describe('gate math', () => {
 
 describe('passing gates', () => {
   it('the middle of the car decides, with no gap between the halves', () => {
-    expect([-300, -0.001, 0, 0.001, 300].map(gateSideAt)).toEqual(['left', 'left', 'right', 'right', 'right']);
+    const sides = (line: number) => [-300, -0.001, 0, 0.001, 300].map((x) => gateSideAt(x, { x: line }));
+    expect(sides(0)).toEqual(['left', 'left', 'right', 'right', 'right']);
+    expect(sides(150)).toEqual(['left', 'left', 'left', 'left', 'right']);
+  });
+
+  it('sliding gates move their line, always span the road, and count the side you are on when they pass', () => {
+    const run = emptyRun();
+    run.gates.spawn(800, addPanel(5), addPanel(-3), 0);
+    const [pair] = run.gates.list;
+    const seen: number[] = [];
+    while (pair!.taken === null) {
+      play(run, 1);
+      seen.push(pair!.x);
+    }
+    expect(Math.max(...seen)).toBeGreaterThan(140);
+    expect(Math.min(...seen)).toBeLessThan(-100);
+    expect(Math.max(...seen.map(Math.abs))).toBeLessThanOrEqual(GATE.slideReach);
+    expect(pair!.taken).toBe(run.car.x < pair!.x ? 'left' : 'right');
   });
 
   it('applies exactly the number shown, once, on the side the car is on', () => {

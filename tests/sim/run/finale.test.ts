@@ -53,7 +53,7 @@ describe('the charge', () => {
   });
 
   it('time in the charge adds nothing to the score', () => {
-    const parts = { timeMs: 60_000, kills: 0, rammersDestroyed: 0, cratesBroken: 0, lines: 2.5 };
+    const parts = { timeMs: 60_000, kills: 0, vehiclesDestroyed: 0, cratesBroken: 0, lines: 2.5 };
     expect(computeScore(SPRINT.score, parts)).toBe(600 + 750);
   });
 });

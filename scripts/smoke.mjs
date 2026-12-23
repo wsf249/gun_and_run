@@ -1,6 +1,7 @@
 /**
  * Plays the built game in headless Chromium at phone size and fails on any page or console error:
- * a few seconds of the classic game, then one whole sprint at several times normal speed. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
+ * a few seconds of the classic game, then at several times normal speed one whole sprint, a stage
+ * started from the title, a boss fight won, and a minute of endless. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
  */
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -56,21 +57,27 @@ async function playClassic() {
   await page.close();
 }
 
-async function playSprint() {
+/** Every frame counts as a long one, so runs go by several times faster. */
+async function openFastPage() {
   const page = await openPage();
   await page.addInitScript((frameMs) => {
     const real = window.requestAnimationFrame.bind(window);
     let now = performance.now();
     window.requestAnimationFrame = (callback) => real(() => callback((now += frameMs)));
   }, FAST_FRAME_MS);
+  return page;
+}
+
+async function playSprint() {
+  const page = await openFastPage();
   await page.goto(`${url}?debug=1&seed=5`);
   await sceneActive(page, 'Title');
   await page.mouse.click(VIEW.width / 2, 107);
-  await sceneActive(page, 'Sprint');
+  await sceneActive(page, 'Run');
 
   const read = () =>
     page.evaluate(() => {
-      const { phase, panelInMs, run, steering } = window.__game.scene.getScene('Sprint');
+      const { phase, panelInMs, run, steering } = window.__game.scene.getScene('Run');
       const gates = run.gates.list.find((pair) => pair.taken === null);
       const worth = ({ base }) => (base.op === 'add' ? base.amount : base.op === 'times' ? 99 : -99);
       const gateX = gates === undefined || worth(gates.left) > worth(gates.right) ? -150 : 150;
@@ -109,17 +116,63 @@ async function playSprint() {
   if (saved !== score) throw new Error(`Best score not saved: ${saved}, run ${score}`);
   await page.mouse.click(start.x, VIEW.height * 0.7);
   await page.waitForFunction(() => {
-    const scene = window.__game.scene.getScene('Sprint');
+    const scene = window.__game.scene.getScene('Run');
     return scene.phase === 'playing' && scene.run.timeMs > 500 && scene.run.timeMs < 20_000;
   });
   await page.close();
   return { score, linesBroken, drafts };
 }
 
+const runState = (page) =>
+  page.evaluate(() => {
+    const { phase, panelInMs, run } = window.__game.scene.getScene('Run');
+    return { phase, panelOpen: panelInMs === null, mode: run.mode.id, stage: run.mode.stage, metres: run.metres, bosses: run.stats.bossesBeaten, result: run.result };
+  });
+
+/** Steers nowhere and takes the middle card, until `done` says so. */
+async function sitThrough(page, done) {
+  for (let i = 0; i < 1500; i++) {
+    const state = await runState(page);
+    if (done(state)) return state;
+    if (state.phase === 'draft' && state.panelOpen) await page.mouse.click(VIEW.width / 2, VIEW.height / 2);
+    await page.waitForTimeout(40);
+  }
+  throw new Error(`Still waiting: ${JSON.stringify(await runState(page))}`);
+}
+
+async function playStage() {
+  const page = await openFastPage();
+  await page.goto(`${url}?debug=1&seed=2`);
+  await sceneActive(page, 'Title');
+  await page.mouse.click(VIEW.width * 0.38, 144);
+  await sceneActive(page, 'Run');
+  const state = await sitThrough(page, ({ metres }) => metres > 60);
+  if (state.mode !== 'campaign' || state.stage !== 1) throw new Error(`Title started ${JSON.stringify(state)}`);
+  await page.close();
+}
+
+async function beatBoss() {
+  const page = await openFastPage();
+  await page.goto(`${url}?debug=1&seed=2&boss=plow&god=1`);
+  await sceneActive(page, 'Run');
+  const state = await sitThrough(page, ({ phase, panelOpen }) => phase === 'over' && panelOpen);
+  if (!state.result.won || state.bosses !== 1) throw new Error(`Boss not beaten: ${JSON.stringify(state)}`);
+  await page.close();
+}
+
+async function playEndless() {
+  const page = await openFastPage();
+  await page.goto(`${url}?debug=1&seed=2&play=endless&god=1&t=55`);
+  await sceneActive(page, 'Run');
+  await sitThrough(page, ({ bosses }) => bosses > 0);
+  await page.close();
+}
+
 let sprint;
 try {
   await playClassic();
   sprint = await playSprint();
+  await Promise.all([playStage(), beatBoss(), playEndless()]);
 } catch (e) {
   errors.push(e.message);
 } finally {
@@ -132,5 +185,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Smoke test passed: classic run and pause, then a full sprint (score ${sprint.score}, ${sprint.linesBroken} barricades, ${sprint.drafts} drafts) and restart.`,
+  `Smoke test passed: classic run and pause, then a full sprint (score ${sprint.score}, ${sprint.linesBroken} barricades, ${sprint.drafts} drafts) and restart, a stage, a boss and endless.`,
 );

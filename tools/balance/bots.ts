@@ -1,6 +1,7 @@
 import { CRATE, CRIT_DAMAGE, RAMMER, SQUAD } from '../../src/sim/content/combat';
 import { ROAD_HALF_WIDTH, clamp } from '../../src/sim/geometry';
 import { Rng } from '../../src/sim/rng';
+import { bossSpot, dangersIn, safest, vehicleSpot } from './senses';
 import type { GatePair, GateSide } from '../../src/sim/run/Gates';
 import { applyGate } from '../../src/sim/run/gateMath';
 import type { Pack } from '../../src/sim/run/Packs';
@@ -11,16 +12,33 @@ import type { Run } from '../../src/sim/run/Run';
  * only act through `targetX` and `choose`, like a player.
  */
 export interface Bot {
+  readonly limits: Limits;
   /** Where to go now. Asked a few times a second. */
   steer(run: Run): number;
   pickCard(run: Run): number;
 }
 
-export type BotName = 'random' | 'greedy' | 'sensible' | 'pacifist';
+/** What a thumb and an eye can do. */
+export interface Limits {
+  /** From seeing something to moving. */
+  readonly delayMs: number;
+  /** Units a second across the road. */
+  readonly thumbSpeed: number;
+  /** Standard deviation of where the thumb ends up. */
+  readonly aimError: number;
+}
+
+/** `sensible` plays flawlessly and only compares cars and powers; the last two stand for people. */
+export type BotName = 'random' | 'greedy' | 'pacifist' | 'sensible' | 'average' | 'newcomer';
+
+const QUICK: Limits = { delayMs: 0, thumbSpeed: 900, aimError: 0 };
 
 const GATE_X = 150;
 
 const sideX = (side: GateSide): number => (side === 'left' ? -GATE_X : GATE_X);
+/** Well inside the gate, wherever the line between the two will be. */
+const gateX = (pair: GatePair, side: GateSide): number =>
+  pair.slide === null ? sideX(side) : clamp(pair.x + sideX(side), -290, 290);
 const nextGates = (run: Run): GatePair | undefined => run.gates.list.find((g) => g.taken === null);
 
 function secondsAway(run: Run, z: number): number {
@@ -52,6 +70,7 @@ function randomBot(rng: Rng): Bot {
   let decidedFor = 0;
   let x = 0;
   return {
+    limits: QUICK,
     steer(run) {
       const pair = nextGates(run);
       if (pair !== undefined && pair.id !== decidedFor) {
@@ -67,6 +86,7 @@ function randomBot(rng: Rng): Bot {
 /** Stands in front of whichever gate shows the better number right now, whatever is in the way. */
 function greedyBot(rng: Rng): Bot {
   return {
+    limits: QUICK,
     steer(run) {
       const pair = nextGates(run);
       if (pair === undefined) return run.car.x;
@@ -81,8 +101,10 @@ function greedyBot(rng: Rng): Bot {
 function pacifistBot(rng: Rng): Bot {
   const spots = [-260, -150, 0, 150, 260];
   return {
+    limits: QUICK,
     steer(run) {
-      const threats = [...run.packs.list, ...run.crates.list, ...run.rammers.list].filter(
+      const vehicles = [...run.rammers.list, ...run.shieldTrucks.list, ...run.chainPairs.list, ...run.hazards.list];
+      const threats = [...run.packs.list, ...run.crates.list, ...vehicles].filter(
         (t) => t.z > -60 && t.z < 700,
       );
       if (threats.length === 0) return run.car.x;
@@ -100,8 +122,36 @@ const commitSeconds = (run: Run): number => Math.max(COMMIT_SECONDS, 700 / run.c
 /** How long the Longhorn stays put before a merely better idea moves it. */
 const HOLD_MS = 1300;
 
+export interface Habits {
+  readonly limits: Limits;
+  /** Share of dangers it doesn't notice at all. */
+  readonly misses: number;
+  /** Share of gate pairs where it takes whichever side is nearer. */
+  readonly careless: number;
+  /** Chance at each look at the road that its mind is elsewhere and the thumb stays where it was. */
+  readonly lapses: number;
+  /** Goes for weak points rather than just the middle of whatever is big. */
+  readonly knowsBosses: boolean;
+}
+
+const FLAWLESS: Habits = { limits: QUICK, misses: 0, careless: 0, lapses: 0, knowsBosses: true };
+const AVERAGE: Habits = { limits: { delayMs: 280, thumbSpeed: 850, aimError: 16 }, misses: 0.14, careless: 0.08, lapses: 0.3, knowsBosses: true };
+const NEWCOMER: Habits = { limits: { delayMs: 430, thumbSpeed: 650, aimError: 32 }, misses: 0.4, careless: 0.25, lapses: 0.55, knowsBosses: false };
+
 /** Weighs what its shots are worth on the pack, the crate and the gate, then commits in time. */
-function sensibleBot(rng: Rng): Bot {
+function sensibleBot(rng: Rng, habits: Habits = FLAWLESS): Bot {
+  const noticed = new Map<number, boolean>();
+  const sees = (id: number): boolean => {
+    if (habits.misses === 0) return true;
+    if (!noticed.has(id)) noticed.set(id, !rng.chance(habits.misses));
+    return noticed.get(id)!;
+  };
+  const carelessAt = new Map<number, boolean>();
+  const careless = (id: number): boolean => {
+    if (habits.careless === 0) return false;
+    if (!carelessAt.has(id)) carelessAt.set(id, rng.chance(habits.careless));
+    return carelessAt.get(id)!;
+  };
   /** Raiders still standing once a pack gets here. */
   const leftOver = (run: Run, pack: Pack): number => {
     const reach = Math.min(pack.z, run.car.definition.gun.range);
@@ -138,7 +188,7 @@ function sensibleBot(rng: Rng): Bot {
 
   const dodge = (run: Run, x: number): number => {
     const rammer = run.rammers.list.find((r) => r.z > 0 && !r.hasHit);
-    if (rammer === undefined) return x;
+    if (rammer === undefined || !sees(rammer.id)) return x;
     const killable = rammer.health < gunDps(run) * (rammer.warnMs / 1000 + 0.5);
     if (killable && rammer.warnMs > 0) return rammer.x;
     return around(x, rammer.x, clearance(run, RAMMER.halfWidth));
@@ -147,9 +197,10 @@ function sensibleBot(rng: Rng): Bot {
   /** Where it wants to be, and whether waiting would cost something. */
   const plan = (run: Run): { x: number; urgent: boolean } => {
     const pair = nextGates(run);
-    const side: GateSide =
+    let side: GateSide =
       pair === undefined || gateWorth(run, pair, 'left') >= gateWorth(run, pair, 'right') ? 'left' : 'right';
-    if (pair !== undefined && secondsAway(run, pair.z) < commitSeconds(run)) return { x: sideX(side), urgent: true };
+    if (pair !== undefined && careless(pair.id)) side = run.car.x < pair.x ? 'left' : 'right';
+    if (pair !== undefined && secondsAway(run, pair.z) < commitSeconds(run)) return { x: gateX(pair, side), urgent: true };
 
     const dps = gunDps(run);
     const crate = run.crates.list.find((c) => c.z > 60);
@@ -165,27 +216,40 @@ function sensibleBot(rng: Rng): Bot {
       // Nobody stands between these raiders and the car.
       return { x: around(run.car.x, threat.x, clearance(run, 110)), urgent: true };
     }
+    const vehicle = vehicleSpot(run);
+    if (vehicle !== null && (threat === undefined || threat.z > 480)) return { x: vehicle, urgent: false };
     const threatRate = threat !== undefined ? 1 / threat.raiderHealth : 0;
     const gateRate =
       pair !== undefined && run.gates.stopsBullets(pair[side])
         ? (run.powers.tier('gate_jammer')?.rate ?? 1) / pair[side].costPerPoint
         : 0;
     if (threat !== undefined && threatRate > gateRate) return { x: dodge(run, threat.x), urgent: false };
-    const x = dodge(run, pair !== undefined ? sideX(side) : run.car.x);
+    const x = dodge(run, pair !== undefined ? gateX(pair, side) : run.car.x);
     return { x, urgent: run.rammers.list.length > 0 };
   };
 
   let held = { x: 0, sinceMs: 0 };
+  let last = 0;
+  const attentive = (look: () => number): number => {
+    if (habits.lapses === 0 || !rng.chance(habits.lapses)) last = look();
+    return last;
+  };
   return {
-    steer(run) {
-      const next = plan(run);
+    limits: habits.limits,
+    steer: (run) => attentive(() => {
+      const spot = bossSpot(run, habits.knowsBosses, leftOver);
+      const next = spot === null ? plan(run) : { x: spot, urgent: false };
       const { rule } = run.car.definition;
-      if (rule.kind !== 'spin') return next.x;
-      const small = Math.abs(next.x - held.x) < rule.lane;
-      const early = run.timeMs - held.sinceMs < HOLD_MS;
-      if (!small && (next.urgent || !early)) held = { x: next.x, sinceMs: run.timeMs };
-      return clamp(held.x, -reach, reach);
-    },
+      let { x } = next;
+      if (rule.kind === 'spin') {
+        const small = Math.abs(next.x - held.x) < rule.lane;
+        const early = run.timeMs - held.sinceMs < HOLD_MS;
+        if (!small && (next.urgent || !early)) held = { x: next.x, sinceMs: run.timeMs };
+        x = clamp(held.x, -reach, reach);
+      }
+      const dangers = dangersIn(run).filter(({ id }) => sees(id));
+      return dangers.length === 0 ? x : safest(run, x, dangers);
+    }),
     pickCard(run) {
       const cards = run.cards!;
       const upgrade = cards.findIndex((c) => c.kind === 'power' && c.fromLevel > 0);
@@ -197,8 +261,10 @@ function sensibleBot(rng: Rng): Bot {
 const BOTS: Record<BotName, (rng: Rng) => Bot> = {
   random: randomBot,
   greedy: greedyBot,
-  sensible: sensibleBot,
   pacifist: pacifistBot,
+  sensible: sensibleBot,
+  average: (rng) => sensibleBot(rng, AVERAGE),
+  newcomer: (rng) => sensibleBot(rng, NEWCOMER),
 };
 
 export const ALL_BOTS = Object.keys(BOTS) as readonly BotName[];

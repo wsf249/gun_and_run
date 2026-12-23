@@ -135,8 +135,8 @@ describe('rammer', () => {
     const run = emptyRun({ squad: 20 });
     run.rammers.spawn(1e6);
     const events = play(run, 4000);
-    const order = events.map((e) => e.type).filter((t) => t.startsWith('rammer'));
-    expect(order).toEqual(['rammerWarning', 'rammerCharging', 'rammerHit']);
+    const order = events.map((e) => e.type).filter((t) => ['warning', 'charging', 'vehicleHit'].includes(t));
+    expect(order).toEqual(['warning', 'charging', 'vehicleHit']);
     expect(run.squad.count).toBe(20 - RAMMER.soldiersCrushed);
     expect(run.car.health).toBe(100 - RAMMER.carDamage);
   });

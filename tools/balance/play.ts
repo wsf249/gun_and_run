@@ -1,25 +1,38 @@
 import { SIM_STEP_MS } from '../../src/sim/FixedStep';
 import type { CarId } from '../../src/sim/content/cars';
+import type { BossId } from '../../src/sim/content/enemies';
 import type { PowerId } from '../../src/sim/content/powers';
 import { clamp } from '../../src/sim/geometry';
 import { SPRINT } from '../../src/sim/modes/sprint';
 import type { ModeConfig } from '../../src/sim/modes/types';
+import { Rng } from '../../src/sim/rng';
 import { Run, type RunOptions, type RunResult } from '../../src/sim/run/Run';
 import { createBot, type BotName } from './bots';
 
-/** A thumb reacts a few times a second and takes a moment to cross the screen. */
+/** A thumb reacts a few times a second. */
 const DECIDE_EVERY_STEPS = 12;
-const THUMB_SPEED = 900;
 /** Squad samples per run, evenly spread and including both ends. */
 const SAMPLES = 7;
-/** Far beyond any real charge; reaching it means the run is stuck. */
-const LONGEST_CHARGE_MS = 60_000;
+/** Longer than any charge or boss fight; past it the run is stuck. */
+const SLACK_MS = 60_000;
+const SLACK_PER_BOSS_MS = 150_000;
+/** No bot has ever lived this long in endless. */
+const LONGEST_ENDLESS_MS = 30 * 60_000;
 
-export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 'slots'> {
+export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 'slots' | 'squad' | 'upgrades' | 'startMs' | 'godMode'> {
   readonly bot?: BotName;
   readonly car?: CarId;
   readonly mode?: ModeConfig;
   readonly onStep?: (run: Run) => void;
+}
+
+export interface BossFightRecord {
+  readonly id: BossId;
+  /** From the end of its entrance to its last hit; null if it was never beaten. */
+  readonly ms: number | null;
+  readonly healthLost: number;
+  readonly squadBefore: number;
+  readonly squadAfter: number;
 }
 
 export interface PlayedRun {
@@ -29,18 +42,22 @@ export interface PlayedRun {
   /** Largest fall from a peak, as a share of that peak. */
   readonly deepestDrop: number;
   readonly powers: readonly PowerId[];
-  readonly chargeMs: number;
   /** Mean of the car rule's gauge while driving: spin, or close calls held. */
   readonly ruleLevel: number;
+  readonly bosses: readonly BossFightRecord[];
 }
 
 export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
   const { bot = 'sensible', car = 'rustbucket', mode = SPRINT, onStep, ...rest } = options;
   const run = new Run({ mode, car, seed, ...rest });
   const player = createBot(bot, seed);
-  const sampleEveryMs = mode.finale.atMs / (SAMPLES - 1);
-  const maxSteps = (mode.finale.atMs + LONGEST_CHARGE_MS) / SIM_STEP_MS;
+  const { delayMs, thumbSpeed, aimError } = player.limits;
+  const nerves = new Rng(seed ^ 0x3c6ef372);
+  const sampleEveryMs = (mode.lengthMs ?? 300_000) / (SAMPLES - 1);
+  const longestMs = mode.lengthMs === null ? LONGEST_ENDLESS_MS : mode.lengthMs + SLACK_MS + mode.meetings.length * SLACK_PER_BOSS_MS;
   const squadAt = new Array<number>(SAMPLES).fill(0);
+  const decided: { atMs: number; x: number }[] = [];
+  const bosses: { id: BossId; ms: number | null; healthLost: number; squadBefore: number; squadAfter: number }[] = [];
   let wanted = 0;
   let thumbX = 0;
   let peak = run.squad.count;
@@ -48,14 +65,18 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
   let ruleSum = 0;
 
   let steps = 0;
-  for (; run.result === null && steps < maxSteps; steps++) {
+  for (; run.result === null && steps * SIM_STEP_MS < longestMs; steps++) {
     if (run.cards !== null) run.choose(player.pickCard(run));
-    if (steps % DECIDE_EVERY_STEPS === 0) wanted = player.steer(run);
-    const reach = (THUMB_SPEED * SIM_STEP_MS) / 1000;
+    if (steps % DECIDE_EVERY_STEPS === 0) {
+      const x = player.steer(run) + (aimError === 0 ? 0 : nerves.normal(0, aimError));
+      decided.push({ atMs: run.timeMs + delayMs, x });
+    }
+    while (decided.length > 0 && decided[0]!.atMs <= run.timeMs) wanted = decided.shift()!.x;
+    const reach = (thumbSpeed * SIM_STEP_MS) / 1000;
     thumbX += clamp(wanted - thumbX, -reach, reach);
     run.step(SIM_STEP_MS, { targetX: thumbX });
 
-    const slot = Math.floor(run.timeMs / sampleEveryMs);
+    const slot = Math.floor(run.ctx.roadMs / sampleEveryMs);
     if (run.phase === 'driving') {
       if (slot < SAMPLES && (slot === 0 || squadAt[slot] === 0)) squadAt[slot] = run.squad.count;
       peak = Math.max(peak, run.squad.count);
@@ -64,16 +85,19 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
     if (run.phase === 'charging' && squadAt[SAMPLES - 1] === 0) squadAt[SAMPLES - 1] = run.squad.count;
     ruleSum += run.rule.level;
     onStep?.(run);
-    run.drainEvents();
+    for (const event of run.drainEvents()) {
+      if (event.type === 'bossEntered') {
+        bosses.push({ id: event.id, ms: null, healthLost: 0, squadBefore: run.squad.count, squadAfter: 0 });
+      } else if (event.type === 'carHit' && run.bosses.fight !== null) {
+        bosses.at(-1)!.healthLost += event.damage;
+      } else if (event.type === 'bossDying') {
+        const last = bosses.at(-1)!;
+        last.ms = run.bosses.fight!.fightMs;
+        last.squadAfter = run.squad.count;
+      }
+    }
   }
-  if (run.result === null) throw new Error(`${bot} in ${car}, seed ${seed}, never ended`);
+  if (run.result === null) throw new Error(`${bot} in ${car}, ${mode.id} ${mode.stage ?? ''}, seed ${seed}, never ended`);
   squadAt[0] = mode.startSquad;
-  return {
-    result: run.result,
-    squadAt,
-    deepestDrop,
-    powers: run.powers.owned,
-    chargeMs: Math.max(0, run.timeMs - mode.finale.atMs),
-    ruleLevel: ruleSum / steps,
-  };
+  return { result: run.result, squadAt, deepestDrop, powers: run.powers.owned, ruleLevel: ruleSum / steps, bosses };
 }

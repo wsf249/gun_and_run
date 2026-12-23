@@ -1,6 +1,8 @@
 import { ALL_CAR_IDS, getCar, type CarId } from '../../src/sim/content/cars';
 import { ALL_POWER_IDS, POWERS, type PowerId } from '../../src/sim/content/powers';
-import { PRACTICE } from '../../src/sim/modes/practice';
+import type { RunUpgrades } from '../../src/sim/content/upgrades';
+import { STAGES, getStage, stageMode, unlockedBefore } from '../../src/sim/modes/campaign';
+import { ENDLESS } from '../../src/sim/modes/endless';
 import { SPRINT } from '../../src/sim/modes/sprint';
 import type { ModeConfig } from '../../src/sim/modes/types';
 import type { DamageSource } from '../../src/sim/run/events';
@@ -42,7 +44,7 @@ export function summarize(seeds: number, options: PlayOptions = {}, firstSeed = 
   const squad = mean(runs.map((r) => shareOf(r, 'squad')));
   return {
     runs,
-    finished: mean(runs.map((r) => Number(r.result.reason === 'finished'))),
+    finished: mean(runs.map((r) => Number(r.result.won))),
     peak: mean(runs.map((r) => r.result.squadPeak)),
     halved: mean(runs.map((r) => Number(r.deepestDrop >= 0.5))),
     crates: mean(runs.map((r) => r.result.stats.cratesBroken)),
@@ -146,6 +148,79 @@ function draftedRows(mode: ModeConfig, seeds: number): string {
 }
 const DRAFTED_HEADER = 'power           runs   score  share   90th';
 
+/** A few garage levels per stage; the garage should not make a player much stronger than this. */
+function upgradesFor(stage: number): RunUpgrades {
+  const steps = stage - 1;
+  return { weapon: 1 + 0.035 * steps, armor: 1 + 0.035 * steps, speed: 1, startSquad: Math.floor(steps / 2), squadCap: 0 };
+}
+
+/** The car and powers a player has on reaching a stage. */
+export function loadoutFor(stage: number): PlayOptions {
+  const { cars, powers } = unlockedBefore(stage);
+  return { car: cars.at(-1)!, unlocked: powers, upgrades: upgradesFor(stage) };
+}
+
+const seconds = (ms: number): string => (ms / 1000).toFixed(0);
+const FIGHTS_WIDTH = 34;
+
+/** Seconds per boss, over the fights that were won, and how many of them were. */
+function fights(runs: readonly PlayedRun[]): string {
+  const met = new Map<string, (number | null)[]>();
+  for (const run of runs) for (const { id, ms } of run.bosses) met.set(id, [...(met.get(id) ?? []), ms]);
+  return [...met]
+    .map(([id, all]) => {
+      const won = all.filter((ms) => ms !== null);
+      return `${id} ${won.length === 0 ? '-' : seconds(quantile(won, 0.5))}s ${pct(won.length / all.length)}`;
+    })
+    .join(', ');
+}
+
+function stageRow(stage: number, options: PlayOptions, seeds: number): string {
+  const s = summarize(seeds, { mode: stageMode(stage), ...loadoutFor(stage), ...options }, 1 + stage * 1000);
+  const won = s.runs.filter((run) => run.result.won);
+  const top = Object.entries(s.runs.reduce<Partial<Record<DamageSource, number>>>((sum, run) => {
+    for (const source of Object.keys(run.result.stats.damage) as DamageSource[]) sum[source] = (sum[source] ?? 0) + shareOf(run, source) / s.runs.length;
+    return sum;
+  }, {})).filter(([source]) => source !== 'car' && source !== 'squad').sort((a, b) => b[1] - a[1])[0];
+  return [
+    `${stage} ${getStage(stage).name}`.padEnd(18),
+    (options.bot ?? 'average').padEnd(8),
+    (options.car ?? loadoutFor(stage).car!).padEnd(10),
+    pct(won.length / seeds).padStart(5),
+    (won.length === 0 ? '-' : (seeds / won.length).toFixed(1)).padStart(5),
+    seconds(mean((won.length > 0 ? won : s.runs).map((run) => run.result.timeMs))).padStart(5),
+    s.runs[0]!.squadAt.map((_, i) => String(Math.round(mean(s.runs.map((run) => run.squadAt[i]!)))).padStart(2)).join(' '),
+    `${Math.round(s.peak)}`.padStart(4),
+    pct(s.halved).padStart(6),
+    s.crates.toFixed(1).padStart(6),
+    `${pct(s.damage.car)}/${pct(s.damage.squad)}/${pct(s.damage.powers)}`.padStart(12),
+    `${pct(mean(s.runs.map((run) => (run.result.bossLeft === null ? 1 : 0))))}`.padStart(5),
+    Math.round(mean(s.runs.map((run) => run.result.scrap))).toString().padStart(5),
+    `${top?.[0] ?? ''} ${pct(top?.[1] ?? 0)}`.padEnd(20),
+    fights(s.runs).padEnd(FIGHTS_WIDTH),
+  ].join('  ');
+}
+const STAGE_HEADER = 'stage               bot       car          won  tries  secs  squad, 7 samples      peak  halved  crates  car/squad/pw  road*  scrap  top power             bosses: median seconds, share beaten';
+
+function endlessRow(bot: BotName, car: CarId, seeds: number, unlocked: readonly PowerId[]): string {
+  const s = summarize(seeds, { mode: ENDLESS, bot, car, unlocked });
+  const minutes = s.runs.map((run) => run.result.timeMs / 60_000);
+  return [
+    bot.padEnd(8),
+    car.padEnd(10),
+    [0.1, 0.5, 0.9].map((q) => quantile(minutes, q).toFixed(1)).join('/').padStart(13),
+    String(Math.round(mean(s.runs.map((run) => run.result.distance)))).padStart(7),
+    s.runs[0]!.squadAt.map((_, i) => String(Math.round(mean(s.runs.map((run) => run.squadAt[i]!)))).padStart(2)).join(' '),
+    `${Math.round(s.peak)}`.padStart(4),
+    pct(s.halved).padStart(6),
+    s.crates.toFixed(1).padStart(6),
+    `${pct(s.damage.car)}/${pct(s.damage.squad)}/${pct(s.damage.powers)}`.padStart(12),
+    String(Math.round(mean(s.runs.map((run) => run.result.scrap)))).padStart(5),
+    fights(s.runs),
+  ].join('  ');
+}
+const ENDLESS_HEADER = 'bot       car             minutes*   metres  squad to 5:00         peak  halved  crates  car/squad/pw  scrap  bosses';
+
 export interface Section {
   readonly title: string;
   readonly header: string;
@@ -167,16 +242,37 @@ export function balanceSections(scale: number): Section[] {
       rows: ALL_BOTS.map((bot: BotName) => () => row(bot, summarize(runs(80), { bot }))),
     },
     { title: `Cars, sprint, sensible bot, ${runs(120)} seeds`, header: HEADER, rows: cars(SPRINT, runs(120)) },
-    { title: `Cars, practice, sensible bot, ${runs(30)} seeds`, header: HEADER, rows: cars(PRACTICE, runs(30)) },
+    {
+      title: `Campaign, with the newest car and the powers unlocked by then, ${runs(24)} seeds (* = reached the last boss or beat it)`,
+      header: STAGE_HEADER,
+      rows: [
+        ...[1, 2, 3].map((n) => () => stageRow(n, { bot: 'newcomer', car: 'rustbucket' }, runs(60))),
+        ...STAGES.map(({ number }) => () => stageRow(number, { bot: 'average' }, runs(24))),
+      ],
+    },
+    {
+      title: `Cars, campaign stages 4, 7, 9 and 10, average bot, ${runs(16)} seeds`,
+      header: STAGE_HEADER,
+      rows: [4, 7, 9, 10].flatMap((n) => ALL_CAR_IDS.map((car) => () => stageRow(n, { bot: 'average', car }, runs(16)))),
+    },
+    {
+      title: `Endless, ${runs(16)} seeds (* = 10th percentile/median/90th; first two with what stage 5 leaves you)`,
+      header: ENDLESS_HEADER,
+      rows: [
+        () => endlessRow('newcomer', 'mule', runs(16), unlockedBefore(6).powers),
+        () => endlessRow('average', 'mule', runs(16), unlockedBefore(6).powers),
+        ...ALL_CAR_IDS.map((car) => () => endlessRow('average', car, runs(16), ALL_POWER_IDS)),
+      ],
+    },
     {
       title: `Powers, sprint: what one alone adds over ${runs(12)} seeds (score, lines, points of runs finished, share of damage)`,
       header: valueHeader([2, 3]),
       rows: values(SPRINT, [2, 3], runs(12)),
     },
     {
-      title: `Powers, practice: the same over ${runs(4)} seeds`,
+      title: `Powers, stage 7: the same over ${runs(4)} seeds`,
       header: valueHeader([1, 3]),
-      rows: values(PRACTICE, [1, 3], runs(4)),
+      rows: values(stageMode(7), [1, 3], runs(4)),
     },
     {
       title: `Powers as drafted, all cars, sprint, ${runs(60)} seeds each (score against the car's average)`,
@@ -184,9 +280,9 @@ export function balanceSections(scale: number): Section[] {
       rows: [() => draftedRows(SPRINT, runs(60))],
     },
     {
-      title: `Powers as drafted, all cars, practice, ${runs(16)} seeds each`,
+      title: `Powers as drafted, all cars, endless, ${runs(10)} seeds each`,
       header: DRAFTED_HEADER,
-      rows: [() => draftedRows(PRACTICE, runs(16))],
+      rows: [() => draftedRows(ENDLESS, runs(10))],
     },
   ];
 }
