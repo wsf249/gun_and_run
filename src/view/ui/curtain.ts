@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { playSound } from '../../sound';
 import { COLORS } from '../art/palette';
+import { isArtMissing } from '../art/sheets';
+import { liftCover, offerRetry } from '../cover';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { fitCamera } from '../viewport';
 
@@ -12,6 +14,11 @@ const PATIENCE_MS = 260;
 const BAR_WIDTH = 320;
 
 let leaving = false;
+let arrived: () => void = () => {};
+/** For the back button: hears when a new screen is there. */
+export function onArrival(listener: () => void): void {
+  arrived = listener;
+}
 
 /** From the tap that changes the screen until the next one is there: nothing else may be tapped. */
 export const isLeaving = (): boolean => leaving;
@@ -49,10 +56,12 @@ export function goTo(scene: Phaser.Scene, key: string, data: object = {}): void 
 
 /**
  * Call first in a scene's `preload`: the doors stay shut until it has been created, or until the
- * scene after it if they are not to open here.
+ * scene after it if they are not to open here. If a file can't be had the scene is never created,
+ * as it would draw holes; the player is asked to try again instead.
  */
 export function behindDoors(scene: Phaser.Scene, opens = true): void {
   fitCamera(scene);
+  liftCover();
   const { height } = getLayout();
   const [top, bottom] = addDoors(scene);
   const back = scene.add.rectangle(LOGICAL_WIDTH / 2, height / 2, BAR_WIDTH + 12, 28, COLORS.ink).setDepth(DEPTH).setVisible(false);
@@ -64,13 +73,22 @@ export function behindDoors(scene: Phaser.Scene, opens = true): void {
     bar.setVisible(slow).setScale(share, 1);
   };
   scene.load.on('progress', progress);
-  scene.events.once('create', () => {
+  scene.load.once('postprocess', () => {
+    if (!isArtMissing(scene)) return;
+    // Without this the engine goes on to `create`.
+    scene.load.off('complete');
+    scene.events.off('create', open);
+    offerRetry(() => scene.scene.restart());
+  });
+  const open = (): void => {
     scene.load.off('progress', progress);
     leaving = false;
+    arrived();
     back.destroy();
     bar.destroy();
     if (!opens) return;
     scene.tweens.add({ targets: top, y: -height / 2 - 20, duration: OPEN_MS, ease: 'Quad.easeIn' });
     scene.tweens.add({ targets: bottom, y: height + 20, duration: OPEN_MS, ease: 'Quad.easeIn', onComplete: () => [top, bottom].forEach((door) => door.destroy()) });
-  });
+  };
+  scene.events.once('create', open);
 }

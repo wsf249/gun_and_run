@@ -31,7 +31,13 @@ export function textureFor(frame: ArtFrame): string {
   return TEXTURE_OF.get(frame)!;
 }
 
+const asked = new Set<string>();
+
+/** Whether something a scene asked for has not come, or came as something that is no picture. */
+export const isArtMissing = (scene: Phaser.Scene): boolean => [...asked].some((key) => !scene.textures.exists(key));
+
 function loadAtlas(scene: Phaser.Scene, key: string, file: string): void {
+  asked.add(key);
   if (!scene.textures.exists(key)) scene.load.atlas(key, `${FOLDER}/${file}.webp`, `${FOLDER}/${file}.json`);
 }
 
@@ -43,5 +49,6 @@ export function loadSheet(scene: Phaser.Scene, sheet: SheetName): void {
 /** The road and roadside of one look. */
 export function loadLook(scene: Phaser.Scene, look: LookId): void {
   loadAtlas(scene, propsTexture(look), `props-${look}`);
+  asked.add(roadTexture(look));
   if (!scene.textures.exists(roadTexture(look))) scene.load.image(roadTexture(look), `${FOLDER}/road-${look}.webp`);
 }
