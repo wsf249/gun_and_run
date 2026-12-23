@@ -22,8 +22,9 @@ const urlOf = (path) => new URL(path, scope).href;
 
 async function fill(cache) {
   const waiting = [...FILES];
+  let failed = false;
   const lane = async () => {
-    for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+    for (let next = waiting.shift(); next !== undefined && !failed; next = waiting.shift()) {
       const [path, integrity] = next;
       // Asks the server whether the browser's own copy is still right. A wrong checksum is an error.
       const response = await fetch(new Request(urlOf(path), { cache: 'no-cache', integrity }));
@@ -31,7 +32,14 @@ async function fill(cache) {
       await cache.put(urlOf(path), response);
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, lane));
+  const stop = (error) => {
+    failed = true;
+    throw error;
+  };
+  // All of them have to come to rest before anything is cleared away.
+  const ends = await Promise.allSettled(Array.from({ length: AT_ONCE }, () => lane().catch(stop)));
+  const bad = ends.find(({ status }) => status === 'rejected');
+  if (bad !== undefined) throw bad.reason;
 }
 
 async function install() {

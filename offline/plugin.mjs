@@ -23,7 +23,10 @@ export function writeWorker(folder) {
   writeFileSync(join(folder, 'sw.js'), source.replace('__VERSION__', version).replace('__FILES__', list));
 }
 
-/** Vite plugin: makes every build playable without a connection. */
+/**
+ * Vite plugin: makes every build playable without a connection.
+ * @returns {import('vite').Plugin}
+ */
 export function offline() {
   let folder = '';
   return {

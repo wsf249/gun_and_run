@@ -55,11 +55,14 @@ export function keepOffline(): void {
   const begin = async (): Promise<void> => {
     try {
       const registration = await container.register('sw.js', { updateViaCache: 'none' });
+      const look = (): void => void registration.update().catch(() => {});
+      // Browsers look by themselves too, but in their own time.
+      if (registration.active !== null) look();
       let lookedAt = Date.now();
       document.addEventListener('visibilitychange', () => {
         if (document.hidden || Date.now() - lookedAt < LOOK_AGAIN_MS) return;
         lookedAt = Date.now();
-        registration.update().catch(() => {});
+        look();
       });
     } catch {
       // It still plays with a connection.
