@@ -1,23 +1,30 @@
 import type Phaser from 'phaser';
 import { ObjectPool } from '../../util/ObjectPool';
-import { ART, ART_SCALE, type ArtFrame } from './art';
-import { DIGITS, SHEET, type Frame } from './sheet';
+import { ART_SCALE, textureFor, type ArtFrame } from './art';
+import { DIGITS } from './digits';
+import type { Light } from './looks';
 
 export type Sprite = Phaser.GameObjects.Image;
 export type Digits = Phaser.GameObjects.BitmapText;
 
-export function addSprite(scene: Phaser.Scene, frame: Frame, depth: number): Sprite {
-  return scene.add.image(0, 0, SHEET, frame).setDepth(depth);
-}
-
 /** A drawing from `art/`, at its normal size. */
 export function addArt(scene: Phaser.Scene, frame: ArtFrame, depth: number): Sprite {
-  return scene.add.image(0, 0, ART, frame).setDepth(depth).setScale(ART_SCALE);
+  return scene.add.image(0, 0, textureFor(frame), frame).setDepth(depth).setScale(ART_SCALE);
 }
 
-/** A plain rectangle cut from the shared sheet, so it batches with everything else. */
+/** Drops the shadow of something whose middle is at x, y; `scaleX` and `scaleY` fit the shadow to it. */
+export function castShadow(shadow: Sprite, x: number, y: number, light: Light, scaleX: number, scaleY = scaleX): Sprite {
+  const width = shadow.width * ART_SCALE * scaleX;
+  const reach = light.reach * scaleY;
+  return shadow
+    .setPosition(x + light.dx * scaleY + reach / 2, y + light.dy * scaleY)
+    .setScale(ART_SCALE * scaleX * (1 + reach / width), ART_SCALE * scaleY)
+    .setAlpha(light.alpha);
+}
+
+/** A plain rectangle cut from the run sheet, so it batches with everything else. */
 export function addFill(scene: Phaser.Scene, color: number, depth: number): Sprite {
-  return addSprite(scene, 'fill', depth).setTint(color);
+  return addArt(scene, 'fill', depth).setTint(color);
 }
 
 export function addDigits(scene: Phaser.Scene, size: number, depth: number): Digits {

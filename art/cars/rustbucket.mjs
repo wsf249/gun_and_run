@@ -1,14 +1,12 @@
-import { INK, MAT, group, inside, limb, mirror, oval, path, rect } from './style.mjs';
+import { INK, MAT, cast, group, inside, limb, mirror, oval, path, rect, rivet, tyre } from '../style.mjs';
 
 const [TEAL, TEAL_SHADE, TEAL_LIGHT] = MAT.teal;
 const [WHITE, WHITE_SHADE] = MAT.white;
-const [STEEL, STEEL_SHADE, STEEL_LIGHT] = MAT.steel;
+const [STEEL, , STEEL_LIGHT] = MAT.steel;
 
 /** Coke-bottle muscle car seen from above and slightly behind, nose up. */
 const SHELL =
   'M-20 -62 Q0 -67 20 -62 Q31 -59 32 -46 L32 -22 Q29 -10 29 0 Q29 12 34 22 L34 46 Q34 58 25 60 L-25 60 Q-34 58 -34 46 L-34 22 Q-29 12 -29 0 Q-29 -10 -32 -22 L-32 -46 Q-31 -59 -20 -62 Z';
-
-const bolt = (x, y) => oval(x, y, 1.3, 1.3, STEEL_LIGHT, 0) + oval(x + 0.4, y + 0.5, 0.7, 0.7, STEEL_SHADE, 0);
 
 const body = () => {
   const shading =
@@ -35,7 +33,7 @@ const body = () => {
     // Hood lines and the plate bolted over an old hole.
     path('M-22 -54 Q-24 -36 -20 -20 M22 -54 Q24 -36 20 -20', 'none', 1.6),
     path('M-27 26 L-27 50 M27 26 L27 50 M-22 53 L22 53', 'none', 1.6),
-    group(-24, 38, rect(-7, -8, 14, 17, 2, MAT.primer[0], 1.8) + rect(-7, -8, 14, 4, 2, MAT.primer[2], 0) + bolt(-4, -5) + bolt(4, -5) + bolt(-4, 6) + bolt(4, 6), -7),
+    group(-24, 38, rect(-7, -8, 14, 17, 2, MAT.primer[0], 1.8) + rect(-7, -8, 14, 4, 2, MAT.primer[2], 0) + rivet(-4, -5) + rivet(4, -5) + rivet(-4, 6) + rivet(4, 6), -7),
     // Engine breathing through the hood.
     rect(-11, -47, 22, 25, 4, MAT.slate[0], 2.4),
     rect(-11, -47, 22, 6, 3, MAT.slate[2], 0),
@@ -61,11 +59,6 @@ const body = () => {
   ].join('');
 };
 
-const wheel = (w, h) =>
-  rect(-w / 2, -h / 2, w, h, 4, MAT.rubber[0], 2.2) +
-  rect(-w / 2 + 1.5, -h / 2 + 2, 3, h - 4, 1.5, MAT.rubber[2], 0) +
-  [-0.32, -0.1, 0.12, 0.34].map((t) => rect(-w / 2 + 1, t * h - 1, w - 2, 2, 0, MAT.rubber[1], 0)).join('');
-
 const gun = () =>
   limb('M0 6 L0 -24', STEEL, 5, 2) +
   path('M-1.2 6 L-1.2 -24', 'none', 0, { stroke: STEEL_LIGHT, strokeWidth: 1.6 }) +
@@ -74,14 +67,9 @@ const gun = () =>
   rect(-6.5, 0, 13, 5, 2.5, MAT.slate[2], 0) +
   rect(-3, 8, 6, 8, 1, WHITE, 1.2);
 
-const flash = () =>
-  path('M0 -34 L5 -16 L15 -20 L8 -8 L11 2 L0 -2 L-11 2 L-8 -8 L-15 -20 L-5 -16 Z', '#fff6cf', 0) +
-  path('M0 -24 L3 -12 L6 -4 L0 -5 L-6 -4 L-3 -12 Z', '#ffffff', 0);
-
 export const rustbucket = {
-  carBody: [92, 156, body()],
-  carWheel: [22, 40, wheel(13, 30)],
-  carGun: [24, 60, gun()],
-  carShadow: [104, 160, path(SHELL, '#120d1a', 0, { opacity: 0.36, transform: 'scale(1.16 1.05)' })],
-  muzzle: [36, 44, `<g transform="translate(0 14)">${flash()}</g>`],
+  rustbucketBody: [92, 156, body()],
+  rustbucketWheel: [22, 40, tyre(13, 30)],
+  rustbucketGun: [24, 60, gun()],
+  rustbucketShadow: [104, 160, cast(SHELL, 1.16, 1.05)],
 };

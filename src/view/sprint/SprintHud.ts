@@ -5,7 +5,6 @@ import { UI_FONT, onTap } from '../../game/ui/UiLayer';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { COLORS, DEPTH } from './palette';
 import { Projection } from './Projection';
-import { ensureSheet } from './sheet';
 import { addFill, type Sprite } from './sprites';
 
 const BAR_LEFT = 110;
@@ -31,7 +30,6 @@ export class SprintHud {
     private readonly run: Run,
     onPause: () => void,
   ) {
-    ensureSheet(scene);
     const text = (x: number, y: number, size: number, color: string): Phaser.GameObjects.Text =>
       scene.add
         .text(x, y, '', {

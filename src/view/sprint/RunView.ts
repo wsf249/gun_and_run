@@ -1,17 +1,21 @@
 import type Phaser from 'phaser';
 import type { RunEvent } from '../../sim/run/events';
+import type { LookId } from '../../sim/modes/types';
 import type { Run } from '../../sim/run/Run';
 import { gateLabel, isGoodGate } from '../../sim/run/gateMath';
 import { BulletViews } from './BulletViews';
-import { Effects } from './Effects';
+import { ensureDigits } from './digits';
+import { DEBRIS, Effects } from './Effects';
 import { GateViews } from './GateViews';
+import { LOOKS } from './looks';
 import { ObstacleViews } from './ObstacleViews';
 import { PackViews } from './PackViews';
 import { COLORS } from './palette';
 import { Projection, lerp } from './Projection';
 import { RoadView } from './RoadView';
-import { ensureSheet } from './sheet';
+import { CAR_RIGS } from './rigs';
 import { SquadView } from './SquadView';
+import { Weather } from './Weather';
 
 /** Freezes are only for big moments, and short enough not to feel like stutter. */
 const FREEZE_MS = { multiply: 90, bigPack: 60, vehicle: 80, crate: 110, barricade: 40, end: 160 } as const;
@@ -24,6 +28,7 @@ export class RunView {
   readonly effects: Effects;
   private readonly projection = new Projection();
   private readonly road: RoadView;
+  private readonly weather: Weather;
   private readonly gates: GateViews;
   private readonly packs: PackViews;
   private readonly obstacles: ObstacleViews;
@@ -37,17 +42,20 @@ export class RunView {
   constructor(
     scene: Phaser.Scene,
     private readonly run: Run,
+    lookId: LookId,
     private readonly announce: (words: string, lifeMs: number) => void,
   ) {
-    ensureSheet(scene);
+    ensureDigits(scene);
     const { projection } = this;
-    this.effects = new Effects(scene);
-    this.road = new RoadView(scene, projection);
+    const look = LOOKS[lookId];
+    this.effects = new Effects(scene, look.dust);
+    this.road = new RoadView(scene, projection, lookId);
+    this.weather = new Weather(scene, look);
     this.gates = new GateViews(scene, projection, run.gates);
-    this.packs = new PackViews(scene, projection, this.effects);
-    this.obstacles = new ObstacleViews(scene, projection, run.barricades);
-    this.bullets = new BulletViews(scene, projection);
-    this.squad = new SquadView(scene, projection, this.effects, run.squad, run.car);
+    this.packs = new PackViews(scene, projection, this.effects, look.light);
+    this.obstacles = new ObstacleViews(scene, projection, run.barricades, look.light);
+    this.bullets = new BulletViews(scene, projection, CAR_RIGS[run.car.definition.id].gun.shot);
+    this.squad = new SquadView(scene, projection, this.effects, run.squad, run.car, look.light);
     this.update(0, 1);
   }
 
@@ -62,7 +70,8 @@ export class RunView {
     const { run } = this;
     this.timeMs += dtMs;
     for (const event of run.drainEvents()) this.play(event);
-    this.road.update(lerp(run.prevDistance, run.distance, alpha));
+    this.road.update(lerp(run.prevDistance, run.distance, alpha), this.timeMs);
+    this.weather.update(dtMs, this.timeMs);
     this.gates.update(dtMs, alpha, run.car.x);
     this.obstacles.update(dtMs, this.timeMs, alpha, run.crates.list, run.rammers.list);
     this.packs.update(dtMs, this.timeMs, alpha, run.packs.list);
@@ -115,7 +124,8 @@ export class RunView {
         return;
       case 'crateBroken': {
         const [x, y] = this.at(event.x, event.z);
-        effects.burst(x, y, 26, COLORS.power, 620, 0.9);
+        effects.scatter(DEBRIS.crate, x, y, 18, 620);
+        effects.glow(x, y, 120, COLORS.powerLight, 260);
         effects.ring(x, y, 170, COLORS.powerLight);
         effects.jolt(0.6);
         this.hold(FREEZE_MS.crate);
@@ -123,7 +133,7 @@ export class RunView {
       }
       case 'crateCrashed': {
         const [x, y] = this.at(event.x, event.z);
-        effects.burst(x, y, 14, COLORS.power, 420, 0.7);
+        effects.scatter(DEBRIS.crate, x, y, 10, 420);
         effects.jolt(0.6);
         return;
       }
@@ -147,7 +157,7 @@ export class RunView {
       case 'explosion': {
         const [x, y] = this.at(event.x, event.z);
         effects.ring(x, y, event.radius, COLORS.playerLight, 260);
-        effects.burst(x, y, event.source === 'mortar_crew' ? 12 : 5, COLORS.playerLight, 380, 0.6);
+        effects.explode(x, y, event.radius * (event.source === 'mortar_crew' ? 0.7 : 0.5));
         return;
       }
       case 'chargeStarted':
@@ -155,7 +165,7 @@ export class RunView {
       case 'barricadeBroken': {
         const y = this.projection.y(40);
         const x = this.projection.x(event.x, 0);
-        effects.burst(x, y, 14, COLORS.enemy, 700, 0.9);
+        effects.scatter(DEBRIS.barricade, x, y, 12, 700);
         effects.number(x + 110, y - 60, `-${event.cost}`, COLORS.enemyLight, 60, 480, 90);
         this.announce(`LINE ${event.index + 1}`, 1500);
         effects.jolt(Math.min(1, 0.45 + event.index * 0.05));
@@ -184,9 +194,8 @@ export class RunView {
   }
 
   private explode(x: number, y: number, radius: number): void {
-    this.effects.burst(x, y, 30, COLORS.enemy, 760, 1.1);
+    this.effects.explode(x, y, radius * 0.75, DEBRIS.vehicle, 14);
     this.effects.ring(x, y, radius, COLORS.enemyLight);
-    this.effects.glow(x, y, radius, COLORS.white, 240);
     this.effects.jolt(1);
   }
 

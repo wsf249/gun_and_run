@@ -3,6 +3,7 @@ import type { ModeConfig } from './types';
 /** One minute: a gate pair about every 4 s, three crates, a guarded ×2, then the charge. */
 export const SPRINT: ModeConfig = {
   id: 'sprint',
+  look: 'day',
   roadSpeed: 235,
   startSquad: 10,
   squadCap: 60,

@@ -1,9 +1,8 @@
 import type Phaser from 'phaser';
 import type { ObjectPool } from '../../util/ObjectPool';
-import { ART, ART_SCALE, type ArtFrame } from './art';
+import { ART_SCALE, RUN_ART, type RunFrame } from './art';
 import { DEPTH } from './palette';
-import { SHEET, type Frame } from './sheet';
-import { addDigits, addSprite, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
+import { addArt, addDigits, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
 
 interface Particle {
   sprite: Sprite;
@@ -19,6 +18,7 @@ interface Particle {
   /** Length of a bolt piece, or 0 for shapes that keep their proportions. */
   strip: number;
   alpha: number;
+  frames: readonly RunFrame[] | null;
 }
 
 /** Everything but colour and life has a resting value. */
@@ -38,9 +38,23 @@ interface Look {
   readonly angle?: number;
   readonly alpha?: number;
   readonly depth?: number;
+  /** Played through once over its life. */
+  readonly frames?: readonly RunFrame[];
+  /** Shown even when the screen is already full of sparks. */
+  readonly must?: boolean;
 }
 
 const BOLT_WIDTH = 7;
+const EXPLOSION: readonly RunFrame[] = ['explosion0', 'explosion1', 'explosion2', 'explosion3', 'explosion4', 'explosion5'];
+/** Radius of the fireball as drawn. */
+const EXPLOSION_RADIUS = 58;
+const SMOKE: readonly RunFrame[] = ['smoke0', 'smoke1', 'smoke2'];
+/** What flies off things that break. */
+export const DEBRIS = {
+  vehicle: ['debrisPlate', 'debrisBar', 'debrisGear', 'debrisTyre', 'debrisPlate'],
+  crate: ['shardLarge', 'shardSmall', 'shardSmall', 'debrisBar'],
+  barricade: ['debrisPlank', 'debrisPlate', 'debrisTyre', 'debrisPlank'],
+} as const satisfies Record<string, readonly RunFrame[]>;
 
 interface Floater {
   label: Digits;
@@ -72,8 +86,11 @@ export class Effects {
   private readonly merged = new Map<number, MergedDamage>();
   private shake = 0;
 
-  constructor(private readonly scene: Phaser.Scene) {
-    this.sprites = hiddenPool(() => addSprite(scene, 'dot', DEPTH.effects));
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly dustColor: number,
+  ) {
+    this.sprites = hiddenPool(() => addArt(scene, 'dot', DEPTH.effects));
     this.labels = hiddenPool(() => addDigits(scene, 40, DEPTH.floaters));
   }
 
@@ -99,6 +116,54 @@ export class Effects {
 
   glow(x: number, y: number, radius: number, color: number, lifeMs = 200): void {
     this.emit('glow', x, y, { color, lifeMs, fromScale: radius / 48, toScale: radius / 36 });
+  }
+
+  /** A drawn fireball that turns to smoke, with pieces thrown out of it. */
+  explode(x: number, y: number, radius: number, debris: readonly RunFrame[] = [], pieces = 0): void {
+    const size = radius / EXPLOSION_RADIUS;
+    this.emit('explosion0', x, y, {
+      color: 0xffffff,
+      lifeMs: 300 + radius,
+      fromScale: size * 0.9,
+      toScale: size * 1.12,
+      angle: Math.random() * Math.PI * 2,
+      frames: EXPLOSION,
+      must: true,
+    });
+    this.scatter(debris, x, y, pieces, radius * 4.5);
+  }
+
+  /** Throws broken pieces outwards. */
+  scatter(frames: readonly RunFrame[], x: number, y: number, count: number, speed: number): void {
+    for (let i = 0; i < count; i++) {
+      const angle = ((i + Math.random()) / count) * Math.PI * 2;
+      const pace = speed * (0.45 + Math.random() * 0.75);
+      const size = 0.8 + Math.random() * 0.5;
+      this.emit(frames[i % frames.length]!, x, y, {
+        color: 0xffffff,
+        vx: Math.cos(angle) * pace,
+        vy: Math.sin(angle) * pace,
+        spin: (Math.random() - 0.5) * 0.03,
+        lifeMs: 420 + Math.random() * 320,
+        fromScale: size,
+        toScale: size * 0.55,
+        drag: 0.0032,
+      });
+    }
+  }
+
+  /** One puff that swells and drifts back with the road. */
+  smoke(x: number, y: number, size: number, roadPxPerSecond: number): void {
+    this.emit(SMOKE[Math.floor(Math.random() * SMOKE.length)]!, x + (Math.random() - 0.5) * 12, y, {
+      color: 0xffffff,
+      vx: (Math.random() - 0.5) * 36,
+      vy: roadPxPerSecond * (0.4 + Math.random() * 0.2),
+      spin: (Math.random() - 0.5) * 0.002,
+      lifeMs: 620 + Math.random() * 240,
+      fromScale: size * 0.45,
+      toScale: size * 1.25,
+      alpha: 0.62,
+    });
   }
 
   /** One bullet landing. Most hits get no spark, or a full crowd's fire would hide its target. */
@@ -136,27 +201,27 @@ export class Effects {
 
   /** A shell that swells at the top of its arc and shrinks as it comes down. */
   lob(fromX: number, fromY: number, toX: number, toY: number, flightMs: number): void {
-    this.emit('dot', fromX, fromY, {
-      color: 0x2dd4bf,
+    this.emit('shell', fromX, fromY, {
+      color: 0xffffff,
       vx: ((toX - fromX) * 1000) / flightMs,
       vy: ((toY - fromY) * 1000) / flightMs,
       lifeMs: flightMs,
-      fromScale: 0.7,
-      toScale: 0.7,
+      fromScale: 0.75,
+      toScale: 0.75,
       arc: 0.9,
     });
   }
 
   /** A runner knocked out of the crowd. */
-  tumble(frame: ArtFrame, x: number, y: number, vx: number, vy: number, scale: number): void {
-    this.emitFrom(ART, frame, x, y, {
+  tumble(frame: RunFrame, x: number, y: number, vx: number, vy: number, scale: number): void {
+    this.emit(frame, x, y, {
       color: 0xffffff,
       vx,
       vy,
       spin: (Math.random() - 0.5) * 0.03,
       lifeMs: 420 + Math.random() * 180,
-      fromScale: scale * ART_SCALE,
-      toScale: scale * ART_SCALE * 0.55,
+      fromScale: scale,
+      toScale: scale * 0.55,
       drag: 0.003,
     });
   }
@@ -204,33 +269,29 @@ export class Effects {
   }
 
   /** Kicked-up sand that drifts back with the road. */
-  dust(x: number, y: number, size: number, roadPxPerSecond: number): void {
-    this.emitFrom(ART, 'puff', x, y, {
-      color: 0xd9b98c,
+  dust(x: number, y: number, size: number, roadPxPerSecond: number, alpha: number): void {
+    this.emit('puff', x, y, {
+      color: this.dustColor,
       vx: (Math.random() - 0.5) * 40,
       vy: roadPxPerSecond * (0.55 + Math.random() * 0.3),
       lifeMs: 420 + Math.random() * 260,
-      fromScale: size * 0.35 * ART_SCALE,
-      toScale: size * ART_SCALE,
-      alpha: 0.3,
+      fromScale: size * 0.35,
+      toScale: size,
+      alpha,
       depth: DEPTH.dust,
     });
   }
 
-  private emit(frame: Frame, x: number, y: number, look: Look): void {
-    this.emitFrom(SHEET, frame, x, y, look);
-  }
-
-  private emitFrom(texture: string, frame: string, x: number, y: number, look: Look): void {
-    if (this.particles.length >= MAX_PARTICLES) return;
+  private emit(frame: RunFrame, x: number, y: number, look: Look): void {
+    if (this.particles.length >= MAX_PARTICLES && look.must !== true) return;
     const sprite = this.sprites.acquire();
     sprite
-      .setTexture(texture, frame)
+      .setTexture(RUN_ART, frame)
       .setDepth(look.depth ?? DEPTH.effects)
       .setPosition(x, y)
       .setTint(look.color)
       .setRotation(look.angle ?? 0)
-      .setScale(look.fromScale)
+      .setScale(look.fromScale * ART_SCALE)
       .setAlpha(look.alpha ?? 1)
       .setVisible(true);
     const particle = this.spareParticles.pop() ?? ({} as Particle);
@@ -240,12 +301,13 @@ export class Effects {
     particle.spin = look.spin ?? 0;
     particle.leftMs = look.lifeMs;
     particle.lifeMs = look.lifeMs;
-    particle.fromScale = look.fromScale;
-    particle.toScale = look.toScale;
+    particle.fromScale = look.fromScale * ART_SCALE;
+    particle.toScale = look.toScale * ART_SCALE;
     particle.drag = look.drag ?? 0;
-    particle.arc = look.arc ?? 0;
+    particle.arc = (look.arc ?? 0) * ART_SCALE;
     particle.strip = look.length ?? 0;
     particle.alpha = look.alpha ?? 1;
+    particle.frames = look.frames ?? null;
     this.particles.push(particle);
   }
 
@@ -266,6 +328,9 @@ export class Effects {
       p.sprite.y += (p.vy * dtMs) / 1000;
       p.sprite.rotation += p.spin * dtMs;
       p.sprite.setAlpha(p.arc > 0 ? 1 : Math.min(1, left * 1.6) * p.alpha);
+      if (p.frames !== null) {
+        p.sprite.setFrame(p.frames[Math.floor((1 - left) * p.frames.length)]!, false, false);
+      }
       if (p.strip > 0) p.sprite.setDisplaySize(p.strip, BOLT_WIDTH * left);
       else p.sprite.setScale(p.toScale + (p.fromScale - p.toScale) * left + p.arc * 4 * left * (1 - left));
       this.particles[kept++] = p;

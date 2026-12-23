@@ -4,12 +4,15 @@ import type { Car } from '../../sim/run/Car';
 import type { GainCause } from '../../sim/run/events';
 import type { Run } from '../../sim/run/Run';
 import type { Squad } from '../../sim/run/Squad';
-import { Crowd } from './Crowd';
+import { ART_SCALE } from './art';
 import { CarView } from './CarView';
+import { Crowd } from './Crowd';
 import type { Effects } from './Effects';
+import type { Light } from './looks';
 import { COLORS, DEPTH } from './palette';
 import { lerp, type Projection } from './Projection';
-import { addArt, addDigits, addFill, addSprite, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
+import { CAR_RIGS } from './rigs';
+import { addArt, addDigits, addFill, hiddenPool, setDigits, type Digits, type Sprite } from './sprites';
 
 const COUNT_SIZE = 112;
 /** Below the crowd at its widest, so the number never moves up or down. */
@@ -36,10 +39,13 @@ export class SquadView {
     private readonly effects: Effects,
     squad: Squad,
     car: Car,
+    light: Light,
   ) {
     const soldiers = hiddenPool(() => addArt(scene, 'soldier0', DEPTH.squad));
-    this.crowd = new Crowd(soldiers, projection, {
-      frames: ['soldier0', 'soldier1', 'soldier2', 'soldier3'],
+    const shadows = hiddenPool(() => addArt(scene, 'runnerShadow', DEPTH.shadows));
+    this.crowd = new Crowd(soldiers, shadows, projection, {
+      cycles: [['soldier0', 'soldier1', 'soldier2', 'soldier3']],
+      light,
       depth: DEPTH.squad,
       depthAhead: DEPTH.squadAhead,
       stretch: 1.22,
@@ -47,8 +53,8 @@ export class SquadView {
       roadLimit: ROAD_HALF_WIDTH - 8,
     });
     this.crowd.grow(squad.count, car.x, null);
-    this.aura = addSprite(scene, 'glow', DEPTH.marks).setTint(COLORS.playerLight).setVisible(false);
-    this.carView = new CarView(scene, projection, effects);
+    this.aura = addArt(scene, 'glow', DEPTH.marks).setTint(COLORS.playerLight).setVisible(false);
+    this.carView = new CarView(scene, CAR_RIGS[car.definition.id], effects, light);
     this.count = addDigits(scene, COUNT_SIZE, DEPTH.labels);
     this.healthBack = addFill(scene, COLORS.ink, DEPTH.labels);
     this.health = addFill(scene, COLORS.player, DEPTH.labels);
@@ -74,7 +80,18 @@ export class SquadView {
     const x = lerp(car.prevX, car.x, alpha);
     this.matchCount(squad.count, x);
     this.crowd.update(dtMs, timeMs, x, 0, true);
-    this.carView.update(dtMs, timeMs, x, run);
+    const { barrels, barrelSpacing } = car.definition.gun;
+    this.carView.update(dtMs, timeMs, {
+      x: this.projection.x(x, 0),
+      y: this.projection.carY,
+      barrels: barrels + (run.powers.tier('extra_barrel')?.barrels ?? 0),
+      barrelSpacing,
+      volleys: run.guns.carVolleys,
+      health: car.health / car.maxHealth,
+      // Nothing fires or drives while cards are up or the run is over.
+      driving: run.phase !== 'ended' && run.cards === null,
+      roadPxPerSecond: (run.phase === 'charging' ? run.mode.finale.chargeSpeed : run.mode.roadSpeed) * this.projection.lengthScale,
+    });
     this.drawAura(timeMs, x, squad);
     this.drawNumbers(dtMs, x, car, squad);
   }
@@ -93,10 +110,10 @@ export class SquadView {
           : { x: (index % 2 === 0 ? -1 : 1) * (ROAD_HALF_WIDTH + 20) - x, z: -40 - (index % 9) * 34 },
       );
     } else if (count < this.crowd.count) {
-      this.crowd.shrink(count, this.blow.x, this.blow.z, (fx, fz) => {
+      this.crowd.shrink(count, this.blow.x, this.blow.z, (fx, fz, frame) => {
         const away = fx - this.blow.x;
         this.effects.tumble(
-          'soldier0',
+          frame,
           this.projection.x(fx, fz),
           this.projection.y(fz),
           away * 3 + (Math.random() - 0.5) * 260,
@@ -112,7 +129,7 @@ export class SquadView {
     this.aura
       .setVisible(overdrive)
       .setPosition(this.projection.x(x, 0), this.projection.carY)
-      .setScale(3.4 + Math.sin(timeMs * 0.02) * 0.25)
+      .setScale(ART_SCALE * (3.4 + Math.sin(timeMs * 0.02) * 0.25))
       .setAlpha(0.55);
   }
 

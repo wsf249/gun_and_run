@@ -9,10 +9,13 @@ import {
   isPowerId as isSprintPowerId,
   type PowerId as SprintPowerId,
 } from '../sim/content/powers';
+import type { LookId } from '../sim/modes/types';
 
 const MAX_START_MS = 5 * 60_000;
 
 const MAX_SQUAD = 60;
+
+const LOOK_IDS: readonly LookId[] = ['day', 'dusk', 'night'];
 
 /** Debug links such as `?play=sprint&t=45&squad=40&powers=tesla_coil:3&god=1&seed=7&debug=1`. */
 export interface DebugParams {
@@ -36,6 +39,10 @@ export interface DebugParams {
   readonly squad: number | null;
   /** `god=1`: hits cost no health. */
   readonly godMode: boolean;
+  /** `look=dusk`: road look, in place of the mode's own. */
+  readonly look: LookId | null;
+  /** `gallery=1`: show every sprite instead of the game. */
+  readonly gallery: boolean;
 }
 
 function parseSeed(raw: string | null): number | null {
@@ -94,6 +101,8 @@ export function parseDebugParams(search: string): DebugParams {
     sprintPowers: parsePowers(query.get('powers'), isSprintPowerId, MAX_SPRINT_POWER_LEVEL),
     squad: parseSquad(query.get('squad')),
     godMode: flag('god'),
+    look: LOOK_IDS.find((id) => id === query.get('look')) ?? null,
+    gallery: flag('gallery'),
   };
 }
 

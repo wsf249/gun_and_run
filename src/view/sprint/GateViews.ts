@@ -2,10 +2,12 @@ import type Phaser from 'phaser';
 import { ROAD_HALF_WIDTH } from '../../sim/geometry';
 import { gateSideAt, type GatePair, type GatePanel, type GateSide, type Gates } from '../../sim/run/Gates';
 import { gateLabel, isGoodGate, type GateValue } from '../../sim/run/gateMath';
+import { ART_SCALE, type RunFrame } from './art';
 import { COLORS, DEPTH } from './palette';
 import { lerp, type Projection } from './Projection';
 import {
   KeyedViews,
+  addArt,
   addDigits,
   addFill,
   hiddenPool,
@@ -15,7 +17,8 @@ import {
 } from './sprites';
 
 const PANEL_HEIGHT = 104;
-const POST = 10;
+/** Lights are drawn at half size, like the panels. */
+const LIGHTS_SCALE = ART_SCALE * 2;
 const LABEL_SIZE = 84;
 const TIMES_LABEL_SIZE = 104;
 const HALF = ROAD_HALF_WIDTH / 2;
@@ -23,9 +26,17 @@ const HALF = ROAD_HALF_WIDTH / 2;
 const DECIDING_Z = 520;
 const PULSE_MS = 130;
 
+/** Every kind of gate has a pattern as well as a colour, for players who can't tell the colours apart. */
+function panelLook(value: GateValue): { readonly frame: RunFrame; readonly color: number } {
+  if (value.op === 'add' && value.amount === 0) return { frame: 'gatePanelNeutral', color: COLORS.neutral };
+  if (!isGoodGate(value)) return { frame: 'gatePanelBad', color: COLORS.bad };
+  return { frame: value.op === 'times' ? 'gatePanelTimes' : 'gatePanelGood', color: COLORS.good };
+}
+
 class PanelView {
   private readonly fill: Sprite;
-  private readonly rim: Sprite;
+  private readonly frame: Sprite;
+  private readonly lights: Sprite;
   private readonly track: Sprite;
   private readonly charge: Sprite;
   private readonly label: Digits;
@@ -33,21 +44,26 @@ class PanelView {
   private flashMs = 0;
 
   constructor(scene: Phaser.Scene) {
-    this.fill = addFill(scene, COLORS.good, DEPTH.gate);
-    this.rim = addFill(scene, COLORS.good, DEPTH.gate);
-    this.track = addFill(scene, COLORS.ink, DEPTH.gate);
-    this.charge = addFill(scene, COLORS.white, DEPTH.gate);
+    this.fill = addArt(scene, 'gatePanelNeutral', DEPTH.gate);
+    this.frame = addArt(scene, 'gateFrame', DEPTH.gate + 0.1);
+    this.lights = addArt(scene, 'gateLights', DEPTH.gate + 0.2);
+    this.track = addFill(scene, COLORS.ink, DEPTH.gate + 0.1);
+    this.charge = addFill(scene, COLORS.white, DEPTH.gate + 0.2);
     this.label = addDigits(scene, LABEL_SIZE, DEPTH.labels);
   }
 
+  private get parts(): readonly (Sprite | Digits)[] {
+    return [this.fill, this.frame, this.lights, this.track, this.charge, this.label];
+  }
+
   setVisible(on: boolean): void {
-    for (const part of [this.fill, this.rim, this.track, this.charge, this.label]) part.setVisible(on);
+    for (const part of this.parts) part.setVisible(on);
     this.pulseMs = 0;
     this.flashMs = 0;
   }
 
   destroy(): void {
-    for (const part of [this.fill, this.rim, this.track, this.charge, this.label]) part.destroy();
+    for (const part of this.parts) part.destroy();
   }
 
   bump(turnedGood: boolean): void {
@@ -71,25 +87,27 @@ class PanelView {
     const { x, y, scale, value, charge, fade, mood } = look;
     this.pulseMs = Math.max(0, this.pulseMs - dtMs);
     this.flashMs = Math.max(0, this.flashMs - dtMs);
-    const width = (ROAD_HALF_WIDTH - 6) * scale;
+    const width = ROAD_HALF_WIDTH * scale;
     const height = PANEL_HEIGHT * scale;
-    const zero = value.op === 'add' && value.amount === 0;
-    const color = zero ? COLORS.neutral : isGoodGate(value) ? COLORS.good : COLORS.bad;
+    const { frame, color } = panelLook(value);
     const alpha = { plain: 0.62, aimed: 0.85, dimmed: 0.4, taken: 0, missed: 0.22 }[mood];
 
     this.fill
+      .setFrame(frame, false, false)
       .setPosition(x, y)
       .setDisplaySize(width, height)
       .setTint(this.flashMs > 0 ? COLORS.white : color)
       .setAlpha(alpha * fade);
-    this.rim
-      .setPosition(x, y - height / 2)
-      .setDisplaySize(width, POST * (mood === 'aimed' ? 1.5 : 1) * scale)
+    const standing = mood === 'taken' ? 0 : mood === 'missed' ? 0.35 * fade : 1;
+    this.frame.setPosition(x, y).setScale(ART_SCALE * scale).setAlpha(standing);
+    this.lights
+      .setPosition(x, y)
+      .setScale(LIGHTS_SCALE * scale)
       .setTint(mood === 'aimed' ? COLORS.white : color)
-      .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.3 * fade : 1);
+      .setAlpha(standing);
 
     const showCharge = charge !== null && mood !== 'taken' && mood !== 'missed';
-    const barWidth = width * 0.8;
+    const barWidth = width * 0.76;
     this.track
       .setVisible(showCharge)
       .setPosition(x, y + height / 2 - 11 * scale)

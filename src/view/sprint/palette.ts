@@ -3,7 +3,6 @@
  * powers and crates purple. Nothing else may use these.
  */
 export const COLORS = {
-  ground: 0xcfae82,
   player: 0x2dd4bf,
   playerLight: 0xe6fffb,
   enemy: 0xc2502c,
@@ -19,25 +18,31 @@ export const COLORS = {
   ink: 0x14161a,
 } as const;
 
+/** The same ink as `COLORS.ink`, for canvas painting. */
+export const INK = '#14161a';
+
 export const DEPTH = {
   roadside: 1,
   road: 2,
   marks: 3,
-  props: 5,
-  dust: 6,
   warning: 4,
+  props: 5,
+  lightning: 6,
+  beams: 7,
+  dust: 8,
+  shadows: 9,
   barricade: 10,
   gate: 12,
   bullets: 14,
   crate: 16,
   vehicle: 17,
   raiders: 18,
-  carShadow: 19,
   car: 20,
   squad: 21,
   squadAhead: 18.5,
   fallen: 22,
   effects: 24,
+  weather: 25,
   labels: 26,
   floaters: 28,
   hud: 40,

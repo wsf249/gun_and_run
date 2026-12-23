@@ -4,7 +4,7 @@ import { isAssistedRun, parseDebugParams } from '../../src/debug/debugParams';
 describe('debug links', () => {
   it('reads every parameter', () => {
     const p = parseDebugParams(
-      '?play=1&debug=1&seed=42&t=2:50&char=ranger&weapon=shotgun&powers=lightning:3,thorns&god=1',
+      '?play=1&debug=1&seed=42&t=2:50&char=ranger&weapon=shotgun&powers=lightning:3,thorns&god=1&look=dusk&gallery=1',
     );
     expect(p).toEqual({
       skipTo: 'legacy',
@@ -20,6 +20,8 @@ describe('debug links', () => {
       sprintPowers: new Map(),
       squad: null,
       godMode: true,
+      look: 'dusk',
+      gallery: true,
     });
     expect(parseDebugParams('?t=90').startMs).toBe(90_000);
   });
@@ -42,7 +44,7 @@ describe('debug links', () => {
           '&powers=lightning:9,lightning:x,lightning:0,thorns:1.5,constructor:1,:,thorns:1:2',
       ),
     ).toEqual(none);
-    for (const bad of ['t=301', 'squad=61', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x']) {
+    for (const bad of ['t=301', 'squad=61', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x', 'look=noon', 'gallery=yes']) {
       expect(parseDebugParams(`?${bad}`)).toEqual(none);
     }
   });
@@ -50,6 +52,6 @@ describe('debug links', () => {
   it('only a head start, powers or god mode count as assisted', () => {
     const assisted = (q: string): boolean => isAssistedRun(parseDebugParams(q));
     expect(['?t=5', '?powers=thorns', '?powers=recruiter', '?squad=9', '?god=1'].every(assisted)).toBe(true);
-    expect(['', '?play=1&seed=3&char=ranger&debug=1', '?play=sprint&seed=3'].some(assisted)).toBe(false);
+    expect(['', '?play=1&seed=3&char=ranger&debug=1', '?play=sprint&seed=3&look=night'].some(assisted)).toBe(false);
   });
 });

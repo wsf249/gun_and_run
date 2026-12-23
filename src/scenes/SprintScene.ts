@@ -5,8 +5,10 @@ import { loadMeta, recordSprintScore } from '../game/meta/save';
 import { resolveLoadout, type Loadout } from '../game/run/loadout';
 import { PauseOverlay } from '../game/ui/PauseOverlay';
 import { FixedStep, Run, SPRINT } from '../sim';
+import type { LookId } from '../sim/modes/types';
 import { DragSteering } from '../view/input/DragSteering';
 import { whenPlayerLeaves } from '../view/leaving';
+import { loadLook } from '../view/sprint/art';
 import { DraftCards } from '../view/sprint/DraftCards';
 import { RunView } from '../view/sprint/RunView';
 import { SprintEnd } from '../view/sprint/SprintEnd';
@@ -56,6 +58,14 @@ export class SprintScene extends Phaser.Scene {
     this.loadout = resolveLoadout(data);
   }
 
+  private get look(): LookId {
+    return getDebugParams().look ?? SPRINT.look;
+  }
+
+  preload(): void {
+    loadLook(this, this.look);
+  }
+
   create(): void {
     const debug = getDebugParams();
     const seed = debug.seed ?? Math.floor(Math.random() * 0x1_0000_0000);
@@ -76,7 +86,7 @@ export class SprintScene extends Phaser.Scene {
 
     const unlockHeight = lockRunHeight(this.game);
     this.hud = new SprintHud(this, this.run, () => this.pauseRun());
-    this.view = new RunView(this, this.run, (words, ms) => this.hud.announce(words, ms));
+    this.view = new RunView(this, this.run, this.look, (words, ms) => this.hud.announce(words, ms));
     this.steering = new DragSteering(this);
     this.pauseOverlay = new PauseOverlay(this);
     this.draftCards = new DraftCards(this);

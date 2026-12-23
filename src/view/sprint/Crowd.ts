@@ -1,12 +1,15 @@
 import type { ObjectPool } from '../../util/ObjectPool';
 import { slotOffset, type Point } from '../../sim/geometry';
-import { ART_SCALE, type ArtFrame } from './art';
+import { ART_SCALE, type RunFrame } from './art';
+import type { Light } from './looks';
 import type { Projection } from './Projection';
-import type { Sprite } from './sprites';
+import { castShadow, type Sprite } from './sprites';
 
 /** Everything here is cosmetic: the sim only knows how many runners there are and where. */
 interface Runner {
   sprite: Sprite;
+  shadow: Sprite;
+  cycle: RunCycle;
   slot: number;
   /** Road position across; distance is kept relative to the crowd so it never lags behind. */
   x: number;
@@ -20,9 +23,13 @@ interface Runner {
   flashMs: number;
 }
 
+/** Four steps of one run. */
+export type RunCycle = readonly RunFrame[];
+
 export interface CrowdStyle {
-  /** Four steps of one run. */
-  readonly frames: readonly ArtFrame[];
+  /** Each runner takes one of these at random; list a cycle twice to see it twice as often. */
+  readonly cycles: readonly RunCycle[];
+  readonly light: Light;
   readonly depth: number;
   /** For runners up the road from the middle, when something stands in the crowd. */
   readonly depthAhead?: number;
@@ -39,9 +46,11 @@ const BOB = 3;
 const DAMPING = 1.55;
 const JOIN_FLASH_MS = 320;
 const JITTER = 4;
+/** From the middle of a runner down to the ground that its shadow is cast from. */
+const FEET = 6;
 
 /** `z` is relative to the crowd, like `Runner.z`. */
-export type FallListener = (x: number, z: number) => void;
+export type FallListener = (x: number, z: number, frame: RunFrame) => void;
 
 /** Up to 60 runners that hold slots on a spiral, each following a little later than the next. */
 export class Crowd {
@@ -50,6 +59,7 @@ export class Crowd {
 
   constructor(
     private readonly pool: ObjectPool<Sprite>,
+    private readonly shadows: ObjectPool<Sprite>,
     private readonly projection: Projection,
     private readonly style: CrowdStyle,
   ) {}
@@ -63,8 +73,13 @@ export class Crowd {
     for (let slot = this.runners.length; slot < total; slot++) {
       const place = from?.(slot) ?? slotOffset(slot, this.style.coreSlots);
       const sprite = this.pool.acquire();
-      const runner = this.spare.pop() ?? blankRunner(sprite);
+      const shadow = this.shadows.acquire().setVisible(true);
+      const { cycles } = this.style;
+      const cycle = cycles[Math.floor(Math.random() * cycles.length)]!;
+      const runner = this.spare.pop() ?? blankRunner(sprite, shadow, cycle);
       runner.sprite = sprite;
+      runner.shadow = shadow;
+      runner.cycle = cycle;
       sprite.setVisible(true).setAlpha(1).setTint(0xffffff);
       runner.slot = slot;
       runner.x = centerX + place.x;
@@ -88,9 +103,8 @@ export class Crowd {
     this.runners.sort((a, b) => reach(b) - reach(a));
     while (this.runners.length > total) {
       const fallen = this.runners.pop()!;
-      onFall(fallen.x, fallen.z);
-      this.pool.release(fallen.sprite);
-      this.spare.push(fallen);
+      onFall(fallen.x, fallen.z, fallen.cycle[0]!);
+      this.retire(fallen);
     }
     const held = new Set(this.runners.map((r) => r.slot));
     let gap = 0;
@@ -111,11 +125,14 @@ export class Crowd {
   }
 
   clear(): void {
-    for (const runner of this.runners) {
-      this.pool.release(runner.sprite);
-      this.spare.push(runner);
-    }
+    for (const runner of this.runners) this.retire(runner);
     this.runners.length = 0;
+  }
+
+  private retire(runner: Runner): void {
+    this.pool.release(runner.sprite);
+    this.shadows.release(runner.shadow);
+    this.spare.push(runner);
   }
 
   update(dtMs: number, timeMs: number, centerX: number, centerZ: number, running: boolean): void {
@@ -148,12 +165,13 @@ export class Crowd {
     const scale = projection.scale(z);
     const stride = running ? (timeMs * STRIDES_PER_MS + r.phase) % 1 : 0.3;
     const swing = Math.sin(stride * Math.PI * 2);
-    const { frames } = this.style;
+    const [x, y] = [projection.x(r.x, z), projection.y(z)];
+    castShadow(r.shadow, x, y + FEET * scale, this.style.light, scale);
     r.sprite
-      .setPosition(projection.x(r.x, z), projection.y(z) - Math.abs(swing) * BOB)
+      .setPosition(x, y - Math.abs(swing) * BOB)
       .setScale(scale * ART_SCALE)
       .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05)
-      .setFrame(frames[Math.floor(stride * frames.length)]!, false, false);
+      .setFrame(r.cycle[Math.floor(stride * r.cycle.length)]!, false, false);
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
       r.sprite.setTint(r.flashMs > 0 ? 0x86efac : 0xffffff);
@@ -165,9 +183,11 @@ function clampTo(value: number, limit: number): number {
   return Math.min(limit, Math.max(-limit, value));
 }
 
-function blankRunner(sprite: Sprite): Runner {
+function blankRunner(sprite: Sprite, shadow: Sprite, cycle: RunCycle): Runner {
   return {
     sprite,
+    shadow,
+    cycle,
     slot: 0,
     x: 0,
     z: 0,

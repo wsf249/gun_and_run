@@ -65,8 +65,12 @@ export interface ScoreTuning {
   readonly perLine: number;
 }
 
+/** Which road the view draws. The rules never read it. */
+export type LookId = 'day' | 'dusk' | 'night';
+
 export interface ModeConfig {
   readonly id: string;
+  readonly look: LookId;
   /** Units per second. */
   readonly roadSpeed: number;
   readonly startSquad: number;

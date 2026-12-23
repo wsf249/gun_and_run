@@ -4,13 +4,17 @@ import { ROAD_HALF_WIDTH, SIGHT } from '../../sim/geometry';
 import type { Barricade, Barricades } from '../../sim/run/Barricades';
 import type { Crate } from '../../sim/run/Crates';
 import type { Rammer } from '../../sim/run/Rammers';
+import { ART_SCALE, type RunFrame } from './art';
+import type { Light } from './looks';
 import { COLORS, DEPTH } from './palette';
 import { lerp, type Projection } from './Projection';
+import { ENEMY_RIGS } from './rigs';
 import {
   KeyedViews,
+  addArt,
   addDigits,
   addFill,
-  addSprite,
+  castShadow,
   hiddenPool,
   setDigits,
   type Digits,
@@ -54,10 +58,11 @@ function pooledViews<S extends { readonly id: number }, V extends Parts>(
 
 class CrateView extends Parts {
   constructor(
+    readonly shadow: Sprite,
     readonly body: Sprite,
     readonly label: Digits,
   ) {
-    super([body, label]);
+    super([shadow, body, label]);
   }
 }
 
@@ -65,11 +70,13 @@ class RammerView extends Parts {
   constructor(
     readonly lane: Sprite,
     readonly chevrons: readonly Sprite[],
+    readonly shadow: Sprite,
+    readonly beams: Sprite,
     readonly body: Sprite,
     readonly barBack: Sprite,
     readonly bar: Sprite,
   ) {
-    super([lane, ...chevrons, body, barBack, bar]);
+    super([lane, ...chevrons, shadow, beams, body, barBack, bar]);
   }
 }
 
@@ -82,9 +89,12 @@ class BarricadeView extends Parts {
   }
 }
 
+const CRATE_FRAMES: readonly RunFrame[] = ['crate0', 'crate1', 'crate2', 'crate3'];
 const CHEVRONS = 6;
 const PIECES = 8;
 const BAR_WIDTH = 92;
+/** The beams are drawn at half size, and an enemy's are shorter than yours. */
+const BEAM_SCALE = ART_SCALE * 1.5;
 
 /** Crates, the rammer with its warning lane, and the finale's barricades. */
 export class ObstacleViews {
@@ -97,9 +107,15 @@ export class ObstacleViews {
     scene: Phaser.Scene,
     private readonly projection: Projection,
     private readonly barricades: Barricades,
+    private readonly light: Light,
   ) {
     this.crates = pooledViews(
-      () => new CrateView(addSprite(scene, 'crate0', DEPTH.crate), addDigits(scene, 42, DEPTH.labels)),
+      () =>
+        new CrateView(
+          addArt(scene, 'crateShadow', DEPTH.shadows),
+          addArt(scene, 'crate0', DEPTH.crate),
+          addDigits(scene, 38, DEPTH.labels),
+        ),
       (view, crate) => this.drawCrate(view, crate),
     );
     this.rammers = pooledViews(
@@ -107,9 +123,11 @@ export class ObstacleViews {
         new RammerView(
           addFill(scene, COLORS.warning, DEPTH.warning),
           Array.from({ length: CHEVRONS }, () =>
-            addSprite(scene, 'chevron', DEPTH.warning).setTint(COLORS.warning),
+            addArt(scene, 'chevron', DEPTH.warning).setTint(COLORS.warning),
           ),
-          addSprite(scene, 'rammer', DEPTH.vehicle),
+          addArt(scene, 'vehicleShadow', DEPTH.shadows),
+          addArt(scene, 'beams', DEPTH.beams).setFlipY(true).setOrigin(0.5, 0).setTint(0xffd9a0),
+          addArt(scene, ENEMY_RIGS.rammer.body, DEPTH.vehicle),
           addFill(scene, COLORS.ink, DEPTH.labels),
           addFill(scene, COLORS.bad, DEPTH.labels),
         ),
@@ -118,7 +136,9 @@ export class ObstacleViews {
     this.lines = pooledViews(
       () =>
         new BarricadeView(
-          Array.from({ length: PIECES }, () => addSprite(scene, 'barricade', DEPTH.barricade)),
+          Array.from({ length: PIECES }, (_, i) =>
+            addArt(scene, i % 3 === 1 ? 'barricadeTyres' : 'barricadeSpikes', DEPTH.barricade),
+          ),
           addDigits(scene, 60, DEPTH.labels).setTint(COLORS.enemyLight),
         ),
       (view, line) => this.drawLine(view, line),
@@ -150,10 +170,11 @@ export class ObstacleViews {
     const scale = this.projection.scale(z);
     const [x, y] = [this.projection.x(crate.x, z), this.projection.y(z)];
     const hit = view.flashMs > 0;
+    castShadow(view.shadow, x, y, this.light, scale);
     view.body
-      .setFrame(`crate${crate.stage}`)
+      .setFrame(CRATE_FRAMES[crate.stage]!)
       .setPosition(x, y)
-      .setScale(scale * (hit ? 1.05 : 1))
+      .setScale(ART_SCALE * scale * (hit ? 1.05 : 1))
       .setTint(view.tint(dtMs));
     setDigits(view.label, String(Math.ceil(crate.health)));
     view.label.setPosition(x, y).setScale(scale);
@@ -178,13 +199,16 @@ export class ObstacleViews {
       chevron
         .setVisible(warning && at > near)
         .setPosition(this.projection.x(rammer.x, at), this.projection.y(at))
-        .setScale(this.projection.scale(at))
+        .setScale(ART_SCALE * this.projection.scale(at))
         .setAlpha(0.75);
     });
 
     const shiver = rammer.warnMs > 0 ? Math.sin(timeMs * 0.09) * 3 : 0;
     const [x, y] = [this.projection.x(rammer.x, z) + shiver, this.projection.y(z)];
-    view.body.setPosition(x, y).setScale(scale).setTint(view.tint(dtMs));
+    const rig = ENEMY_RIGS.rammer;
+    castShadow(view.shadow, x, y, this.light, scale * rig.shadow.x, scale * rig.shadow.y);
+    view.beams.setVisible(this.light.headlights).setPosition(x, y + rig.nose * scale).setScale(BEAM_SCALE * scale);
+    view.body.setPosition(x, y).setScale(ART_SCALE * scale).setTint(view.tint(dtMs));
     const left = rammer.health / rammer.maxHealth;
     view.barBack.setPosition(x, y - 84 * scale).setDisplaySize(BAR_WIDTH + 6, 14);
     view.bar
@@ -202,7 +226,7 @@ export class ObstacleViews {
     view.pieces.forEach((piece, i) => {
       piece
         .setPosition(this.projection.x(-ROAD_HALF_WIDTH + step * (i + 0.5), z), y + (i % 2) * 5)
-        .setScale(scale)
+        .setScale(ART_SCALE * scale)
         .setTint(tint);
     });
     setDigits(view.label, String(this.barricades.costOf(line)));

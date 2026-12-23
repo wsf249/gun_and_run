@@ -1,121 +1,174 @@
 import type Phaser from 'phaser';
-import type { Run } from '../../sim/run/Run';
-import { ART_SCALE } from './art';
+import { ART_SCALE, type RunFrame } from './art';
 import type { Effects } from './Effects';
+import type { Light } from './looks';
 import { COLORS, DEPTH } from './palette';
-import type { Projection } from './Projection';
-import { addArt, type Sprite } from './sprites';
+import type { CarRig } from './rigs';
+import { addArt, castShadow, type Sprite } from './sprites';
 
 const RECOIL_MS = 90;
-const RECOIL_PX = 7;
 const FLASH_MS = 45;
 const HURT_MS = 160;
 const DUST_EVERY_MS = 70;
+/** Shares of full health below which the car smokes, and then burns. */
+const SMOKE_BELOW = 0.5;
+const FIRE_BELOW = 0.25;
+const SMOKE_EVERY_MS = 130;
+const FLAMES: readonly RunFrame[] = ['fire0', 'fire1', 'fire2', 'fire3'];
+const FLAME_MS = 85;
+/** Gun frames per second at full fire. */
+const SPIN_FPS = 24;
+/** The beams are drawn at half size. */
+const BEAM_SCALE = ART_SCALE * 2;
 
-/** Where parts sit on the car, in logical pixels from its middle. */
-const WHEELS = [
-  { x: -33, y: -36, steers: true },
-  { x: 33, y: -36, steers: true },
-  { x: -34, y: 38, steers: false },
-  { x: 34, y: 38, steers: false },
-] as const;
-const GUN_Y = -44;
-const MUZZLE_Y = -78;
+/** All a car's picture depends on. The run fills it in; a menu can make one up. */
+export interface CarPose {
+  /** Middle of the car on the screen. */
+  readonly x: number;
+  readonly y: number;
+  readonly barrels: number;
+  readonly barrelSpacing: number;
+  /** Counts up with every shot. */
+  readonly volleys: number;
+  /** 0 to 1. */
+  readonly health: number;
+  /** Off while a panel is up: no dust, no flashes. */
+  readonly driving: boolean;
+  readonly roadPxPerSecond: number;
+}
 
-/** The hero car as separate parts, so it can steer, roll and recoil. */
+/** A hero car as separate parts, so it can steer, roll and recoil. What goes where is in its rig. */
 export class CarView {
   private readonly shadow: Sprite;
   private readonly wheels: readonly Sprite[];
   private readonly body: Sprite;
+  private readonly beams: Sprite;
+  private readonly flames: readonly Sprite[];
   private readonly guns: Sprite[] = [];
   private readonly flashes: Sprite[] = [];
   private volleys = 0;
   private recoilMs = 0;
   private hurtMs = 0;
   private dustMs = 0;
+  private smokeMs = 0;
+  private spin = 0;
   private lastX: number | null = null;
   /** Smoothed sideways speed, -1 to 1. */
   private turn = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly projection: Projection,
+    private readonly rig: CarRig,
     private readonly effects: Effects,
+    private readonly light: Light,
+    private readonly scale = 1,
   ) {
-    this.shadow = addArt(scene, 'carShadow', DEPTH.carShadow);
-    this.wheels = WHEELS.map(() => addArt(scene, 'carWheel', DEPTH.car));
-    this.body = addArt(scene, 'carBody', DEPTH.car);
+    this.shadow = addArt(scene, rig.shadow, DEPTH.shadows);
+    this.beams = addArt(scene, 'beams', DEPTH.beams)
+      .setOrigin(0.5, 1)
+      .setScale(BEAM_SCALE * scale)
+      .setTint(0xfff3d0)
+      .setVisible(light.headlights);
+    this.wheels = rig.wheels.map(({ frame }) => addArt(scene, frame, DEPTH.car).setScale(ART_SCALE * scale));
+    this.body = addArt(scene, rig.body, DEPTH.car).setScale(ART_SCALE * scale);
+    this.flames = [-9, 9].map((dx) =>
+      addArt(scene, 'fire0', DEPTH.car + 0.3).setScale(ART_SCALE * scale * (dx < 0 ? 0.9 : 0.65)).setVisible(false),
+    );
   }
 
   hurt(): void {
     this.hurtMs = HURT_MS;
   }
 
-  update(dtMs: number, timeMs: number, roadX: number, run: Run): void {
-    const speed = this.lastX === null || dtMs <= 0 ? 0 : (roadX - this.lastX) / dtMs;
-    this.lastX = roadX;
+  update(dtMs: number, timeMs: number, pose: CarPose): void {
+    const speed = this.lastX === null || dtMs <= 0 ? 0 : (pose.x - this.lastX) / dtMs;
+    this.lastX = pose.x;
     const wanted = Math.max(-1, Math.min(1, speed / 0.7));
     this.turn += (wanted - this.turn) * Math.min(1, dtMs / 70);
-    if (run.guns.carVolleys !== this.volleys) {
-      this.volleys = run.guns.carVolleys;
+    if (pose.volleys !== this.volleys) {
+      this.volleys = pose.volleys;
       this.recoilMs = RECOIL_MS;
     }
     this.recoilMs = Math.max(0, this.recoilMs - dtMs);
     this.hurtMs = Math.max(0, this.hurtMs - dtMs);
 
-    const x = this.projection.x(roadX, 0);
-    const y = this.projection.carY;
+    const { rig, light, scale } = this;
+    const { x, y } = pose;
     const yaw = this.turn * 0.16;
     const tint = this.hurtMs > 0 ? 0xff9a9a : COLORS.white;
     const rumble = Math.sin(timeMs * 0.045) * 0.9;
-    this.shadow.setPosition(x + 8, y + 10).setRotation(yaw);
+    castShadow(this.shadow, x, y, light, scale).setRotation(yaw);
     this.wheels.forEach((wheel, i) => {
-      const { x: wx, y: wy, steers } = WHEELS[i]!;
-      this.place(wheel, x, y, wx, wy, yaw).setRotation(yaw + (steers ? this.turn * 0.35 : 0));
+      const part = rig.wheels[i]!;
+      this.place(wheel, x, y, part.x, part.y, yaw).setRotation(yaw + (part.steers ? this.turn * 0.35 : 0));
     });
     // The body rolls towards the outside of the turn while the wheels stay planted.
-    const roll = -this.turn * 3;
+    const roll = -this.turn * 3 * scale;
     this.body.setPosition(x + roll, y + rumble).setRotation(yaw).setTint(tint);
-    this.drawGuns(x + roll, y + rumble, yaw, tint, run);
-    this.kickDust(dtMs, x, y, yaw, run);
+    this.place(this.beams, x, y, 0, -rig.nose, yaw).setRotation(yaw);
+    this.drawGuns(dtMs, x + roll, y + rumble, yaw, tint, pose);
+    this.drawDamage(dtMs, timeMs, x + roll, y + rumble, yaw, pose);
+    this.kickDust(dtMs, x, y, yaw, pose);
   }
 
-  private drawGuns(x: number, y: number, yaw: number, tint: number, run: Run): void {
-    const { barrels, barrelSpacing } = run.car.definition.gun;
-    const count = barrels + (run.powers.tier('extra_barrel')?.barrels ?? 0);
-    while (this.guns.length < count) {
-      this.guns.push(addArt(this.scene, 'carGun', DEPTH.car + 0.1));
-      this.flashes.push(addArt(this.scene, 'muzzle', DEPTH.car + 0.2));
-    }
-    const kick = RECOIL_PX * (this.recoilMs / RECOIL_MS);
-    const flashing = this.recoilMs > RECOIL_MS - FLASH_MS;
-    this.guns.forEach((gun, i) => {
-      const gx = (i - (count - 1) / 2) * barrelSpacing;
-      this.place(gun, x, y, gx, GUN_Y + kick, yaw).setRotation(yaw).setTint(tint);
-      this.place(this.flashes[i]!, x, y, gx, MUZZLE_Y, yaw)
+  private drawGuns(dtMs: number, x: number, y: number, yaw: number, tint: number, pose: CarPose): void {
+    const { gun } = this.rig;
+    const { barrels } = pose;
+    const guns = gun.perBarrel ? barrels : 1;
+    while (this.guns.length < guns) this.guns.push(addArt(this.scene, gun.frames[0]!, DEPTH.car + 0.1));
+    while (this.flashes.length < barrels) this.flashes.push(addArt(this.scene, gun.flash, DEPTH.car + 0.2));
+    const kick = gun.recoil * (this.recoilMs / RECOIL_MS);
+    const flashing = this.recoilMs > RECOIL_MS - FLASH_MS && pose.driving;
+    if (this.recoilMs > 0) this.spin += (dtMs * SPIN_FPS) / 1000;
+    const frame = gun.frames[Math.floor(this.spin) % gun.frames.length]!;
+    const across = (i: number, count: number): number => (i - (count - 1) / 2) * pose.barrelSpacing;
+    this.guns.forEach((sprite, i) => {
+      this.place(sprite, x, y, across(i, guns), gun.y + kick, yaw)
+        .setFrame(frame, false, false)
+        .setScale(ART_SCALE * this.scale)
         .setRotation(yaw)
-        .setScale(ART_SCALE * (0.8 + Math.random() * 0.4), ART_SCALE)
-        .setVisible(flashing && isMoving(run));
+        .setTint(tint);
+    });
+    this.flashes.forEach((flash, i) => {
+      const size = ART_SCALE * this.scale;
+      this.place(flash, x, y, across(i, barrels), gun.muzzleY, yaw)
+        .setRotation(yaw)
+        .setScale(size * (0.8 + Math.random() * 0.4), size)
+        .setVisible(flashing);
     });
   }
 
-  private kickDust(dtMs: number, x: number, y: number, yaw: number, run: Run): void {
+  private drawDamage(dtMs: number, timeMs: number, x: number, y: number, yaw: number, pose: CarPose): void {
+    const { engine } = this.rig;
+    const burning = pose.health < FIRE_BELOW;
+    this.flames.forEach((flame, i) => {
+      const frame = FLAMES[(Math.floor(timeMs / FLAME_MS) + i * 2) % FLAMES.length]!;
+      this.place(flame, x, y, engine.x + (i === 0 ? -9 : 10), engine.y - 10 + i * 8, yaw).setFrame(frame, false, false).setVisible(burning);
+    });
+    this.smokeMs -= dtMs;
+    if (pose.health >= SMOKE_BELOW || !pose.driving || this.smokeMs > 0) return;
+    this.smokeMs = burning ? SMOKE_EVERY_MS * 0.6 : SMOKE_EVERY_MS;
+    this.effects.smoke(x + engine.x * this.scale, y + engine.y * this.scale, (burning ? 1.15 : 0.85) * this.scale, pose.roadPxPerSecond);
+  }
+
+  private kickDust(dtMs: number, x: number, y: number, yaw: number, pose: CarPose): void {
     this.dustMs -= dtMs;
-    if (this.dustMs > 0 || !isMoving(run)) return;
+    if (this.dustMs > 0 || !pose.driving) return;
     this.dustMs = DUST_EVERY_MS;
-    const side = Math.random() < 0.5 ? -34 : 34;
-    const roadPx = (run.phase === 'charging' ? run.mode.finale.chargeSpeed : run.mode.roadSpeed) * this.projection.lengthScale;
-    this.effects.dust(x + side - yaw * 58, y + 58, 1 + Math.abs(this.turn) * 0.8, roadPx);
+    const { dust } = this.rig;
+    const side = Math.random() < 0.5 ? -dust.x : dust.x;
+    this.effects.dust(
+      x + (side - yaw * dust.y) * this.scale,
+      y + dust.y * this.scale,
+      (1 + Math.abs(this.turn) * 0.8) * this.scale,
+      pose.roadPxPerSecond,
+      this.light.headlights ? 0.16 : 0.3,
+    );
   }
 
   /** Puts a part at its place on a car that is turned by `yaw`. */
   private place(part: Sprite, x: number, y: number, px: number, py: number, yaw: number): Sprite {
-    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const [cos, sin] = [Math.cos(yaw) * this.scale, Math.sin(yaw) * this.scale];
     return part.setPosition(x + px * cos - py * sin, y + px * sin + py * cos);
   }
-}
-
-/** Nothing fires or drives while cards are up or the run is over. */
-function isMoving(run: Run): boolean {
-  return run.phase !== 'ended' && run.cards === null;
 }

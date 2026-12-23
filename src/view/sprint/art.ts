@@ -1,27 +1,47 @@
 import type Phaser from 'phaser';
+import type { LookId } from '../../sim/modes/types';
+import { FRAMES, type PROPS } from './frames';
 
 /** Final art, drawn in `art/` and packed by `npm run art`. */
-export const ART = 'sprint-art';
-export const ROAD = 'sprint-road';
+export type SheetName = keyof typeof FRAMES;
+export type RunFrame = (typeof FRAMES)['run'][number];
+export type BossFrame = (typeof FRAMES)['elites' | 'overlord'][number];
+export type MenuFrame = (typeof FRAMES)['menu'][number];
+export type ArtFrame = RunFrame | BossFrame | MenuFrame;
+export type PropFrame = (typeof PROPS)[LookId][number];
+
 /** Sprites are stored at twice their size on the road. */
 export const ART_SCALE = 0.5;
 
-type Step = 0 | 1 | 2 | 3;
+const FOLDER = 'assets/sprint';
+const textureOf = (sheet: SheetName): string => `art-${sheet}`;
+/** Holds everything a run always needs, so a whole crowded road draws in one batch. */
+export const RUN_ART = textureOf('run');
+export const roadTexture = (look: LookId): string => `road-${look}`;
+export const propsTexture = (look: LookId): string => `props-${look}`;
 
-export type PropFrame = 'cactus' | 'rock' | 'tyres' | 'bones' | 'wreck' | 'sign';
+const TEXTURE_OF: ReadonlyMap<ArtFrame, string> = new Map(
+  (Object.keys(FRAMES) as SheetName[]).flatMap((sheet) =>
+    FRAMES[sheet].map((frame): [ArtFrame, string] => [frame, textureOf(sheet)]),
+  ),
+);
 
-export type ArtFrame =
-  | `soldier${Step}`
-  | `raider${Step}`
-  | 'carBody'
-  | 'carWheel'
-  | 'carGun'
-  | 'carShadow'
-  | 'muzzle'
-  | 'puff'
-  | PropFrame;
+/** The texture a frame is on. Frame names are never reused between sheets. */
+export function textureFor(frame: ArtFrame): string {
+  return TEXTURE_OF.get(frame)!;
+}
 
-export function loadArt(scene: Phaser.Scene): void {
-  scene.load.atlas(ART, 'assets/sprint/sprites.png', 'assets/sprint/sprites.json');
-  scene.load.image(ROAD, 'assets/sprint/road.png');
+function loadAtlas(scene: Phaser.Scene, key: string, file: string): void {
+  if (!scene.textures.exists(key)) scene.load.atlas(key, `${FOLDER}/${file}.webp`, `${FOLDER}/${file}.json`);
+}
+
+/** Call from a scene's `preload` for each sheet it draws from; loaded sheets are kept. */
+export function loadSheet(scene: Phaser.Scene, sheet: SheetName): void {
+  loadAtlas(scene, textureOf(sheet), sheet);
+}
+
+/** The road and roadside of one look. */
+export function loadLook(scene: Phaser.Scene, look: LookId): void {
+  loadAtlas(scene, propsTexture(look), `props-${look}`);
+  if (!scene.textures.exists(roadTexture(look))) scene.load.image(roadTexture(look), `${FOLDER}/road-${look}.webp`);
 }
