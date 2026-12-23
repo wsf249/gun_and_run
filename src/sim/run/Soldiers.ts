@@ -1,6 +1,7 @@
 import { MEDIC_DELAY_MS } from '../content/powers';
 import type { Car } from './Car';
-import type { GainCause, LossCause } from './events';
+import type { BlowCause, GainCause, LossCause } from './events';
+import type { Formation } from './Formation';
 import type { Guard } from './Guard';
 import type { PowerBook } from './PowerBook';
 import type { RunContext } from './RunContext';
@@ -10,11 +11,22 @@ export type FallenListener = (count: number, x: number, z: number) => void;
 
 /** One blow from something other than raiders. */
 export interface Smash {
-  readonly cause: 'rammer' | 'crate' | 'bomb' | 'shot';
+  readonly cause: BlowCause;
   readonly soldiers: number;
   readonly carDamage: number;
   readonly x: number;
   readonly z: number;
+}
+
+/** A blow to everyone in a strip of the road. */
+export interface Sweep {
+  readonly cause: BlowCause;
+  readonly left: number;
+  readonly right: number;
+  readonly z: number;
+  /** Soldiers it can take at most. */
+  readonly most: number;
+  readonly carDamage: number;
 }
 
 /** Every gain and loss goes through here, so medics, plates and events can't be forgotten. */
@@ -31,6 +43,7 @@ export class Soldiers {
     private readonly car: Car,
     private readonly powers: PowerBook,
     private readonly guard: Guard,
+    private readonly formation: Formation,
   ) {}
 
   onFallen(listener: FallenListener): void {
@@ -84,15 +97,32 @@ export class Soldiers {
     return lost;
   }
 
-  /** Crates, rammers, bombs and bullets land here. Returns false if shields, a plate or the drone took it. */
+  /**
+   * Costs the soldiers standing between `left` and `right`, and the car if it is there too.
+   * Returns false if nobody was in the way.
+   */
+  sweep({ cause, left, right, z, most, carDamage }: Sweep): boolean {
+    const hitsCar = this.formation.carBetween(left, right);
+    const inTheWay = this.formation.soldiersBetween(left, right);
+    if (!hitsCar && inTheWay === 0) return false;
+    // A car on its own has cells knocked out instead.
+    const soldiers = Math.min(most, this.squad.onFoot ? inTheWay : most);
+    const x = Math.min(right, Math.max(left, this.car.x));
+    this.smash({ cause, soldiers, carDamage: hitsCar ? carDamage : 0, x, z });
+    return true;
+  }
+
+  /** Every blow lands here. Returns false if shields, a plate or the drone took it. */
   smash({ cause, soldiers, carDamage, x, z }: Smash): boolean {
+    if (this.ctx.safe) return false;
     if (cause === 'shot' && this.squad.soldiers > 0 && this.powers.tier('riot_shields')?.stopsShots === true) {
       this.ctx.emit({ type: 'blocked', by: 'riot_shields', x, z });
       return false;
     }
     if (this.guard.blocks(x, z)) return false;
-    this.lose(soldiers, cause, x, z);
-    this.damageCar(carDamage);
+    const { harm } = this.ctx;
+    this.lose(Math.round(soldiers * harm), cause, x, z);
+    this.damageCar(carDamage * harm);
     this.hurtListener();
     return true;
   }
@@ -105,7 +135,7 @@ export class Soldiers {
   }
 
   damageCar(damage: number): void {
-    if (damage <= 0) return;
+    if (damage <= 0 || this.ctx.safe) return;
     if (!this.ctx.godMode) this.car.damage(damage);
     this.ctx.emit({ type: 'carHit', damage });
   }

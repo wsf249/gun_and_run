@@ -1,12 +1,16 @@
+import type { BossId, HazardKind, PackKind, VehicleKind } from '../content/enemies';
 import type { PowerId } from '../content/powers';
 import type { Point } from '../geometry';
 import type { GateSide, GateValue } from './Gates';
 
 export type DamageSource = 'car' | 'squad' | PowerId;
-/** The enemy types and elites of later modes add theirs here. */
-export type TargetKind = 'pack' | 'rammer' | 'crate' | 'barricade';
+/** Everything that counts as a kill of its own on the summary. */
+export type EnemyKind = PackKind | VehicleKind | BossId;
+export type TargetKind = 'pack' | VehicleKind | 'boss' | 'crate' | 'barricade' | 'hazard' | 'bomb';
 export type GainCause = 'gate' | 'recruiter' | 'field_medic' | 'boost';
-export type LossCause = 'gate' | 'pack' | 'rammer' | 'crate' | 'barricade' | 'bomb' | 'shot';
+/** What a blow came from: a vehicle's body, a chain, something lying on the road, a boss's weight. */
+export type BlowCause = 'rammer' | 'vehicle' | 'chain' | 'crate' | 'hazard' | 'bomb' | 'shot' | 'boss';
+export type LossCause = 'gate' | 'pack' | 'barricade' | BlowCause;
 export type Blocker = 'plating' | 'drone_wingman' | 'riot_shields';
 export type EndReason = 'finished' | 'wrecked';
 
@@ -37,10 +41,32 @@ export type RunEvent =
   | { type: 'overdrive'; addedMs: number }
   | { type: 'packBeaten'; id: number; x: number; z: number; size: number; inMelee: boolean }
   | { type: 'packCrushed'; x: number; z: number; count: number }
-  | { type: 'rammerWarning'; id: number; x: number }
-  | { type: 'rammerCharging'; id: number; x: number }
-  | { type: 'rammerDestroyed'; id: number; x: number; z: number }
-  | { type: 'rammerHit'; id: number; x: number; z: number }
+  /** A yellow warning came up; the lanes themselves are in `run.warnings`. */
+  | { type: 'warning'; by: VehicleKind | BossId; x: number }
+  | { type: 'charging'; by: VehicleKind | BossId; x: number }
+  | { type: 'vehicleArrived'; kind: VehicleKind; id: number }
+  | { type: 'vehicleDestroyed'; kind: VehicleKind; id: number; x: number; z: number }
+  | { type: 'vehicleHit'; kind: VehicleKind; id: number; x: number; z: number }
+  /** A shot that armour stopped, wholly or mostly. */
+  | { type: 'deflected'; x: number; z: number }
+  | { type: 'plateBroken'; id: number; x: number; z: number }
+  | { type: 'chainSnapped'; left: Point; right: Point }
+  | { type: 'drumBeat'; id: number; x: number; z: number }
+  | { type: 'packLeapt'; id: number }
+  | { type: 'enemyShot'; x: number; z: number }
+  | { type: 'bombThrown'; id: number; x: number; z: number }
+  | { type: 'bombLanded'; x: number; z: number; radius: number }
+  | { type: 'bombShotDown'; x: number; z: number }
+  | { type: 'hazardHit'; what: HazardKind; id: number; x: number; z: number }
+  | { type: 'hazardDestroyed'; what: HazardKind; id: number; x: number; z: number }
+  | { type: 'bossEntered'; id: BossId }
+  /** A weak point opened up. */
+  | { type: 'bossExposed'; id: BossId; x: number; z: number }
+  | { type: 'bossSlammed'; id: BossId; x: number; z: number }
+  /** Part of it is gone: a car, a door, a section. `left` is how many remain. */
+  | { type: 'bossPartLost'; id: BossId; index: number; left: number; x: number; z: number }
+  | { type: 'bossDying'; id: BossId; x: number; z: number }
+  | { type: 'bossDefeated'; id: BossId; x: number; z: number }
   | { type: 'crateCracked'; id: number; stage: number }
   | { type: 'crateBroken'; id: number; x: number; z: number }
   | { type: 'crateCrashed'; id: number; x: number; z: number }

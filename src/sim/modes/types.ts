@@ -1,4 +1,6 @@
+import type { BossId } from '../content/enemies';
 import type { PatternId } from '../content/patterns';
+import type { BossStrength } from '../run/bosses/BossFight';
 
 /** `[time in ms, value]`, straight lines in between. */
 export type Curve = readonly (readonly [number, number])[];
@@ -18,6 +20,49 @@ export function sampleCurve(curve: Curve, t: number): number {
 export interface Beat {
   readonly atMs: number;
   readonly deck: readonly PatternId[];
+}
+
+/** Beats without a script: one pattern after another from a shuffled deck, crates in between. */
+export interface BeatStream {
+  readonly fromMs: number;
+  /** Time from one gate pair to the next. */
+  readonly everyMs: Curve;
+  readonly firstCrateMs: number;
+  readonly crateEveryMs: number;
+  /** Each deck is used from its time on, until the next one's. */
+  readonly decks: readonly { readonly fromMs: number; readonly patterns: readonly PatternId[] }[];
+}
+
+/** An elite or boss that comes at a set point of the road. The road waits until it is beaten. */
+export interface Meeting extends BossStrength {
+  readonly id: BossId;
+  readonly atMs: number;
+}
+
+/** Elites for as long as the run lasts, each round tougher than the one before. */
+export interface Rota {
+  readonly everyMs: number;
+  readonly order: readonly BossId[];
+  /** Strength of the first meeting of each. */
+  readonly first: Readonly<Record<BossId, number>>;
+  /** Health is multiplied by this for every elite already met. */
+  readonly growth: number;
+  readonly tempoStep: number;
+  readonly mostTempo: number;
+}
+
+/** Difficulty that never stops rising. Shares are per minute and compound. */
+export interface Rise {
+  readonly fromMs: number;
+  readonly health: number;
+  readonly harm: number;
+}
+
+/** A few words in the thumb zone, until the player has done it or enough time has gone by. */
+export interface Lesson {
+  readonly atMs: number;
+  readonly words: string;
+  readonly until: 'steer' | 'gate' | 'charge' | 'crate' | 'pack' | 'time';
 }
 
 export interface GateTuning {
@@ -68,8 +113,12 @@ export interface ScoreTuning {
 /** Which road the view draws. The rules never read it. */
 export type LookId = 'day' | 'dusk' | 'night';
 
+export type ModeId = 'campaign' | 'endless' | 'sprint';
+
 export interface ModeConfig {
-  readonly id: string;
+  readonly id: ModeId;
+  /** Campaign only: 1 to 10. */
+  readonly stage: number | null;
   readonly look: LookId;
   /** Units per second. */
   readonly roadSpeed: number;
@@ -79,15 +128,29 @@ export interface ModeConfig {
   readonly firstPowerLevel: number;
   /** Chance that a card upgrades something you own, once you own something. */
   readonly upgradeOfferChance: number;
+  /** Scripted moments, in order. */
   readonly beats: readonly Beat[];
+  /** What follows once the script has run out; null for nothing. */
+  readonly stream: BeatStream | null;
+  readonly meetings: readonly Meeting[];
+  readonly rota: Rota | null;
+  /** Length of the road without boss fights, for the run bar; null for endless. */
+  readonly lengthMs: number | null;
+  /** Multiplies what blows cost, raiders aside. */
+  readonly harm: number;
+  readonly rise: Rise | null;
+  readonly lessons: readonly Lesson[];
   readonly packSize: Curve;
   /** Packs shrink for a squad that has fallen behind and grow a little for one far ahead. */
   readonly packLean: readonly [number, number];
   /** Health of one raider. */
   readonly raiderHealth: Curve;
   readonly crateHealth: Curve;
-  readonly rammerHealth: Curve;
+  /** Rammers have exactly this; other vehicles and hazards a multiple of it. */
+  readonly vehicleHealth: Curve;
   readonly gates: GateTuning;
-  readonly finale: FinaleTuning;
-  readonly score: ScoreTuning;
+  /** The charge at the end; null for modes that end with a boss or not at all. */
+  readonly finale: FinaleTuning | null;
+  /** Null: the score is the distance. */
+  readonly score: ScoreTuning | null;
 }

@@ -75,8 +75,8 @@ export class Combat {
         struck = { group, body };
       }
     }
-    const side = gateSideAt(x);
     for (const gate of this.gates.list) {
+      const side = gateSideAt(x, gate);
       if (gate.taken !== null || skip.includes(gate.id) || !this.gates.stopsBullets(gate[side])) continue;
       const front = gate.z - GATE.chargeHalfLength;
       if (front > toZ || gate.z + GATE.chargeHalfLength < fromZ || front >= nearest) continue;

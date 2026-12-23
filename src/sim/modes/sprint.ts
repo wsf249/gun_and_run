@@ -1,8 +1,9 @@
-import type { ModeConfig } from './types';
+import type { FinaleTuning, ModeConfig, ScoreTuning } from './types';
 
 /** One minute: a gate pair about every 4 s, three crates, a guarded ×2, then the charge. */
-export const SPRINT: ModeConfig = {
+export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly score: ScoreTuning } = {
   id: 'sprint',
+  stage: null,
   look: 'day',
   roadSpeed: 235,
   startSquad: 10,
@@ -26,6 +27,16 @@ export const SPRINT: ModeConfig = {
     { atMs: 51_000, deck: ['finalMultiply'] },
     { atMs: 55_200, deck: ['pincer', 'headOn'] },
   ],
+  stream: null,
+  meetings: [],
+  rota: null,
+  lengthMs: 60_000,
+  harm: 1,
+  rise: null,
+  lessons: [
+    { atMs: 0, words: 'Drag to steer', until: 'steer' },
+    { atMs: 4_500, words: 'Shots raise gates', until: 'time' },
+  ],
   packSize: [
     [0, 10],
     [16_000, 20],
@@ -43,7 +54,7 @@ export const SPRINT: ModeConfig = {
     [28_000, 400],
     [43_000, 500],
   ],
-  rammerHealth: [
+  vehicleHealth: [
     [15_000, 230],
     [40_000, 420],
   ],

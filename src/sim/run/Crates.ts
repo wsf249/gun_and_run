@@ -1,7 +1,7 @@
 import { CRATE } from '../content/combat';
-import { BEHIND, CAR_HALF_LENGTH, type Point } from '../geometry';
-import type { Car } from './Car';
+import { BEHIND, type Point } from '../geometry';
 import type { DamageSource } from './events';
+import type { Formation } from './Formation';
 import { removeWhere } from './Gates';
 import type { Ramming } from './Ramming';
 import type { RunContext } from './RunContext';
@@ -20,7 +20,7 @@ export class Crates implements TargetGroup<Crate> {
 
   constructor(
     private readonly ctx: RunContext,
-    private readonly car: Car,
+    private readonly formation: Formation,
     private readonly squad: Squad,
     private readonly soldiers: Soldiers,
     private readonly ramming: Ramming,
@@ -69,20 +69,10 @@ export class Crates implements TargetGroup<Crate> {
     for (const crate of this.list) {
       crate.prevZ = crate.z;
       crate.z -= (roadSpeed * dtMs) / 1000;
-      if (crate.health > 0 && this.hitsSquad(crate)) this.crash(crate);
+      const { halfWidth, halfLength } = CRATE;
+      if (crate.health > 0 && this.formation.touches(crate.x, crate.z, halfWidth, halfLength)) this.crash(crate);
     }
     removeWhere(this.list, (crate) => crate.health <= 0 || crate.z < BEHIND);
-  }
-
-  /** A bigger squad is wider, so it clips crates a small one would slip past. */
-  private hitsSquad(crate: Crate): boolean {
-    const halfWidth = Math.max(this.car.halfWidth, this.squad.radius * 0.85);
-    const front = Math.max(CAR_HALF_LENGTH, this.squad.radius * 0.6);
-    return (
-      Math.abs(crate.x - this.car.x) < halfWidth + CRATE.halfWidth &&
-      crate.z < front + CRATE.halfLength &&
-      crate.z > -front
-    );
   }
 
   private crash(crate: Crate): void {

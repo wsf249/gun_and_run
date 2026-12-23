@@ -1,3 +1,4 @@
+import { GATE } from '../content/combat';
 import { BEHIND, type Body } from '../geometry';
 import type { Car } from './Car';
 import type { DamageSource } from './events';
@@ -21,7 +22,10 @@ export interface GatePanel {
   banked: number;
 }
 
+/** `x` is the line between the two gates: the middle of the road, unless they slide. */
 export interface GatePair extends Body {
+  /** 0–1: how far through its round a sliding pair is; null for one that stands still. */
+  slide: number | null;
   readonly left: GatePanel;
   readonly right: GatePanel;
   taken: GateSide | null;
@@ -34,10 +38,12 @@ export function otherSide(side: GateSide): GateSide {
   return side === 'left' ? 'right' : 'left';
 }
 
-/** The one rule: whichever half the middle of the car is in when the gates reach it. */
-export function gateSideAt(x: number): GateSide {
-  return x < 0 ? 'left' : 'right';
+/** The one rule: whichever side of the line the middle of the car is on when the gates reach it. */
+export function gateSideAt(x: number, pair: { readonly x: number }): GateSide {
+  return x < pair.x ? 'left' : 'right';
 }
+
+const slideX = (slide: number): number => Math.sin(slide * Math.PI * 2) * GATE.slideReach;
 
 export class Gates {
   readonly list: GatePair[] = [];
@@ -50,8 +56,10 @@ export class Gates {
     private readonly powers: PowerBook,
   ) {}
 
-  spawn(z: number, left: GatePanel, right: GatePanel): void {
-    this.list.push({ id: this.ctx.nextId(), x: 0, z, prevX: 0, prevZ: z, left, right, taken: null });
+  /** `slide` sets a pair sliding from that point of its round. */
+  spawn(z: number, left: GatePanel, right: GatePanel, slide: number | null = null): void {
+    const x = slide === null ? 0 : slideX(slide);
+    this.list.push({ id: this.ctx.nextId(), x, z, prevX: x, prevZ: z, slide, left, right, taken: null });
   }
 
   /** What driving through would do right now, extras included. This is the number on the gate. */
@@ -109,7 +117,12 @@ export class Gates {
 
   step(dtMs: number, speed: number): void {
     for (const pair of this.list) {
+      pair.prevX = pair.x;
       pair.prevZ = pair.z;
+      if (pair.slide !== null && pair.taken === null) {
+        pair.slide = (pair.slide + dtMs / GATE.slidePeriodMs) % 1;
+        pair.x = slideX(pair.slide);
+      }
       pair.z -= (speed * dtMs) / 1000;
       if (pair.taken === null && pair.z <= 0) this.pass(pair);
     }
@@ -121,7 +134,7 @@ export class Gates {
   }
 
   private pass(pair: GatePair): void {
-    const side = gateSideAt(this.car.x);
+    const side = gateSideAt(this.car.x, pair);
     pair.taken = side;
     const value = this.valueOf(pair[side]);
     const before = this.squad.count;

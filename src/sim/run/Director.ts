@@ -1,18 +1,29 @@
+import { CALM_MS, DRUM_TRUCK, MOST_VEHICLES } from '../content/enemies';
 import { getPattern, type GatePairKind, type PatternExtra, type PatternId } from '../content/patterns';
 import { SIGHT, clamp } from '../geometry';
-import { sampleCurve, type Beat } from '../modes/types';
+import { sampleCurve, type Beat, type Meeting } from '../modes/types';
 import type { Rng } from '../rng';
 import type { Crates } from './Crates';
-import type { GatePanel, GateSide, Gates } from './Gates';
-import { otherSide } from './Gates';
+import { DeckBag } from './DeckBag';
+import type { Bombers } from './enemies/Bombers';
+import type { ChainPairs } from './enemies/ChainPairs';
+import type { DrumTrucks } from './enemies/DrumTrucks';
+import type { Hazards } from './enemies/Hazards';
+import type { Rammers } from './enemies/Rammers';
+import type { ShieldTrucks } from './enemies/ShieldTrucks';
+import { otherSide, type GatePanel, type GateSide, type Gates } from './Gates';
 import type { GateValue } from './gateMath';
 import type { Packs } from './Packs';
-import type { Rammers } from './Rammers';
 import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
 
 /** Where guards and crates stand: the middle of a half of the road. */
 const SIDE_X = 165;
+/** A row of mines, and how close to the free side one may lie. */
+const MINES_X = [-275, -165, -55, 55, 165, 275] as const;
+const MINES_FREE = 140;
+/** Gaps are narrower than a half, so they needn't be in its middle. */
+const GAP_X = 175;
 
 interface Due {
   readonly atMs: number;
@@ -24,83 +35,203 @@ export interface Stage {
   readonly packs: Packs;
   readonly crates: Crates;
   readonly rammers: Rammers;
+  readonly shieldTrucks: ShieldTrucks;
+  readonly chainPairs: ChainPairs;
+  readonly bombers: Bombers;
+  readonly drumTrucks: DrumTrucks;
+  readonly hazards: Hazards;
   readonly squad: Squad;
 }
 
 /** Turns the mode's beats into gates, packs, crates and vehicles at the edge of sight. */
 export class Director {
-  private readonly beats: Beat[];
+  private readonly script: Beat[];
   private readonly due: Due[] = [];
   private readonly travelMs: number;
+  private readonly bag: DeckBag;
   private lastPattern: PatternId | null = null;
   private multipliesUsed = 0;
+  /** When the next beat of the stream arrives. */
+  private streamMs: number;
+  private crateMs: number;
+  private meetingIndex = 0;
 
   constructor(
     private readonly ctx: RunContext,
     private readonly rng: Rng,
     private readonly stage: Stage,
   ) {
-    this.travelMs = (SIGHT / ctx.mode.roadSpeed) * 1000;
+    const { mode, roadMs } = ctx;
+    this.travelMs = (SIGHT / mode.roadSpeed) * 1000;
+    this.bag = new DeckBag(rng);
     // A run that starts late skips moments already too close to appear properly.
-    this.beats = ctx.mode.beats.filter((beat) => beat.atMs >= ctx.clock.nowMs + MIN_NOTICE_MS);
+    const soonest = roadMs + MIN_NOTICE_MS;
+    this.script = mode.beats.filter((beat) => beat.atMs >= soonest);
+    this.streamMs = Math.max(mode.stream?.fromMs ?? 0, roadMs > 0 ? soonest : 0);
+    this.crateMs = mode.stream?.firstCrateMs ?? 0;
+    while (roadMs > 0 && this.crateMs < soonest) this.crateMs += Math.max(1, mode.stream?.crateEveryMs ?? Infinity);
+    for (let next = this.nextMeeting; next !== null && next.atMs < roadMs; next = this.nextMeeting) this.meetingIndex += 1;
   }
 
   step(): void {
-    const now = this.ctx.clock.nowMs;
+    const now = this.ctx.roadMs;
     // Extras can stand up to MAX_LEAD_MS ahead of their gate, so a beat is prepared that early.
-    while (this.beats.length > 0 && this.beats[0]!.atMs - this.travelMs - MAX_LEAD_MS <= now) {
-      this.prepare(this.beats.shift()!);
-    }
+    const horizon = now + this.travelMs + MAX_LEAD_MS;
+    while (this.script.length > 0 && this.script[0]!.atMs <= horizon) this.prepare(this.script.shift()!);
+    this.dealStream(horizon);
     for (let i = 0; i < this.due.length; ) {
       if (this.due[i]!.atMs <= now) this.due.splice(i, 1)[0]!.spawn();
       else i += 1;
     }
   }
 
+  /** The elite whose time has come, once. */
+  takeMeeting(): Meeting | null {
+    const next = this.nextMeeting;
+    if (next === null || next.atMs > this.ctx.roadMs) return null;
+    this.meetingIndex += 1;
+    return next;
+  }
+
+  get nextMeeting(): Meeting | null {
+    const { meetings, rota } = this.ctx.mode;
+    const n = this.meetingIndex;
+    if (rota === null) return meetings[n] ?? null;
+    const id = rota.order[n % rota.order.length]!;
+    return {
+      id,
+      atMs: (n + 1) * rota.everyMs,
+      health: rota.first[id] * Math.pow(rota.growth, n),
+      tempo: Math.min(rota.mostTempo, 1 + n * rota.tempoStep),
+    };
+  }
+
+  /** A pack for right now: the mode's size at this time, leaning towards what the squad can take. */
+  packSize(share: number): number {
+    const now = this.ctx.roadMs;
+    return this.leanPack(sampleCurve(this.ctx.mode.packSize, now) * share, now);
+  }
+
+  /** Two gates with soldiers for the final boss's breathers. */
+  offerGates(): void {
+    const now = this.ctx.roadMs;
+    this.spawnGates('twoAdds', this.rng.chance(0.5) ? 'left' : 'right', now, SIGHT, false);
+  }
+
+  private dealStream(horizon: number): void {
+    const { stream } = this.ctx.mode;
+    if (stream === null) return;
+    while (this.streamMs <= horizon) {
+      const atMs = this.streamMs;
+      const meeting = this.nextMeeting;
+      if (meeting !== null && atMs > meeting.atMs - CLEAR_BEFORE_MS) {
+        // Nothing may still be on its way when the elite comes, nor reach you right after it.
+        const resumeMs = meeting.atMs + this.travelMs + CALM_MS - CALM_OVERLAP_MS;
+        if (atMs < resumeMs) {
+          this.streamMs = resumeMs;
+          continue;
+        }
+      }
+      this.streamMs += sampleCurve(stream.everyMs, atMs);
+      if (atMs >= this.crateMs) {
+        this.crateMs = Math.max(this.crateMs + stream.crateEveryMs, atMs + stream.crateEveryMs * 0.6);
+        this.prepare({ atMs, deck: CRATE_DECK });
+        continue;
+      }
+      const deck = stream.decks.reduce((found, next) => (next.fromMs <= atMs ? next : found));
+      this.placePattern(this.bag.draw(deck.patterns), atMs);
+    }
+  }
+
   private prepare(beat: Beat): void {
     const fresh = beat.deck.filter((id) => id !== this.lastPattern);
-    const id = this.rng.pick(fresh.length > 0 ? fresh : beat.deck);
+    this.placePattern(this.rng.pick(fresh.length > 0 ? fresh : beat.deck), beat.atMs);
+  }
+
+  private placePattern(id: PatternId, atMs: number): void {
     this.lastPattern = id;
     const pattern = getPattern(id);
     const best: GateSide = this.rng.chance(0.5) ? 'left' : 'right';
-    for (const extra of pattern.extras) this.place(extra, best, beat.atMs);
-    this.at(beat.atMs, (z) => this.spawnGates(pattern.gates, best, beat.atMs, z));
+    for (const extra of pattern.extras) this.place(extra, best, atMs);
+    this.at(atMs, (z) => this.spawnGates(pattern.gates, best, atMs, z, pattern.slides === true));
   }
 
   /** Runs `spawn` with the distance that makes a road-speed object arrive at `arriveMs`. */
   private at(arriveMs: number, spawn: (z: number) => void): void {
     this.due.push({
       atMs: arriveMs - this.travelMs,
-      spawn: () => spawn(((arriveMs - this.ctx.clock.nowMs) / 1000) * this.ctx.mode.roadSpeed),
+      spawn: () => spawn(((arriveMs - this.ctx.roadMs) / 1000) * this.ctx.mode.roadSpeed),
     });
   }
 
   private place(extra: PatternExtra, best: GateSide, gateMs: number): void {
-    const { mode } = this.ctx;
+    const { ctx, stage } = this;
     const arriveMs = gateMs - extra.leadMs;
+    const vehicleHealth = Math.round(sampleCurve(ctx.mode.vehicleHealth, gateMs) * ctx.toughness);
     if (extra.kind === 'rammer') {
-      const health = Math.round(sampleCurve(mode.rammerHealth, gateMs));
-      this.due.push({ atMs: arriveMs - RAMMER_NOTICE_MS, spawn: () => this.stage.rammers.spawn(health) });
+      this.due.push({ atMs: arriveMs - RAMMER_NOTICE_MS, spawn: () => stage.rammers.spawn(vehicleHealth) });
       return;
     }
     const side = extra.side === 'other' ? otherSide(best) : best;
-    const x = extra.side === 'middle' ? 0 : side === 'left' ? -SIDE_X : SIDE_X;
-    if (extra.kind === 'crate') {
-      const health = Math.round(sampleCurve(mode.crateHealth, gateMs));
-      this.at(arriveMs, (z) => this.stage.crates.spawn(x, z, health));
-    } else {
-      const size = sampleCurve(mode.packSize, gateMs) * extra.size * this.rng.float(0.9, 1.1);
-      this.at(arriveMs, (z) => {
-        const lean = clamp(Math.sqrt(1 / this.behind(gateMs)), ...mode.packLean);
-        this.stage.packs.spawn(x, z, Math.max(3, Math.round(size * lean)));
-      });
+    const across = (x: number): number => (extra.side === 'middle' ? 0 : side === 'left' ? -x : x);
+    const x = across(SIDE_X);
+    switch (extra.kind) {
+      case 'crate': {
+        const health = Math.round(sampleCurve(ctx.mode.crateHealth, gateMs) * ctx.toughness);
+        this.at(arriveMs, (z) => stage.crates.spawn(x, z, health));
+        return;
+      }
+      case 'pack': {
+        const size = sampleCurve(ctx.mode.packSize, gateMs) * extra.size * this.rng.float(0.9, 1.1);
+        this.at(arriveMs, (z) => stage.packs.spawn(x, z, this.leanPack(size, gateMs), extra.variant));
+        return;
+      }
+      case 'shieldTruck':
+        this.vehicle(arriveMs, () => stage.shieldTrucks.spawn(x, vehicleHealth));
+        return;
+      case 'bomber':
+        this.vehicle(arriveMs, () => stage.bombers.spawn(x, vehicleHealth));
+        return;
+      case 'drumTruck':
+        this.vehicle(arriveMs, () => stage.drumTrucks.spawn(x, vehicleHealth, this.packSize(DRUM_TRUCK.callSize)));
+        return;
+      case 'chainPair':
+        this.at(arriveMs, () => stage.chainPairs.spawn(side, vehicleHealth));
+        return;
+      case 'wreck':
+        this.at(arriveMs, (z) => stage.hazards.wreck(x, z, vehicleHealth));
+        return;
+      case 'mines':
+        this.at(arriveMs, (z) => {
+          for (const mineX of MINES_X) if (Math.abs(mineX - x) > MINES_FREE) stage.hazards.mine(mineX, z, vehicleHealth);
+        });
+        return;
+      case 'gap':
+        this.at(arriveMs, (z) => stage.hazards.gap(across(GAP_X), z, extra.room / 2));
     }
   }
 
-  private spawnGates(kind: GatePairKind, best: GateSide, atMs: number, z: number): void {
+  /** Vehicles that stay in front of you must not pile up. */
+  private vehicle(atMs: number, spawn: () => void): void {
+    const { shieldTrucks, bombers, drumTrucks } = this.stage;
+    this.due.push({
+      atMs,
+      spawn: () => {
+        if (shieldTrucks.list.length + bombers.list.length + drumTrucks.list.length < MOST_VEHICLES) spawn();
+      },
+    });
+  }
+
+  private leanPack(size: number, atMs: number): number {
+    const lean = clamp(Math.sqrt(1 / this.behind(atMs)), ...this.ctx.mode.packLean);
+    return clamp(Math.round(size * lean), 3, BIGGEST_PACK);
+  }
+
+  private spawnGates(kind: GatePairKind, best: GateSide, atMs: number, z: number, slides: boolean): void {
     const [good, bad] = this.choosePair(kind, atMs);
     const panels = best === 'left' ? [good, bad] : [bad, good];
-    this.stage.gates.spawn(z, this.panel(panels[0]!, atMs), this.panel(panels[1]!, atMs));
+    const phase = slides ? this.rng.float(0, 1) : null;
+    this.stage.gates.spawn(z, this.panel(panels[0]!, atMs), this.panel(panels[1]!, atMs), phase);
   }
 
   /** Better gate first. */
@@ -132,6 +263,10 @@ export class Director {
         return [{ op: 'times', factor: 2 }, big];
       case 'finalMultiply':
         return [{ op: 'times', factor: 2 }, big];
+      case 'lessonChoice':
+        return [plus(5), plus(-3)];
+      case 'lessonCharge':
+        return [plus(-6), plus(-6)];
     }
   }
 
@@ -161,10 +296,17 @@ export class Director {
   }
 }
 
+const CRATE_DECK: readonly PatternId[] = ['crateBesideGate', 'crateBeforeRed'];
+/** More would fill the road from side to side. */
+const BIGGEST_PACK = 75;
 const MAX_LEAD_MS = 2600;
 const MIN_NOTICE_MS = 2500;
 /** From the warning until the rammer reaches the squad. */
 const RAMMER_NOTICE_MS = 2600;
+/** The last gate before an elite reaches you this long before it does. */
+const CLEAR_BEFORE_MS = 1000;
+/** Gates come into sight before the calm is over; it ends when the first one reaches you. */
+const CALM_OVERLAP_MS = 2400;
 
 function plus(amount: number): GateValue {
   return { op: 'add', amount };

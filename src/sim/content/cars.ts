@@ -98,7 +98,7 @@ const CARS: Record<CarId, CarDefinition> = {
   skitter: {
     id: 'skitter',
     displayName: 'Skitter',
-    maxHealth: 75,
+    maxHealth: 90,
     steerSpeed: 2100,
     halfWidth: 28,
     gun: {
@@ -196,8 +196,8 @@ const CARS: Record<CarId, CarDefinition> = {
     addGateBonus: 0,
     squadCapBonus: 0,
     crushes: 0,
-    raiderDamage: 0.11,
-    rule: { kind: 'cells', perCell: 0.032, knockedOut: 0.4, spareRepair: 0.7 },
+    raiderDamage: 0.2,
+    rule: { kind: 'cells', perCell: 0.032, knockedOut: 0.5, spareRepair: 0.7 },
   },
 };
 

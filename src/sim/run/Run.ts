@@ -1,27 +1,41 @@
 import { getCar, hasSoldiers, type CarId } from '../content/cars';
 import { ALL_POWER_IDS, BOOSTS, type PowerId } from '../content/powers';
-import { sampleCurve, type ModeConfig } from '../modes/types';
+import { scrapFor } from '../content/scrap';
+import { NO_UPGRADES, upgradeCar, type RunUpgrades } from '../content/upgrades';
+import { sampleCurve, type FinaleTuning, type ModeConfig, type ModeId } from '../modes/types';
 import { Rng } from '../rng';
 import { Barricades } from './Barricades';
+import { Bosses } from './bosses/Bosses';
 import { Car } from './Car';
 import { createCarRule, type CarRule } from './CarRules';
 import { Combat } from './Combat';
 import { Crates } from './Crates';
 import { Director } from './Director';
 import { dealCards, type Card } from './draft';
+import { Bombers } from './enemies/Bombers';
+import { Bombs } from './enemies/Bombs';
+import { ChainPairs } from './enemies/ChainPairs';
+import { DrumTrucks } from './enemies/DrumTrucks';
+import { EnemyShots } from './enemies/EnemyShots';
+import type { EnemyWorld } from './enemies/EnemyWorld';
+import { Hazards } from './enemies/Hazards';
+import { Rammers } from './enemies/Rammers';
+import { ShieldTrucks } from './enemies/ShieldTrucks';
 import type { EndReason, RunEvent } from './events';
+import { Formation } from './Formation';
 import { Gates } from './Gates';
 import { Guard } from './Guard';
 import { Guns } from './Guns';
 import { Packs } from './Packs';
 import { PowerBook } from './PowerBook';
 import { PowerEffects } from './PowerEffects';
-import { Rammers } from './Rammers';
 import { Ramming } from './Ramming';
 import { RunContext, type RunStats } from './RunContext';
 import { computeScore } from './score';
 import { Soldiers } from './Soldiers';
 import { Squad } from './Squad';
+import type { Target, TargetGroup } from './Targets';
+import { Warnings } from './Warnings';
 
 export interface RunOptions {
   readonly mode: ModeConfig;
@@ -36,6 +50,7 @@ export interface RunOptions {
   readonly unlocked?: readonly PowerId[];
   /** In place of the mode's own number. */
   readonly slots?: number;
+  readonly upgrades?: RunUpgrades;
 }
 
 export interface RunInput {
@@ -45,9 +60,24 @@ export interface RunInput {
 
 export type RunPhase = 'driving' | 'charging' | 'ended';
 
+/** Road units to the metre shown to players. */
+export const UNITS_PER_METRE = 20;
+
 export interface RunResult {
+  readonly mode: ModeId;
+  /** Campaign only. */
+  readonly stage: number | null;
   readonly reason: EndReason;
+  /** The last boss of a stage is beaten, or a sprint reached its charge. Endless is never won. */
+  readonly won: boolean;
+  readonly timeMs: number;
+  /** In metres. */
+  readonly distance: number;
+  /** Points in the sprint, metres everywhere else. */
   readonly score: number;
+  readonly scrap: number;
+  /** How much of the boss that was in the way was left, 0–1; null if there was none. */
+  readonly bossLeft: number | null;
   readonly linesBroken: number;
   readonly squadPeak: number;
   readonly stats: RunStats;
@@ -65,6 +95,16 @@ export class Run {
   readonly packs: Packs;
   readonly crates: Crates;
   readonly rammers: Rammers;
+  readonly shieldTrucks: ShieldTrucks;
+  readonly chainPairs: ChainPairs;
+  readonly bombers: Bombers;
+  readonly drumTrucks: DrumTrucks;
+  readonly hazards: Hazards;
+  readonly bombs: Bombs;
+  readonly enemyShots: EnemyShots;
+  readonly bosses: Bosses;
+  /** The yellow strips on the road right now. */
+  readonly warnings = new Warnings();
   readonly barricades: Barricades;
   readonly guns: Guns;
   readonly guard: Guard;
@@ -88,15 +128,19 @@ export class Run {
   readonly ctx: RunContext;
   readonly soldiers: Soldiers;
   private readonly director: Director;
+  /** Everything on wheels that isn't a boss. */
+  private readonly traffic: readonly (TargetGroup & { step(dtMs: number, roadSpeed: number): void })[];
   private readonly draftRng: Rng;
   private pendingDrafts = 0;
   private finaleSpawned = false;
+  private bossesLeft: number;
 
   constructor(options: RunOptions) {
     const { mode } = options;
-    const startMs = Math.min(options.startMs ?? 0, mode.finale.atMs);
+    const upgrades = options.upgrades ?? NO_UPGRADES;
+    const startMs = Math.min(options.startMs ?? 0, mode.finale?.atMs ?? mode.lengthMs ?? Infinity);
     this.mode = mode;
-    const ctx = new RunContext(mode, getCar(options.car), startMs, options.godMode ?? false);
+    const ctx = new RunContext(mode, upgradeCar(getCar(options.car), upgrades), startMs, options.godMode ?? false);
     this.ctx = ctx;
     // Separate streams, so what the player picks never changes what the road brings.
     const directorRng = new Rng(options.seed);
@@ -105,8 +149,8 @@ export class Run {
     const late = Math.round(sampleCurve(mode.gates.intendedSquad, startMs));
     const onFoot = hasSoldiers(ctx.car);
     this.squad = new Squad(
-      options.squad ?? (startMs > 0 ? late : mode.startSquad),
-      mode.squadCap + ctx.car.squadCapBonus,
+      options.squad ?? (startMs > 0 ? late : mode.startSquad + upgrades.startSquad),
+      mode.squadCap + ctx.car.squadCapBonus + upgrades.squadCap,
       onFoot,
     );
     this.car = new Car(ctx.car);
@@ -118,16 +162,38 @@ export class Run {
     });
     for (const [id, level] of options.powers ?? []) this.powers.set(id, level);
     this.guard = new Guard(ctx, this.powers);
-    this.soldiers = new Soldiers(ctx, this.squad, this.car, this.powers, this.guard);
+    const formation = new Formation(this.car, this.squad);
+    this.soldiers = new Soldiers(ctx, this.squad, this.car, this.powers, this.guard, formation);
     this.gates = new Gates(ctx, this.car, this.squad, this.soldiers, this.powers);
-    this.barricades = new Barricades(ctx, this.car, this.soldiers, this.powers, this.guard, mode.finale);
+    this.barricades = new Barricades(ctx, this.car, this.soldiers, this.powers, this.guard, mode.finale ?? NO_CHARGE);
     this.combat = new Combat(ctx, this.gates, this.barricades, this.powers);
     const { combat, squad, car, powers, soldiers } = this;
     const ramming = new Ramming(ctx, powers, combat);
-    this.packs = new Packs(ctx, car, squad, soldiers, powers, ramming);
-    this.crates = new Crates(ctx, car, squad, soldiers, ramming, () => this.crateBroken());
-    this.rammers = new Rammers(ctx, car, squad, soldiers, ramming);
-    for (const group of [this.packs, this.crates, this.rammers]) combat.add(group);
+    const enemyRng = new Rng(options.seed ^ 0x1f83d9ab);
+    this.packs = new Packs(ctx, car, squad, soldiers, powers, ramming, enemyRng);
+    this.crates = new Crates(ctx, formation, squad, soldiers, ramming, () => this.earnDraft());
+    const { packs, warnings } = this;
+    const world: EnemyWorld = { ctx, car, formation, soldiers, powers, ramming, warnings, packs, rng: enemyRng };
+    this.rammers = new Rammers(world);
+    this.shieldTrucks = new ShieldTrucks(world);
+    this.chainPairs = new ChainPairs(world);
+    this.bombs = new Bombs(world);
+    this.bombers = new Bombers(world, this.bombs);
+    this.drumTrucks = new DrumTrucks(world);
+    this.hazards = new Hazards(world);
+    this.enemyShots = new EnemyShots(world);
+    const arena = {
+      ...world,
+      bombs: this.bombs,
+      shots: this.enemyShots,
+      hazards: this.hazards,
+      packSize: (share: number) => this.director.packSize(share),
+      offerGates: () => this.director.offerGates(),
+    };
+    this.bosses = new Bosses(arena, () => this.bossBeaten());
+    this.bossesLeft = mode.meetings.filter((meeting) => meeting.atMs >= startMs).length;
+    this.traffic = [this.rammers, this.shieldTrucks, this.chainPairs, this.bombers, this.drumTrucks];
+    for (const group of [packs, this.crates, ...this.traffic, this.bosses, this.hazards, this.bombs]) combat.add(group);
 
     this.rule = createCarRule(ctx.car.rule, { ctx, car, squad, combat });
     soldiers.onHurt(() => this.rule.hurt());
@@ -145,11 +211,29 @@ export class Run {
     return this.ctx.stats;
   }
 
+  /** Every raider vehicle on the road, bosses aside. */
+  get vehicles(): readonly Target[] {
+    return this.traffic.flatMap((group) => group.list);
+  }
+
+  /** Metres so far. */
+  get metres(): number {
+    return Math.floor(this.distance / UNITS_PER_METRE);
+  }
+
+  /** Share of the road behind you, 0–1; 0 where it has no end. */
+  get progress(): number {
+    const { lengthMs } = this.mode;
+    return lengthMs === null ? 0 : Math.min(1, this.ctx.roadMs / lengthMs);
+  }
+
   get score(): number {
-    return computeScore(this.mode.score, {
-      timeMs: Math.min(this.timeMs, this.mode.finale.atMs),
+    const { score, finale } = this.mode;
+    if (score === null) return this.metres;
+    return computeScore(score, {
+      timeMs: Math.min(this.timeMs, finale?.atMs ?? Infinity),
       kills: this.stats.kills,
-      rammersDestroyed: this.stats.rammersDestroyed,
+      vehiclesDestroyed: this.stats.vehiclesDestroyed,
       cratesBroken: this.stats.cratesBroken,
       lines: this.barricades.broken + this.barricades.partial,
     });
@@ -166,6 +250,8 @@ export class Run {
     this.squad.step(dtMs);
     this.car.steer(input.targetX, dtMs);
     this.scroll(dtMs);
+    this.warnings.clear();
+    this.meetBoss(dtMs);
     this.director.step();
 
     const speed = this.roadSpeed;
@@ -176,12 +262,18 @@ export class Run {
     this.guns.step(dtMs);
     this.effects.step(dtMs, speed);
     this.gates.step(dtMs, speed);
-    this.packs.step(dtMs, speed);
     this.crates.step(dtMs, speed);
-    this.rammers.step(dtMs, speed);
+    for (const vehicles of this.traffic) vehicles.step(dtMs, speed);
+    this.bosses.step(dtMs);
+    this.hazards.step(dtMs, speed);
+    this.bombs.step(dtMs);
+    this.enemyShots.step(dtMs);
+    // After everything that can cost soldiers: the fallen may take raiders with them.
+    this.packs.step(dtMs, speed);
     this.soldiers.step();
     this.stepFinale(dtMs, speed);
 
+    if (this.result !== null) return;
     if (this.car.health <= 0) this.end('wrecked');
     else if (this.pendingDrafts > 0) this.openDraft();
   }
@@ -202,8 +294,27 @@ export class Run {
     if (this.pendingDrafts > 0) this.openDraft();
   }
 
-  private get roadSpeed(): number {
-    return this.phase === 'charging' ? this.mode.finale.chargeSpeed : this.mode.roadSpeed;
+  get roadSpeed(): number {
+    const { finale, roadSpeed } = this.mode;
+    return this.phase === 'charging' && finale !== null ? finale.chargeSpeed : roadSpeed;
+  }
+
+  /** Brings the next elite when its time has come. The road ahead waits until it is beaten. */
+  private meetBoss(dtMs: number): void {
+    if (this.bosses.fight !== null) {
+      this.ctx.holdRoad(dtMs);
+      return;
+    }
+    const meeting = this.director.takeMeeting();
+    if (meeting === null) return;
+    for (const group of [this.shieldTrucks, this.bombers, this.drumTrucks]) group.retreat();
+    this.bosses.start(meeting.id, meeting);
+  }
+
+  private bossBeaten(): void {
+    this.bossesLeft -= 1;
+    if (this.bossesLeft === 0 && this.mode.rota === null && this.mode.finale === null) this.end('finished');
+    else this.earnDraft();
   }
 
   private scroll(dtMs: number): void {
@@ -213,6 +324,7 @@ export class Run {
 
   private stepFinale(dtMs: number, speed: number): void {
     const { finale } = this.mode;
+    if (finale === null || this.result !== null) return;
     if (!this.finaleSpawned) {
       const leftMs = Math.max(finale.atMs - this.timeMs, 0);
       if (leftMs > FINALE_NOTICE_MS) return;
@@ -227,7 +339,7 @@ export class Run {
     if (this.barricades.step(dtMs, speed) !== 'charging') this.end('finished');
   }
 
-  private crateBroken(): void {
+  private earnDraft(): void {
     this.pendingDrafts += 1;
   }
 
@@ -239,12 +351,23 @@ export class Run {
 
   private end(reason: EndReason): void {
     this.phase = 'ended';
+    const { mode, timeMs, stats } = this;
+    const won = reason === 'finished' && mode.rota === null;
+    const linesBroken = this.barricades.broken;
+    const sections = this.bosses.fight?.sections;
     this.result = {
+      mode: mode.id,
+      stage: mode.stage,
       reason,
+      won,
+      timeMs,
+      distance: this.metres,
       score: this.score,
-      linesBroken: this.barricades.broken,
+      scrap: scrapFor({ mode, won, timeMs, linesBroken, stats }),
+      bossLeft: sections === undefined ? null : sections.reduce((n, s) => n + s.left, 0) / sections.reduce((n, s) => n + s.full, 0),
+      linesBroken,
       squadPeak: this.squad.peak,
-      stats: this.stats,
+      stats,
     };
     this.ctx.emit({ type: 'runEnded', reason });
   }
@@ -252,3 +375,16 @@ export class Run {
 
 /** The lines are put on the road this long before the charge, further away than anyone can see. */
 const FINALE_NOTICE_MS = 5_500;
+/** For modes without barricades; none are ever put up. */
+const NO_CHARGE: FinaleTuning = {
+  atMs: Infinity,
+  runUp: 0,
+  lines: 0,
+  spacing: 0,
+  chargeSpeed: 0,
+  firstCost: 0,
+  costStep: 0,
+  healthPerCost: 1,
+  unshootableShare: 0,
+  ramHealthPerCost: 0,
+};

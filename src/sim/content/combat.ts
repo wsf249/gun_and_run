@@ -52,6 +52,9 @@ export const CRATE = {
 
 export const GATE = {
   chargeHalfLength: 12,
+  /** Sliding gates: how far the line between the two moves to either side, and how long a round takes. */
+  slideReach: 165,
+  slidePeriodMs: 4200,
 } as const;
 
 /** A blast hits more of a big crowd: up to twice its damage on a pack of `fullCrowd`. */

@@ -1,16 +1,19 @@
 import type { CarDefinition } from '../content/cars';
 import type { ModeConfig } from '../modes/types';
 import { RunClock } from '../RunClock';
-import type { DamageSource, RunEvent } from './events';
+import type { DamageSource, EnemyKind, RunEvent } from './events';
 import type { TargetRank } from './Targets';
 
 /** Totals for the end screen and the balance report. */
 export interface RunStats {
   /** By the gun or power that dealt it. */
   readonly damage: Partial<Record<DamageSource, number>>;
+  readonly killsByKind: Partial<Record<EnemyKind, number>>;
+  /** Raiders of every kind. */
   kills: number;
   cratesBroken: number;
-  rammersDestroyed: number;
+  vehiclesDestroyed: number;
+  bossesBeaten: number;
   soldiersLost: number;
 }
 
@@ -28,11 +31,16 @@ export class RunContext {
   readonly clock: RunClock;
   readonly stats: RunStats = {
     damage: {},
+    killsByKind: {},
     kills: 0,
     cratesBroken: 0,
-    rammersDestroyed: 0,
+    vehiclesDestroyed: 0,
+    bossesBeaten: 0,
     soldiersLost: 0,
   };
+  /** A boss is going up in flames: nothing hurts the player until that is over. */
+  safe = false;
+  private bossMs = 0;
   private events: RunEvent[] = [];
   private lastId = 0;
   private readonly felledListeners: ((felled: Felled) => void)[] = [];
@@ -44,6 +52,34 @@ export class RunContext {
     readonly godMode: boolean,
   ) {
     this.clock = new RunClock(startMs);
+  }
+
+  /**
+   * How far along its plan the mode is: the clock, standing still during boss fights. What comes
+   * when, and how tough it is, follows this, so a slow fight never eats the road behind it.
+   */
+  get roadMs(): number {
+    return this.clock.nowMs - this.bossMs;
+  }
+
+  /** Called for every step of a boss fight. */
+  holdRoad(dtMs: number): void {
+    this.bossMs += dtMs;
+  }
+
+  /** Multiplies enemy health; above 1 only where difficulty rises without limit. */
+  get toughness(): number {
+    return this.rise(this.mode.rise?.health ?? 0);
+  }
+
+  /** Multiplies what blows cost. */
+  get harm(): number {
+    return this.mode.harm * this.rise(this.mode.rise?.harm ?? 0);
+  }
+
+  private rise(perMinute: number): number {
+    const minutes = Math.max(0, this.roadMs - (this.mode.rise?.fromMs ?? 0)) / 60_000;
+    return Math.pow(1 + perMinute, minutes);
   }
 
   nextId(): number {
@@ -63,6 +99,10 @@ export class RunContext {
 
   recordDamage(source: DamageSource, amount: number): void {
     this.stats.damage[source] = (this.stats.damage[source] ?? 0) + amount;
+  }
+
+  countKill(kind: EnemyKind, count = 1): void {
+    this.stats.killsByKind[kind] = (this.stats.killsByKind[kind] ?? 0) + count;
   }
 
   /** For powers and car rules that react to kills. */
