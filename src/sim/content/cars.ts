@@ -27,7 +27,7 @@ export type CarRuleDefinition =
   | { readonly kind: 'none' }
   /**
    * Close calls: something dangerous slips past within `gap` of you, or dies within `killRange`.
-   * Each adds `step` damage up to `max` of them; anything that touches you takes them all.
+   * Each adds `step` damage up to `max` of them; a blow, or damage to the car, takes them all.
    */
   | { readonly kind: 'closeCalls'; readonly gap: number; readonly killRange: number; readonly step: number; readonly max: number }
   /**
@@ -84,7 +84,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 2,
       barrelSpacing: 26,
       volleysPerSecond: 8,
-      damage: 5.44,
+      damage: 6.3,
       bulletSpeed: 1300,
       range: 940,
       spread: 0,
@@ -94,7 +94,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0,
       extraShots: [1, 2, 3],
     },
-    addGateBonus: 2,
+    addGateBonus: 3,
     squadCapBonus: 0,
     crushes: 0,
     raiderDamage: 1,
@@ -105,18 +105,18 @@ const CARS: Record<CarId, CarDefinition> = {
     displayName: 'Skitter',
     weaponName: 'Scattergun',
     motto: 'Close calls build up damage',
-    maxHealth: 90,
+    maxHealth: 95,
     steerSpeed: 2100,
     halfWidth: 28,
     gun: {
       barrels: 7,
       barrelSpacing: 3,
       volleysPerSecond: 2.6,
-      damage: 7.4,
+      damage: 7.5,
       bulletSpeed: 1150,
-      range: 620,
+      range: 740,
       spread: 0.24,
-      farDamage: 0.35,
+      farDamage: 0.45,
       splash: 0,
       pierces: false,
       critChance: 0.2,
@@ -126,21 +126,21 @@ const CARS: Record<CarId, CarDefinition> = {
     squadCapBonus: 0,
     crushes: 0,
     raiderDamage: 1,
-    rule: { kind: 'closeCalls', gap: 95, killRange: 330, step: 0.14, max: 5 },
+    rule: { kind: 'closeCalls', gap: 95, killRange: 330, step: 0.12, max: 5 },
   },
   mule: {
     id: 'mule',
     displayName: 'Mule',
     weaponName: 'Rocket Pod',
     motto: 'Big squad, runs over small packs',
-    maxHealth: 150,
+    maxHealth: 135,
     steerSpeed: 640,
     halfWidth: 44,
     gun: {
       barrels: 2,
       barrelSpacing: 34,
       volleysPerSecond: 1.35,
-      damage: 27,
+      damage: 30,
       bulletSpeed: 760,
       range: 940,
       spread: 0,
@@ -152,8 +152,8 @@ const CARS: Record<CarId, CarDefinition> = {
     },
     addGateBonus: 0,
     squadCapBonus: 20,
-    crushes: 10,
-    raiderDamage: 0.8,
+    crushes: 7,
+    raiderDamage: 1,
     rule: { kind: 'none' },
   },
   longhorn: {
@@ -168,7 +168,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 1,
       barrelSpacing: 9,
       volleysPerSecond: 20,
-      damage: 6.4,
+      damage: 6.7,
       bulletSpeed: 1500,
       range: 940,
       spread: 0,
@@ -189,7 +189,7 @@ const CARS: Record<CarId, CarDefinition> = {
     displayName: 'Nomad',
     weaponName: 'Rail Rifle',
     motto: 'No squad: gates load the gun',
-    maxHealth: 130,
+    maxHealth: 150,
     steerSpeed: 1800,
     halfWidth: 28,
     gun: {
@@ -210,7 +210,7 @@ const CARS: Record<CarId, CarDefinition> = {
     squadCapBonus: 0,
     crushes: 0,
     raiderDamage: 0.2,
-    rule: { kind: 'cells', perCell: 0.032, knockedOut: 0.5, spareRepair: 0.7 },
+    rule: { kind: 'cells', perCell: 0.027, knockedOut: 0.7, spareRepair: 0.7 },
   },
 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_POWER_IDS, POWERS, type PowerId } from '../../../src/sim/content/powers';
+import { ALL_POWER_IDS, POWERS, POWER_TIERS, type PowerId } from '../../../src/sim/content/powers';
 import type { Run } from '../../../src/sim/run/Run';
 import { emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
 import { TestTargets } from '../../helpers/TestTargets';
@@ -62,7 +62,7 @@ describe('plating', () => {
     expect(eventsOf(events, 'blocked')).toHaveLength(1);
     expect([run.squad.count, run.car.health, run.guard.plates]).toEqual([20, 100, 0]);
     expect(run.effects.chargeOf('plating')).toBeLessThan(0.5);
-    play(run, 13_000);
+    play(run, POWER_TIERS.plating[0].rechargeMs);
     expect(run.guard.plates).toBe(1);
   });
 
@@ -268,7 +268,7 @@ describe('squad powers', () => {
   it('Last Stand and Riot Shields make the same clash cost fewer soldiers', () => {
     const plain = clash(emptyRun({ squad: 40 }));
     expect(clash(withPower('last_stand', 2, { squad: 40 }))).toBeGreaterThan(plain + 5);
-    expect(clash(withPower('riot_shields', 2, { squad: 40 }))).toBe(plain + 4);
+    expect(clash(withPower('riot_shields', 2, { squad: 40 }))).toBe(plain + POWER_TIERS.riot_shields[1].absorbs);
   });
 
   it('level 3 Last Stand slows', () => {
@@ -325,7 +325,7 @@ describe('gun powers', () => {
       const run = withPower('extra_barrel', 3, { car, squad: 0 });
       run.crates.spawn(0, 900, 1e9);
       play(run, 2800);
-      expect(run.stats.damage.extra_barrel! / run.stats.damage.car!, car).toBeCloseTo(0.7, 1);
+      expect(run.stats.damage.extra_barrel! / run.stats.damage.car!, car).toBeCloseTo(POWER_TIERS.extra_barrel[2].damageShare, 1);
     }
   });
 

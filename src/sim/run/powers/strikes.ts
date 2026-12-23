@@ -86,7 +86,7 @@ export class Sharpshooters implements ActivePower {
     this.nextShot.tick(dtMs);
     if (snipers === null) return;
     if (this.cooldown.ready) {
-      this.shotsLeft = Math.min(squad.soldiers, Math.max(1, Math.floor(squad.soldiers / snipers.soldiersPerShot)));
+      this.shotsLeft = Math.ceil(squad.soldiers / snipers.soldiersPerShot);
       if (this.shotsLeft === 0 || this.toughest() === null) {
         this.shotsLeft = 0;
         return this.cooldown.retrySoon();

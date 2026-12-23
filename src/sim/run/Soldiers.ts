@@ -50,7 +50,7 @@ export class Soldiers {
     this.fallenListener = listener;
   }
 
-  /** Called when raiders or a smash cost soldiers, or the car takes damage. */
+  /** Called when a blow lands or raiders get to the car. Soldiers fighting raiders is no hit on you. */
   onHurt(listener: () => void): void {
     this.hurtListener = listener;
   }
@@ -84,7 +84,6 @@ export class Soldiers {
     const lost = this.take(count, cause, x, z);
     if (lost === 0 || !this.squad.onFoot) return lost;
     if (cause !== 'gate') this.fallenListener(lost, x, z);
-    if (cause === 'pack') this.hurtListener();
     if (cause !== 'gate' && cause !== 'barricade') this.treat(lost);
     return lost;
   }
@@ -122,22 +121,22 @@ export class Soldiers {
     if (this.guard.blocks(x, z)) return false;
     const { harm } = this.ctx;
     this.lose(Math.round(soldiers * harm), cause, x, z);
-    this.damageCar(carDamage * harm);
+    this.damageCar(carDamage * harm, cause);
     this.hurtListener();
     return true;
   }
 
-  /** Damage from something a plate can still stop, such as raiders nobody is left to fight. */
+  /** Raiders nobody is left to fight. A plate can still stop them. */
   hitCar(damage: number, x: number, z: number): void {
     if (damage <= 0 || this.guard.blocks(x, z)) return;
-    this.damageCar(damage);
+    this.damageCar(damage, 'pack');
     this.hurtListener();
   }
 
-  damageCar(damage: number): void {
+  damageCar(damage: number, cause: LossCause): void {
     if (damage <= 0 || this.ctx.safe) return;
     if (!this.ctx.godMode) this.car.damage(damage);
-    this.ctx.emit({ type: 'carHit', damage });
+    this.ctx.emit({ type: 'carHit', damage, cause });
   }
 
   step(): void {

@@ -9,15 +9,15 @@ export const POWER_TIERS = {
 
   /** A plate takes one whole smash, or `wall` off a barricade. */
   plating: [
-    { plates: 1, rechargeMs: 13_000, wall: 5, shrapnel: 0, radius: 0 },
-    { plates: 2, rechargeMs: 11_000, wall: 6, shrapnel: 0, radius: 0 },
-    { plates: 3, rechargeMs: 9_000, wall: 7, shrapnel: 130, radius: 230 },
+    { plates: 1, rechargeMs: 15_000, wall: 6, shrapnel: 0, radius: 0 },
+    { plates: 2, rechargeMs: 13_000, wall: 8, shrapnel: 0, radius: 0 },
+    { plates: 3, rechargeMs: 11_000, wall: 10, shrapnel: 130, radius: 230 },
   ],
   /** `reach` is how far past the squad the ring cuts; level 3 adds a wider one. */
   saw_blades: [
-    { blades: 2, dps: 110, reach: 26, outerDps: 0, outerReach: 0 },
-    { blades: 3, dps: 170, reach: 30, outerDps: 0, outerReach: 0 },
-    { blades: 3, dps: 190, reach: 30, outerDps: 150, outerReach: 84 },
+    { blades: 2, dps: 120, reach: 26, outerDps: 0, outerReach: 0 },
+    { blades: 3, dps: 185, reach: 30, outerDps: 0, outerReach: 0 },
+    { blades: 3, dps: 205, reach: 30, outerDps: 150, outerReach: 84 },
   ],
   oil_fire: [
     { everyMs: 900, dps: 34, radius: 52, lastMs: 2200, spreads: false },
@@ -30,13 +30,13 @@ export const POWER_TIERS = {
     { chance: 0.22, damage: 74, radius: 110, chains: true },
   ],
   nitro_lance: [
-    { everyMs: 6000, burnMs: 1500, dps: 190, halfWidth: 34, length: 430 },
-    { everyMs: 5600, burnMs: 1800, dps: 260, halfWidth: 38, length: 500 },
+    { everyMs: 6000, burnMs: 1500, dps: 180, halfWidth: 34, length: 430 },
+    { everyMs: 5600, burnMs: 1800, dps: 240, halfWidth: 38, length: 500 },
     { everyMs: 5200, burnMs: 2000, dps: 290, halfWidth: 46, length: 940 },
   ],
   tesla_coil: [
     { everyMs: 1500, damage: 24, targets: 2, stunMs: 0 },
-    { everyMs: 1250, damage: 28, targets: 3, stunMs: 0 },
+    { everyMs: 1250, damage: 26, targets: 3, stunMs: 0 },
     { everyMs: 1150, damage: 30, targets: 4, stunMs: 500 },
   ],
   emp_pulse: [
@@ -46,9 +46,9 @@ export const POWER_TIERS = {
   ],
   /** Health per kill, at most `perSecond`; level 3 stores the rest as a shield. */
   salvage_crew: [
-    { perKill: 0.5, perSecond: 3, shield: 0 },
-    { perKill: 0.8, perSecond: 5, shield: 0 },
-    { perKill: 1, perSecond: 6, shield: 50 },
+    { perKill: 0.6, perSecond: 3, shield: 0 },
+    { perKill: 0.9, perSecond: 5, shield: 0 },
+    { perKill: 1.1, perSecond: 6, shield: 50 },
   ],
   /** `wall` is taken off every barricade you hit. */
   ram_plate: [
@@ -65,10 +65,11 @@ export const POWER_TIERS = {
     { kills: 9, vehicleBonus: 0, eliteBonus: 0 },
     { kills: 6, vehicleBonus: 4, eliteBonus: 10 },
   ],
+  /** The squad's fire rate rises by `fireRate`, and by `perSoldier` for each of them. */
   war_drums: [
-    { fireRatePerSoldier: 0.01, overdriveMult: 1 },
-    { fireRatePerSoldier: 0.016, overdriveMult: 1 },
-    { fireRatePerSoldier: 0.02, overdriveMult: 2 },
+    { fireRate: 0.2, perSoldier: 0.006, overdriveMult: 1 },
+    { fireRate: 0.3, perSoldier: 0.009, overdriveMult: 1 },
+    { fireRate: 0.4, perSoldier: 0.011, overdriveMult: 2 },
   ],
   last_stand: [
     { damage: 11, radius: 130, slowMs: 0, slowBy: 0 },
@@ -83,9 +84,9 @@ export const POWER_TIERS = {
   ],
   /** Losses absorbed from each pack. */
   riot_shields: [
-    { absorbs: 2, stopsShots: false },
-    { absorbs: 4, stopsShots: false },
-    { absorbs: 6, stopsShots: true },
+    { absorbs: 3, stopsShots: false },
+    { absorbs: 5, stopsShots: false },
+    { absorbs: 7, stopsShots: true },
   ],
   molotovs: [
     { everyMs: 3000, throws: 1, impact: 30, dps: 50, radius: 74, lastMs: 2400 },
@@ -107,7 +108,7 @@ export const POWER_TIERS = {
     { rate: 2.8, extraCap: 9, chargesMultiply: true },
   ],
   /** Extra shots add this share of the gun's normal damage between them. */
-  extra_barrel: [{ damageShare: 0.3 }, { damageShare: 0.5 }, { damageShare: 0.7 }],
+  extra_barrel: [{ damageShare: 0.3 }, { damageShare: 0.45 }, { damageShare: 0.6 }],
   ricochet: [
     { share: 0.35, bounces: 1, reach: 330 },
     { share: 0.55, bounces: 1, reach: 380 },
@@ -121,7 +122,7 @@ export const POWER_TIERS = {
   ],
   side_guns: [
     { shotsPerSecond: 3, damage: 9, range: 620, hitsMissiles: false },
-    { shotsPerSecond: 3.6, damage: 12, range: 680, hitsMissiles: false },
+    { shotsPerSecond: 3.6, damage: 11, range: 680, hitsMissiles: false },
     { shotsPerSecond: 4.5, damage: 14, range: 760, hitsMissiles: true },
   ],
   /** Level 3 shells break into `split` smaller ones where they land. */
@@ -170,14 +171,14 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   salvage_crew: info('Salvage Crew', 'car', 'Kills repair the car', 'Kills repair more', 'Extra repair becomes a shield'),
   ram_plate: info('Ram Plate', 'car', 'Hitting enemies hurts them badly', 'Hits much harder', 'What you ram to death costs nothing'),
   recruiter: info('Recruiter', 'squad', 'Every 15 kills: +1 soldier', 'Every 9 kills: +1 soldier', 'Every 6 kills. Vehicles +4, elites +10'),
-  war_drums: info('War Drums', 'squad', 'Bigger squad fires faster', 'Bigger squad fires much faster', 'Faster still. Overdrive lasts 2x'),
+  war_drums: info('War Drums', 'squad', 'Squad fires faster, big squads most', 'Squad fires much faster', 'Faster still. Overdrive lasts 2x'),
   last_stand: info('Last Stand', 'squad', 'Fallen soldiers explode', 'Fallen soldiers explode hard', 'Huge blasts that also slow'),
   field_medic: info('Field Medic', 'squad', '20% of the fallen get up', '35% of the fallen get up', '45% get up. Red gates take half'),
-  riot_shields: info('Riot Shields', 'squad', 'Block 2 losses from each pack', 'Block 4 losses from each pack', 'Block 6 losses, and stop bullets'),
+  riot_shields: info('Riot Shields', 'squad', 'Block 3 losses from each pack', 'Block 5 losses from each pack', 'Block 7 losses, and stop bullets'),
   molotovs: info('Molotovs', 'squad', 'Squad throws fire at packs', 'Bigger, hotter fires', 'Two throws at once'),
   sharpshooters: info('Sharpshooters', 'squad', 'A sniper shot per 10 soldiers', 'Snipers hit harder', 'Sniper shots pierce'),
   gate_jammer: info('Gate Jammer', 'gates', 'Shots charge gates 1.6x', 'Charge 2.2x, and further', 'Charge 2.8x. x2 can become x3'),
-  extra_barrel: info('Extra Barrel', 'gun', '+30% shots from the car', '+50% shots from the car', '+70% shots from the car'),
+  extra_barrel: info('Extra Barrel', 'gun', '+30% shots from the car', '+45% shots from the car', '+60% shots from the car'),
   ricochet: info('Ricochet', 'gun', 'Car shots bounce to a second enemy', 'Bounces hit harder', 'Shots bounce twice'),
   executioner: info('Executioner', 'gun', '+50% on vehicles, crates, elites', '+80% on vehicles, crates, elites', '+110%. Finishes elites below 10%'),
   side_guns: info('Side Guns', 'car', 'Two turrets cover the sides', 'Turrets fire faster and harder', 'Turrets also shoot down bombs'),

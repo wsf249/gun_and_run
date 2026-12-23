@@ -1,7 +1,7 @@
 /** Squad, fighting and hazard numbers shared by every mode. */
 
 export const SQUAD = {
-  /** 40 soldiers add up to the car's starting gun (87 a second). */
+  /** 40 soldiers do a little less than the Rustbucket's gun. */
   damagePerSecondEach: 87 / 40,
   /** Streams, as fractions of the squad's radius: more of them once the squad is big. */
   smallStreams: [-0.45, 0, 0.45],

@@ -172,14 +172,14 @@ export const HIVE = {
   dyingMs: 2300,
   /** Shares of the whole: three doors, then what is behind them. */
   doorHealth: 0.19,
-  closedArmor: 0.45,
+  closedArmor: 0.55,
   /** Until the last door is gone. */
   hullArmor: 0.2,
   restMs: 650,
   warnMs: 950,
   openMs: 2300,
   /** Share of the mode's pack size that runs out of a door. */
-  packSize: 0.42,
+  packSize: 0.34,
   aimMs: 1300,
   slamZ: 165,
   slamSpeed: 720,

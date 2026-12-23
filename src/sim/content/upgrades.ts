@@ -15,8 +15,8 @@ export type Levels<T extends TrackId> = Readonly<Record<T, number>>;
 
 /** What one level adds. Weapon, armor, speed and scrap are shares, the rest plain counts. */
 export const PER_LEVEL: Levels<Exclude<TrackId, 'special'>> = {
-  weapon: 0.08,
-  armor: 0.08,
+  weapon: 0.1,
+  armor: 0.1,
   speed: 0.06,
   start_squad: 1,
   squad_cap: 2,
@@ -25,7 +25,7 @@ export const PER_LEVEL: Levels<Exclude<TrackId, 'special'>> = {
 };
 
 /** Scrap for each level of a full-price track. */
-const PRICES = [50, 110, 200, 340, 600] as const;
+const PRICES = [50, 100, 160, 240, 350] as const;
 const PRICE_SHARE: Levels<TrackId> = {
   weapon: 1,
   armor: 1,

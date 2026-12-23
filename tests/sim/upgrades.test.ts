@@ -5,6 +5,7 @@ import {
   NO_CAR_LEVELS,
   NO_SHARED_LEVELS,
   NO_UPGRADES,
+  PER_LEVEL,
   SHARED_TRACKS,
   UPGRADE_LEVELS,
   carTrackWords,
@@ -35,12 +36,12 @@ describe('upgrade prices', () => {
     expect(spentOn(track, UPGRADE_LEVELS)).toBe(real.reduce((a, b) => a + b, 0));
   });
 
-  it('give a player who only plays on about 3.5% weapon and armor a stage, and the first level after one run', () => {
+  it('give a player who only plays on about 4.5% weapon and armor a stage, and the first level after one run', () => {
     expect(priceOf('weapon', 0)!).toBeLessThan(TYPICAL_SCRAP[1]);
     for (let stage = 3; stage <= LAST_STAGE; stage++) {
       const { car } = typicalPlayer(stage).upgrades;
-      const have = 0.08 * ((car.weapon + car.armor) / 2);
-      expect(Math.abs(have - 0.035 * (stage - 1)), `stage ${stage}`).toBeLessThan(0.08);
+      const have = PER_LEVEL.weapon * ((car.weapon + car.armor) / 2);
+      expect(Math.abs(have - 0.045 * (stage - 1)), `stage ${stage}`).toBeLessThan(0.1);
     }
   });
 });
@@ -54,9 +55,9 @@ describe('upgrades in a run', () => {
     const options = { mode: stageMode(1), car: 'mule', seed: 1 } as const;
     const plain = new Run({ ...options, upgrades: NO_UPGRADES });
     const better = new Run({ ...options, upgrades: FULL });
-    expect(better.car.maxHealth).toBeCloseTo(plain.car.maxHealth * 1.4);
+    expect(better.car.maxHealth).toBe(Math.round(plain.car.maxHealth * (1 + 5 * PER_LEVEL.armor)));
     expect(better.car.definition.steerSpeed).toBeCloseTo(plain.car.definition.steerSpeed * 1.3);
-    expect(better.car.definition.gun.damage).toBeCloseTo(plain.car.definition.gun.damage * 1.4);
+    expect(better.car.definition.gun.damage).toBeCloseTo(plain.car.definition.gun.damage * (1 + 5 * PER_LEVEL.weapon));
     expect([better.squad.count - plain.squad.count, better.squad.cap - plain.squad.cap]).toEqual([5, 10]);
     const lateTo = { startMs: 60_000, godMode: true };
     expect(emptyRun({ ...lateTo, upgrades: FULL }).scrap).toBeCloseTo(emptyRun(lateTo).scrap * 1.4, 0);

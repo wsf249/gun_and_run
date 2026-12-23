@@ -63,14 +63,14 @@ describe('passing gates', () => {
       const events = play(run, 2000, x);
       expect(eventsOf(events, 'gatePassed')).toHaveLength(1);
       expect(run.squad.count).toBe(applyGate(shown, 10));
-      expect(run.squad.count).toBe(x < 0 ? 17 : 7);
+      expect(run.squad.count).toBe(x < 0 ? 18 : 7);
       expect(run.gates.list).toHaveLength(0);
     }
   });
 
-  it('Rustbucket adds 2 to add gates only', () => {
+  it('Rustbucket adds 3 to add gates only', () => {
     const run = emptyRun();
-    expect(run.gates.valueOf(addPanel(5))).toEqual({ op: 'add', amount: 7 });
+    expect(run.gates.valueOf(addPanel(5))).toEqual({ op: 'add', amount: 8 });
     expect(run.gates.valueOf(addPanel(0))).toEqual({ op: 'add', amount: 0 });
     expect(run.gates.valueOf(addPanel(-5))).toEqual({ op: 'add', amount: -5 });
     expect(run.gates.valueOf(times2())).toEqual({ op: 'times', factor: 2 });
@@ -106,7 +106,7 @@ describe('charging gates', () => {
     run.gates.spawn(900, addPanel(-4, { cap: 4 }), addPanel(1));
     const charged = eventsOf(play(run, 3200, -150), 'gateCharged');
     expect(charged.filter((e) => e.turnedGood)).toHaveLength(1);
-    expect(charged.at(-1)).toMatchObject({ full: true, value: { op: 'add', amount: 6 } });
+    expect(charged.at(-1)).toMatchObject({ full: true, value: { op: 'add', amount: 7 } });
   });
 
   it('multiply and divide gates ignore shots', () => {
@@ -123,7 +123,7 @@ describe('charging gates', () => {
     const other = withPower('gate_jammer', 3, { squad: 50 });
     other.gates.spawn(900, times2(), addPanel(3, { cap: 5 }));
     play(other, 3000, 150);
-    expect(other.gates.valueOf(other.gates.list[0]!.right)).toEqual({ op: 'add', amount: 16 });
+    expect(other.gates.valueOf(other.gates.list[0]!.right)).toEqual({ op: 'add', amount: 17 });
   });
 
   it('a level 3 medic halves red gates, rounding against the player', () => {

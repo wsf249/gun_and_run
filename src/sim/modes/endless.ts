@@ -1,5 +1,5 @@
 import { deckOf, type Threat } from '../content/patterns';
-import { LAST_STAGE, LONG_ROAD, threatsBy } from './campaign';
+import { LAST_STAGE, LONG_ROAD, scaled, threatsBy } from './campaign';
 import type { ModeConfig } from './types';
 
 /** Endless opens after stage 5; what later stages introduce joins further down the road. */
@@ -42,8 +42,9 @@ export const ENDLESS: ModeConfig = {
     mostTempo: 1.7,
   },
   lengthMs: null,
-  harm: 1,
-  rise: { fromMs: 30_000, health: 0.24, harm: 0.18 },
+  harm: 1.15,
+  packSize: scaled(LONG_ROAD.packSize, 1.2),
+  rise: { fromMs: 20_000, health: 0.4, harm: 0.25 },
   lessons: [],
   finale: null,
   score: null,

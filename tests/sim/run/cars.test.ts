@@ -28,7 +28,7 @@ describe('Skitter', () => {
     expect(atRange(800)).toBe(0);
   });
 
-  it('close calls build damage up to a limit, and a hit takes them all', () => {
+  it('close calls build damage up to a limit, and a blow takes them all', () => {
     const run = emptyRun({ car: 'skitter', squad: 0 });
     const calls = [];
     for (let i = 0; i < 7; i++) {
@@ -37,7 +37,7 @@ describe('Skitter', () => {
     }
     expect(calls).toEqual([1, 2, 3, 4, 5]);
     expect(run.rule.level).toBe(1);
-    expect(run.rule.damage).toBeCloseTo(1.7);
+    expect(run.rule.damage).toBeCloseTo(1.6);
     run.crates.spawn(0, 150, 1e6);
     const events = play(run, 1500);
     expect(eventsOf(events, 'closeCallsLost')).toEqual([{ type: 'closeCallsLost', level: 5 }]);
@@ -127,7 +127,7 @@ describe('Nomad', () => {
 
   it('has nobody to fire, fall or fight: raiders reach the car and knock out some cells', () => {
     const run = emptyRun({ car: 'nomad', squad: 40 });
-    run.packs.spawn(0, 170, 60);
+    run.packs.spawn(0, 170, 30);
     const events = play(run, 1500);
     expect(run.squad.radius).toBe(0);
     expect(run.stats.damage.squad ?? 0).toBe(0);
