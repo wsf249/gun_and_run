@@ -6,10 +6,12 @@ import { GarageScene } from './scenes/GarageScene';
 import { MapScene } from './scenes/MapScene';
 import { RunScene } from './scenes/RunScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
+import { installSound } from './sound';
 import { loadFont } from './view/ui/font';
 import { initLayout, watchViewport } from './view/viewport';
 
 void loadFont();
+installSound();
 const { width, height } = initLayout();
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -35,6 +37,8 @@ const config: Phaser.Types.Core.GameConfig = {
     keyboard: true,
     activePointers: 3,
   },
+  // The game brings its own sound; Phaser's would open a second audio context.
+  audio: { noAudio: true },
   scene: [BootScene, GarageScene, MapScene, UpgradesScene, RunScene],
 };
 

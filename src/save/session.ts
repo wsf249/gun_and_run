@@ -50,6 +50,14 @@ export function getSave(): SaveStore {
 /** Always current, so views can ask at the moment they need to know. */
 export const getSettings = (): Settings => getSave().data.settings;
 
+const listeners: (() => void)[] = [];
+
+/** For whatever has to act on a new setting at once rather than ask the next time it matters. */
+export function onSettingsChange(listener: () => void): void {
+  listeners.push(listener);
+}
+
 export function changeSettings(change: Partial<Settings>): void {
   getSave().update((save) => ({ ...save, settings: { ...save.settings, ...change } }));
+  for (const listener of listeners) listener();
 }

@@ -47,8 +47,9 @@ export type CarHitListener = (hit: Hit, bullet: Readonly<Bullet>) => void;
 /** The car's gun, the squad's shared streams, and every bullet a power fires. */
 export class Guns {
   readonly bullets: Bullet[] = [];
-  /** Car volleys fired so far, so the view knows when to recoil. */
+  /** Volleys fired so far, for whoever shows or sounds them. */
   carVolleys = 0;
+  squadVolleys = 0;
   private readonly spare: Bullet[] = [];
   private carWaitMs = 0;
   private squadWaitMs = 0;
@@ -146,6 +147,7 @@ export class Guns {
     if (this.squadWaitMs > 0) return;
     this.squadWaitMs += 1000 / SQUAD.volleysPerSecond;
     if (soldiers === 0) return;
+    this.squadVolleys += 1;
     this.drumCarry += 1 - 1 / drums;
     const drummed = this.drumCarry >= 1;
     if (drummed) this.drumCarry -= 1;

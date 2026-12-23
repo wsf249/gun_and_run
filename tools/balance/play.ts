@@ -6,6 +6,7 @@ import { clamp } from '../../src/sim/geometry';
 import { SPRINT } from '../../src/sim/modes/sprint';
 import type { ModeConfig } from '../../src/sim/modes/types';
 import { Rng } from '../../src/sim/rng';
+import type { RunEvent } from '../../src/sim/run/events';
 import { Run, type RunOptions, type RunResult } from '../../src/sim/run/Run';
 import { createBot, type BotName } from './bots';
 
@@ -24,6 +25,7 @@ export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 's
   readonly car?: CarId;
   readonly mode?: ModeConfig;
   readonly onStep?: (run: Run) => void;
+  readonly onEvent?: (event: RunEvent) => void;
 }
 
 export interface BossFightRecord {
@@ -48,7 +50,7 @@ export interface PlayedRun {
 }
 
 export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
-  const { bot = 'sensible', car = 'rustbucket', mode = SPRINT, onStep, ...rest } = options;
+  const { bot = 'sensible', car = 'rustbucket', mode = SPRINT, onStep, onEvent, ...rest } = options;
   const run = new Run({ mode, car, seed, ...rest });
   const player = createBot(bot, seed);
   const { delayMs, thumbSpeed, aimError } = player.limits;
@@ -86,6 +88,7 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
     ruleSum += run.rule.level;
     onStep?.(run);
     for (const event of run.drainEvents()) {
+      onEvent?.(event);
       if (event.type === 'bossEntered') {
         bosses.push({ id: event.id, ms: null, healthLost: 0, squadBefore: run.squad.count, squadAfter: 0 });
       } else if (event.type === 'carHit' && run.bosses.fight !== null) {
