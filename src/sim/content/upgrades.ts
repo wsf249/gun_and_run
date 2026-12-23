@@ -57,7 +57,7 @@ interface Special {
   words(value: number): string;
 }
 
-const percent = (share: number): string => `${Number((share * 100).toFixed(1))}%`;
+const percent = (share: number): string => `${Number((share * 100).toFixed(2))}%`;
 
 function withRule<K extends CarDefinition['rule']['kind']>(
   car: CarDefinition,

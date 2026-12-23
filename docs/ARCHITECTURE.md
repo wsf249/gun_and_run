@@ -32,6 +32,7 @@ This is what lets tests play thousands of runs without a browser, and lets art a
 | Saves | Written at run end and on menu changes, never per kill. Versioned, and loading a damaged save never crashes |
 | Naming | No terms from existing films or games: no Kamehameha, Time Stone, War Rig, War Boys, V8 Interceptor or similar |
 
-## Legacy code
+## Saves and menus
 
-The original game stays playable under `src/game/` and `GameScene` until the new core replaces it in phase 2. Fix its bugs, but don't invest in restructuring systems the plan retires.
+- `src/save/` holds the player's save: pure functions that turn one save into the next, and one store that writes it. Scenes and views read it; only scenes and menu panels change it. The sim never sees it: a run is given its car, powers and upgrades.
+- Menus are built from `src/view/ui/` and hold no prices or rules. Prices, effects and their words are in `src/sim/content/upgrades.ts`.

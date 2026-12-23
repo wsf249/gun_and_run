@@ -1,6 +1,6 @@
 # Gun and Run v0.1 plan
 
-Build spec, copied from the planning doc on 2026-12-22. Only rows whose **Call** column says `v0.1` get built; `Later` and `Cut` rows are recorded so nobody adds them by accident. How the code is laid out: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+Build spec, copied from the planning doc on 2026-12-22. Only rows whose **Call** column says `v0.1` get built; `Later` and `Cut` rows are recorded so nobody adds them by accident. How the code is laid out: [`ARCHITECTURE.md`](ARCHITECTURE.md). The part on where the game was describes the version before v0.1, which now only exists in git.
 
 ## The game: a hero car leading a squad on foot
 
@@ -301,9 +301,9 @@ The campaign hands out new cars, powers and modes. Scrap buys modest upgrades on
 | Q1 | Campaign unlocks everything | 10 stages give 4 cars, 11 powers and 2 modes. Every stage gives at least one | v0.1 |
 | Q2 | The next unlock is always visible | Shown on the stage map and the run summary | v0.1 |
 | Q3 | Failing still pays | You keep the scrap you earned, so no run is wasted | v0.1 |
-| Q4 | Fewer, bigger upgrades | Four per car (weapon, armor, speed, special rule) and four shared (starting squad, squad cap, rerolls, scrap income), 5 levels each | v0.1 |
+| Q4 | Fewer, bigger upgrades | Four per car (weapon, armor, speed, special rule) and four shared (starting squad, squad cap, rerolls, scrap income), 5 levels each *(built: none but scrap income count in the sprint)* | v0.1 |
 | Q5 | Free refunds stay | Good, player-friendly, already built | v0.1 |
-| Q6 | Run summary | Time or distance, best squad, damage by source, scrap earned, next unlock, instant retry | v0.1 |
+| Q6 | Run summary | Time or distance, best squad, damage by source, scrap earned, next unlock, instant retry *(built: a new unlock gets a screen of its own first)* | v0.1 |
 | Q7 | Challenges | Feats such as “finish with 50 soldiers”, for bonus scrap | Later |
 | Q8 | Paint jobs | Cosmetic rewards for sprint scores and endless distance | Later |
 | Q9 | Idle income and daily chores | Works against your no-pressure rule | Cut |
@@ -334,7 +334,7 @@ Motion and feedback will improve the look more than detailed art. A scrolling ro
 | U3 | Clean driving display | Health and squad count by the car, a run bar with elite markers on top, power icons with cooldown rings. Detailed stats move to pause | v0.1 |
 | U4 | Draft cards | Icon, one-line effect, and the level 3 twist shown in advance. The crate bursts open first | v0.1 |
 | U5 | Shared interface kit | One set of buttons, panels, icons and a display font instead of hand-placed rectangles | v0.1 |
-| U6 | Settings | Volume, shake, flashes, damage numbers, left-handed layout | v0.1 |
+| U6 | Settings | Volume, shake, flashes, damage numbers, left-handed layout *(built: also vibration; the music slider waits for a track)* | v0.1 |
 | U7 | Codex | Powers and enemies you’ve found | Later |
 
 ### Feel and sound
