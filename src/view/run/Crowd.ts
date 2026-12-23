@@ -3,7 +3,8 @@ import { slotOffset, type Point } from '../../sim/geometry';
 import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { Light } from '../art/looks';
 import type { Projection } from './Projection';
-import { castShadow, tintBy, type Sprite } from '../art/sprites';
+import { castShadow, showFrame, tintBy, type Sprite } from '../art/sprites';
+import { picture } from '../quality';
 
 /** Everything here is cosmetic: the sim only knows how many runners there are and where. */
 interface Runner {
@@ -11,6 +12,9 @@ interface Runner {
   shadow: Sprite;
   cycle: RunCycle;
   slot: number;
+  /** Where that slot is, relative to the middle of the crowd. */
+  slotX: number;
+  slotZ: number;
   /** Road position across; distance is kept relative to the crowd so it never lags behind. */
   x: number;
   z: number;
@@ -122,7 +126,9 @@ export class Crowd {
 
   /** Whoever stands nearer covers whoever is further up the road. */
   private layer(r: Runner): void {
-    const { z } = slotOffset(r.slot, this.style.coreSlots);
+    const { x, z } = slotOffset(r.slot, this.style.coreSlots);
+    r.slotX = x;
+    r.slotZ = z;
     const { depth, depthAhead = depth } = this.style;
     r.sprite.setDepth((z > 0 ? depthAhead : depth) - z / 1000);
   }
@@ -150,9 +156,8 @@ export class Crowd {
     const { projection, style } = this;
     const { stretch = 1 } = style;
     for (const r of this.runners) {
-      const slot = slotOffset(r.slot, style.coreSlots);
-      const goalX = clampTo(centerX + slot.x + r.jitterX, style.roadLimit);
-      const goalZ = slot.z * stretch + r.jitterZ;
+      const goalX = clampTo(centerX + r.slotX + r.jitterX, style.roadLimit);
+      const goalZ = r.slotZ * stretch + r.jitterZ;
       const pull = r.stiffness * r.stiffness;
       const drag = DAMPING * r.stiffness;
       r.vx += (pull * (goalX - r.x) - drag * r.vx) * dt;
@@ -176,13 +181,15 @@ export class Crowd {
     const scale = projection.scale(z);
     const stride = running ? (timeMs * STRIDES_PER_MS + r.phase) % 1 : 0.3;
     const swing = Math.sin(stride * Math.PI * 2);
-    const [x, y] = [projection.x(r.x, z), projection.y(z)];
-    castShadow(r.shadow, x, y + FEET * scale, this.style.light, scale);
-    r.sprite
+    const x = projection.x(r.x, z);
+    const y = projection.y(z);
+    const { runnerShadows } = picture();
+    if (r.shadow.visible !== runnerShadows) r.shadow.setVisible(runnerShadows);
+    if (runnerShadows) castShadow(r.shadow, x, y + FEET * scale, this.style.light, scale);
+    showFrame(r.sprite, liftPx > 0 && this.style.airborne !== undefined ? this.style.airborne : r.cycle[Math.floor(stride * r.cycle.length)]!)
       .setPosition(x, y - Math.abs(swing) * BOB - liftPx)
       .setScale(scale * ART_SCALE)
-      .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05)
-      .setFrame(liftPx > 0 && this.style.airborne !== undefined ? this.style.airborne : r.cycle[Math.floor(stride * r.cycle.length)]!, false, false);
+      .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05);
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
       tintBy(r.sprite, this.chilled, r.flashMs > 0 ? 0x86efac : 0xffffff);
@@ -200,6 +207,8 @@ function blankRunner(sprite: Sprite, shadow: Sprite, cycle: RunCycle): Runner {
     shadow,
     cycle,
     slot: 0,
+    slotX: 0,
+    slotZ: 0,
     x: 0,
     z: 0,
     vx: 0,

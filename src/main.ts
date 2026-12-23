@@ -8,6 +8,7 @@ import { RunScene } from './scenes/RunScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { installSound } from './sound';
 import { loadFont } from './view/ui/font';
+import { startPicture } from './view/quality';
 import { initLayout, watchViewport } from './view/viewport';
 
 void loadFont();
@@ -44,6 +45,7 @@ const config: Phaser.Types.Core.GameConfig = {
 
 const game = new Phaser.Game(config);
 watchViewport(game);
+startPicture(game);
 if (getDebugParams().overlay) {
   installDebugOverlay(game);
 }

@@ -26,6 +26,7 @@ import { RunView } from '../view/run/RunView';
 import { Summary } from '../view/run/Summary';
 import { UnlockReveal } from '../view/run/UnlockReveal';
 import { onBack } from '../view/ui/back';
+import { watchFrame } from '../view/quality';
 import { behindDoors, goTo } from '../view/ui/curtain';
 import { ask } from '../view/ui/Modal';
 import { LAYOUT_CHANGED_EVENT, lockRunHeight } from '../view/viewport';
@@ -173,6 +174,7 @@ export class RunScene extends Phaser.Scene {
     this.lastFrameAt = now;
     const dtMs = Phaser.Math.Clamp(elapsed, 0, MAX_FRAME_MS);
     if (this.phase === 'paused') return;
+    if (this.phase === 'playing') watchFrame(this.game, elapsed);
     if (this.phase === 'playing') this.play(dtMs);
     else this.waitForPanel(dtMs);
     this.haptics.update(dtMs);

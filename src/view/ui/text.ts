@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { INK } from '../art/palette';
+import { sharpestScale } from '../viewport';
 import { FONT } from './font';
 
 /** Colours for words. Warnings, gains and powers keep the colours they have on the road. */
@@ -36,6 +37,7 @@ export function addText(scene: Phaser.Scene, x: number, y: number, words: string
       fontSize: `${size}px`,
       color,
       align,
+      resolution: sharpestScale(),
       ...(outlined ? { stroke: INK, strokeThickness: Math.max(6, size * 0.2) } : {}),
       ...(wrap === undefined ? {} : { wordWrap: { width: wrap } }),
     })

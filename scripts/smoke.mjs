@@ -80,8 +80,9 @@ async function place(page, label) {
     const top = found.sort((a, b) => b.depth - a.depth)[0];
     if (top === undefined) return null;
     const canvas = document.querySelector('canvas').getBoundingClientRect();
-    const { width, height } = window.__game.scale;
-    return { x: canvas.left + (top.tx / width) * canvas.width, y: canvas.top + (top.ty / height) * canvas.height };
+    // Everything is placed on a screen 720 wide, however many pixels the canvas has.
+    const size = canvas.width / 720;
+    return { x: canvas.left + top.tx * size, y: canvas.top + top.ty * size };
   }, label);
 }
 
@@ -221,7 +222,7 @@ async function flip(page, words) {
     const seek = (list) => list.flatMap((object) => (object.text === wanted ? [object] : seek(object.list ?? [])));
     const [label] = seek(window.__game.scene.getScene('Run').children.list);
     const canvas = document.querySelector('canvas').getBoundingClientRect();
-    return label === undefined ? null : canvas.top + (label.getWorldTransformMatrix().ty / window.__game.scale.height) * canvas.height;
+    return label === undefined ? null : canvas.top + label.getWorldTransformMatrix().ty * (canvas.width / 720);
   }, words);
   check(y !== null, `There is no setting "${words}"`);
   await page.touchscreen.tap((562 / 720) * VIEW.width, y);

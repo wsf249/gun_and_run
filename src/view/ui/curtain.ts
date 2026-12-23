@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { playSound } from '../../sound';
 import { COLORS } from '../art/palette';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
+import { fitCamera } from '../viewport';
 
 const DEPTH = 1000;
 const CLOSE_MS = 130;
@@ -51,6 +52,7 @@ export function goTo(scene: Phaser.Scene, key: string, data: object = {}): void 
  * scene after it if they are not to open here.
  */
 export function behindDoors(scene: Phaser.Scene, opens = true): void {
+  fitCamera(scene);
   const { height } = getLayout();
   const [top, bottom] = addDoors(scene);
   const back = scene.add.rectangle(LOGICAL_WIDTH / 2, height / 2, BAR_WIDTH + 12, 28, COLORS.ink).setDepth(DEPTH).setVisible(false);

@@ -8,6 +8,7 @@ import { CAR_RIGS } from '../art/rigs';
 import { ART_SCALE } from '../art/sheets';
 import { addArt, hiddenPool, type Sprite } from '../art/sprites';
 import { LOGICAL_WIDTH } from '../layout';
+import { fingerX } from '../viewport';
 import { CarView } from '../run/CarView';
 import { Crowd } from '../run/Crowd';
 import { Effects } from '../run/Effects';
@@ -95,16 +96,16 @@ export class CarStage {
     const zone = this.scene.add.zone(LOGICAL_WIDTH / 2, (top + bottom) / 2, LOGICAL_WIDTH, bottom - top).setInteractive();
     let start: { readonly id: number; readonly x: number } | null = null;
     zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      start = { id: pointer.id, x: pointer.x };
+      start = { id: pointer.id, x: fingerX(pointer) };
     });
     this.scene.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (pointer.id !== start?.id) return;
       this.scene.tweens.killTweensOf(this.offset);
-      this.offset.x = (pointer.x - start.x) * GIVE;
+      this.offset.x = (fingerX(pointer) - start.x) * GIVE;
     });
     const release = (pointer: Phaser.Input.Pointer): void => {
       if (pointer.id !== start?.id) return;
-      const moved = pointer.x - start.x;
+      const moved = fingerX(pointer) - start.x;
       start = null;
       if (Math.abs(moved) > SWIPE) onSwipe(moved < 0 ? 1 : -1);
       else if (moved !== 0) this.scene.tweens.add({ targets: this.offset, x: 0, duration: 160, ease: 'Quad.easeOut' });

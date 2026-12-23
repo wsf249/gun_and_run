@@ -5,6 +5,7 @@ import { ART_SCALE } from '../art/sheets';
 import type { RoadLook } from '../art/looks';
 import { DEPTH } from '../art/palette';
 import { addArt, addFill, type Sprite } from '../art/sprites';
+import { picture } from '../quality';
 
 /** The rain sprite is drawn at half size. */
 const RAIN_SCALE = ART_SCALE * 2;
@@ -39,7 +40,10 @@ export class Weather {
     const { height } = getLayout();
     const columns = Math.ceil(LOGICAL_WIDTH / RAIN.width) + 1;
     const span = (this.rain.length / columns) * RAIN.height;
+    const raining = picture().weather;
     this.rain.forEach((drop, i) => {
+      if (drop.visible !== raining) drop.setVisible(raining);
+      if (!raining) return;
       const column = i % columns;
       // Columns start at different heights, so the pattern doesn't show.
       const y = (Math.floor(i / columns) * RAIN.height + column * 113 + timeMs * RAIN.pxPerMs) % span;

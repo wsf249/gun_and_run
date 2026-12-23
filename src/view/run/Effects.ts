@@ -3,10 +3,12 @@ import { getSettings } from '../../save/session';
 import type { ObjectPool } from '../../util/ObjectPool';
 import { ART_SCALE, RUN_ART, type RunFrame } from '../art/sheets';
 import { DEPTH } from '../art/palette';
-import { addArt, addDigits, hiddenPool, setDigits, type Digits, type Sprite } from '../art/sprites';
+import { picture } from '../quality';
+import { addArt, addDigits, hiddenPool, setDigits, showFrame, type Digits, type Sprite } from '../art/sprites';
 
 interface Particle {
   sprite: Sprite;
+  pool: ObjectPool<Sprite>;
   vx: number;
   vy: number;
   spin: number;
@@ -38,7 +40,8 @@ interface Look {
   readonly length?: number;
   readonly angle?: number;
   readonly alpha?: number;
-  readonly depth?: number;
+  /** Under everything that stands on the road. */
+  readonly low?: boolean;
   /** Played through once over its life. */
   readonly frames?: readonly RunFrame[];
   /** Shown even when the screen is already full of sparks. */
@@ -87,6 +90,8 @@ export class Effects {
   private readonly spareParticles: Particle[] = [];
   private readonly floaters: Floater[] = [];
   private readonly sprites: ObjectPool<Sprite>;
+  /** Dust lies under everyone's feet. Two pools, because a new depth makes the engine sort everything. */
+  private readonly dustSprites: ObjectPool<Sprite>;
   private readonly labels: ObjectPool<Digits>;
   private readonly merged = new Map<number, MergedDamage>();
   private shake = 0;
@@ -96,6 +101,7 @@ export class Effects {
     private readonly dustColor: number,
   ) {
     this.sprites = hiddenPool(() => addArt(scene, 'dot', DEPTH.effects));
+    this.dustSprites = hiddenPool(() => addArt(scene, 'puff', DEPTH.dust));
     this.labels = hiddenPool(() => addDigits(scene, 40, DEPTH.floaters));
   }
 
@@ -360,16 +366,17 @@ export class Effects {
       fromScale: size * 0.35,
       toScale: size,
       alpha,
-      depth: DEPTH.dust,
+      low: true,
     });
   }
 
   private emit(frame: RunFrame, x: number, y: number, look: Look): void {
-    if (this.particles.length >= MAX_PARTICLES && look.must !== true) return;
-    const sprite = this.sprites.acquire();
+    const share = picture().particles;
+    if (look.must !== true && (this.particles.length >= MAX_PARTICLES * share || (share < 1 && Math.random() > share))) return;
+    const pool = look.low === true ? this.dustSprites : this.sprites;
+    const sprite = pool.acquire();
     sprite
       .setTexture(RUN_ART, frame)
-      .setDepth(look.depth ?? DEPTH.effects)
       .setPosition(x, y)
       .setTint(look.color)
       .setRotation(look.angle ?? 0)
@@ -378,6 +385,7 @@ export class Effects {
       .setVisible(true);
     const particle = this.spareParticles.pop() ?? ({} as Particle);
     particle.sprite = sprite;
+    particle.pool = pool;
     particle.vx = look.vx ?? 0;
     particle.vy = look.vy ?? 0;
     particle.spin = look.spin ?? 0;
@@ -398,7 +406,7 @@ export class Effects {
     for (const p of this.particles) {
       p.leftMs -= dtMs;
       if (p.leftMs <= 0) {
-        this.sprites.release(p.sprite);
+        p.pool.release(p.sprite);
         this.spareParticles.push(p);
         continue;
       }
@@ -411,7 +419,7 @@ export class Effects {
       p.sprite.rotation += p.spin * dtMs;
       p.sprite.setAlpha(p.arc > 0 ? 1 : Math.min(1, left * 1.6) * p.alpha);
       if (p.frames !== null) {
-        p.sprite.setFrame(p.frames[Math.floor((1 - left) * p.frames.length)]!, false, false);
+        showFrame(p.sprite, p.frames[Math.floor((1 - left) * p.frames.length)]!);
       }
       if (p.strip > 0) p.sprite.setDisplaySize(p.strip, BOLT_WIDTH * left);
       else p.sprite.setScale(p.toScale + (p.fromScale - p.toScale) * left + p.arc * 4 * left * (1 - left));

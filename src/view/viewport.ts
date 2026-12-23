@@ -48,9 +48,49 @@ function sameLayout(a: Layout, b: Layout): boolean {
   );
 }
 
+/** Canvas pixels for each logical one. Everything is placed in logical pixels; only cameras know. */
+let renderScale = 1;
+const SHARPEST = 1.5;
+
+let sharpest = 1;
+/** The finest picture this screen can show, up to 1080 wide. */
+export const sharpestScale = (): number => sharpest;
+
+/** Hardly sharper isn't worth its price. */
+function measureSharpness(): number {
+  const { clientWidth, clientHeight } = viewElement();
+  const { height } = getLayout();
+  const shown = Math.min(clientWidth, (clientHeight * LOGICAL_WIDTH) / height) * window.devicePixelRatio;
+  const scale = Math.min(SHARPEST, shown / LOGICAL_WIDTH);
+  return scale < 1.2 ? 1 : scale;
+}
+
+function resizeCanvas(game: Phaser.Game): void {
+  const { width, height } = getLayout();
+  game.scale.setGameSize(Math.round(width * renderScale), Math.round(height * renderScale));
+  for (const scene of game.scene.getScenes(false)) if (scene.cameras?.main) fitCamera(scene);
+}
+
+export function setRenderScale(game: Phaser.Game, scale: number): void {
+  if (scale === renderScale) return;
+  renderScale = scale;
+  resizeCanvas(game);
+  game.scale.refresh();
+}
+
+/** Makes a scene's camera show the logical screen. `behindDoors` does this for every scene. */
+export function fitCamera(scene: Phaser.Scene): void {
+  const { width, height } = getLayout();
+  scene.cameras.main.setSize(Math.round(width * renderScale), Math.round(height * renderScale)).setOrigin(0, 0).setZoom(renderScale);
+}
+
+/** Where a finger is across the screen, in logical pixels. */
+export const fingerX = (pointer: { readonly x: number }): number => pointer.x / renderScale;
+
 /** Call before creating the game so the first canvas already has the right shape. */
 export function initLayout(): Layout {
   setLayout(measureLayout());
+  sharpest = measureSharpness();
   return getLayout();
 }
 
@@ -60,9 +100,8 @@ function refreshLayout(game: Phaser.Game): void {
   game.scale.getParentBounds();
   if (!sameLayout(prev, next)) {
     setLayout(next);
-    if (prev.height !== next.height) {
-      game.scale.setGameSize(next.width, next.height);
-    }
+    sharpest = measureSharpness();
+    if (prev.height !== next.height) resizeCanvas(game);
     game.events.emit(LAYOUT_CHANGED_EVENT);
   }
   game.scale.refresh();

@@ -23,6 +23,11 @@ export function castShadow(shadow: Sprite, x: number, y: number, light: Light, s
     .setAlpha(light.alpha);
 }
 
+/** Changes the drawing; most frames it is the same one, and looking it up costs more than comparing. */
+export function showFrame(sprite: Sprite, frame: string): Sprite {
+  return sprite.frame.name === frame ? sprite : sprite.setFrame(frame, false, false);
+}
+
 /** Colours a drawing as usual, or with a cold light while it is stunned or slowed. */
 export function tintBy(sprite: Sprite, chilled: boolean, tint: number = COLORS.white): void {
   const { ADD, MULTIPLY } = Phaser.TintModes;

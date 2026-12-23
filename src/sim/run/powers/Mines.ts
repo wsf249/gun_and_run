@@ -31,7 +31,7 @@ export class Mines implements ActivePower {
       mine.z -= (roadSpeed * dtMs) / 1000;
       mine.armMs -= dtMs;
       if (mine.chainMs !== null) mine.chainMs -= dtMs;
-      const stepped = mine.armMs <= 0 && combat.within(mine, MINE.triggerGap).length > 0;
+      const stepped = mine.armMs <= 0 && combat.anyWithin(mine, MINE.triggerGap);
       if (stepped || (mine.chainMs !== null && mine.chainMs <= 0)) blown.push(mine);
     }
     removeWhere(this.list, (mine) => blown.includes(mine) || mine.z < BEHIND);

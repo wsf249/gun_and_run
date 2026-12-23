@@ -5,7 +5,7 @@ import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { Effects } from './Effects';
 import { DEPTH } from '../art/palette';
 import { lerp, type Projection } from './Projection';
-import { addArt, hiddenPool, type Sprite } from '../art/sprites';
+import { addArt, hiddenPool, showFrame, type Sprite } from '../art/sprites';
 
 const SQUAD_SHOT: RunFrame = 'shotSquad';
 const HELPER_SHOT: RunFrame = 'shotPellet';
@@ -39,8 +39,7 @@ export class BulletViews {
       const x = projection.x(lerp(bullet.prevX, bullet.x, alpha), z);
       const y = projection.y(z);
       const size = bullet.shooter === 'car' ? carSize * (bullet.crit ? CRIT_SIZE : 1) : 1;
-      this.shown[i]!
-        .setFrame(this.frames[bullet.shooter], false, false)
+      showFrame(this.shown[i]!, this.frames[bullet.shooter])
         .setPosition(x, y)
         .setRotation(Math.atan2(bullet.vx, bullet.speed * projection.lengthScale))
         .setScale(projection.scale(z) * ART_SCALE * size);

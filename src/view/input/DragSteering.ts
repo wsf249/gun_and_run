@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ROAD_HALF_WIDTH, clamp } from '../../sim/geometry';
+import { fingerX } from '../viewport';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
 
@@ -49,13 +50,14 @@ export class DragSteering {
   }
 
   private follow(pointer: Phaser.Input.Pointer): void {
-    this.finger ??= { id: pointer.id, lastX: pointer.x };
+    this.finger ??= { id: pointer.id, lastX: fingerX(pointer) };
   }
 
   private move(pointer: Phaser.Input.Pointer): void {
     if (!pointer.isDown || this.finger === null || this.finger.id !== pointer.id) return;
-    this.steerBy((pointer.x - this.finger.lastX) * DRAG_GAIN);
-    this.finger.lastX = pointer.x;
+    const x = fingerX(pointer);
+    this.steerBy((x - this.finger.lastX) * DRAG_GAIN);
+    this.finger.lastX = x;
   }
 
   private steerBy(distance: number): void {

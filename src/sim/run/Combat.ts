@@ -134,6 +134,10 @@ export class Combat {
     return this.all((group, body) => group.rankOf(body) !== 'missile' && group.gapTo(body, at) < gap);
   }
 
+  anyWithin(at: Point, gap: number): boolean {
+    return this.groups.some((group) => group.list.some((body) => body.health > 0 && group.rankOf(body) !== 'missile' && group.gapTo(body, at) < gap));
+  }
+
   /** Living enemies on the road ahead within `range`, nearest first. Objects and missiles don't count. */
   foesWithin(range: number): Foe[] {
     return this.all((group, body) => {
