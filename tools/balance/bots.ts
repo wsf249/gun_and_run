@@ -1,6 +1,7 @@
 import { CRATE, CRIT_DAMAGE, RAMMER, SQUAD } from '../../src/sim/content/combat';
 import { CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SIGHT, clamp } from '../../src/sim/geometry';
 import { Rng } from '../../src/sim/rng';
+import { FLAWLESS, habitsOf, type Habits, type Limits, type Person } from './people';
 import { bossSpot, dangersIn, safest, vehicleSpot } from './senses';
 import type { GatePair, GateSide } from '../../src/sim/run/Gates';
 import { applyGate } from '../../src/sim/run/gateMath';
@@ -18,20 +19,10 @@ export interface Bot {
   pickCard(run: Run): number;
 }
 
-/** What a thumb and an eye can do. */
-export interface Limits {
-  /** From seeing something to moving. */
-  readonly delayMs: number;
-  /** Units a second across the road. */
-  readonly thumbSpeed: number;
-  /** Standard deviation of where the thumb ends up. */
-  readonly aimError: number;
-}
-
 /** `sensible` plays flawlessly and only compares cars and powers; the last two stand for people. */
 export type BotName = 'random' | 'greedy' | 'pacifist' | 'sensible' | 'average' | 'newcomer';
 
-const QUICK: Limits = { delayMs: 0, thumbSpeed: 900, aimError: 0 };
+const QUICK = FLAWLESS.limits;
 
 const GATE_X = 150;
 
@@ -122,24 +113,8 @@ const commitSeconds = (run: Run): number => Math.max(COMMIT_SECONDS, 700 / run.c
 /** How long the Longhorn stays put before a merely better idea moves it. */
 const HOLD_MS = 1300;
 
-export interface Habits {
-  readonly limits: Limits;
-  /** Share of dangers it doesn't notice at all. */
-  readonly misses: number;
-  /** Share of gate pairs where it takes whichever side is nearer. */
-  readonly careless: number;
-  /** Chance at each look at the road that its mind is elsewhere and the thumb stays where it was. */
-  readonly lapses: number;
-  /** Goes for weak points rather than just the middle of whatever is big. */
-  readonly knowsBosses: boolean;
-}
-
-const FLAWLESS: Habits = { limits: QUICK, misses: 0, careless: 0, lapses: 0, knowsBosses: true };
-const AVERAGE: Habits = { limits: { delayMs: 280, thumbSpeed: 850, aimError: 16 }, misses: 0.14, careless: 0.08, lapses: 0.3, knowsBosses: true };
-const NEWCOMER: Habits = { limits: { delayMs: 430, thumbSpeed: 650, aimError: 32 }, misses: 0.4, careless: 0.25, lapses: 0.55, knowsBosses: false };
-
 /** Weighs what its shots are worth on the pack, the crate and the gate, then commits in time. */
-function sensibleBot(rng: Rng, habits: Habits = FLAWLESS): Bot {
+function sensibleBot(rng: Rng, habits: Habits): Bot {
   const noticed = new Map<number, boolean>();
   const sees = (id: number): boolean => {
     if (habits.misses === 0) return true;
@@ -273,13 +248,14 @@ const BOTS: Record<BotName, (rng: Rng) => Bot> = {
   random: randomBot,
   greedy: greedyBot,
   pacifist: pacifistBot,
-  sensible: sensibleBot,
-  average: (rng) => sensibleBot(rng, AVERAGE),
-  newcomer: (rng) => sensibleBot(rng, NEWCOMER),
+  sensible: (rng) => sensibleBot(rng, FLAWLESS),
+  average: (rng) => sensibleBot(rng, habitsOf({ skill: 1 })),
+  newcomer: (rng) => sensibleBot(rng, habitsOf({ skill: 0 })),
 };
 
 export const ALL_BOTS = Object.keys(BOTS) as readonly BotName[];
 
-export function createBot(name: BotName, seed: number): Bot {
-  return BOTS[name](new Rng(seed + 77));
+export function createBot(who: BotName | Person, seed: number): Bot {
+  const rng = new Rng(seed + 77);
+  return typeof who === 'string' ? BOTS[who](rng) : sensibleBot(rng, habitsOf(who));
 }

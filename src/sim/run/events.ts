@@ -73,7 +73,7 @@ export type RunEvent =
   | { type: 'draftOpened' }
   | { type: 'cardPicked'; index: number }
   | { type: 'cardsRerolled' }
-  | { type: 'carHit'; damage: number }
+  | { type: 'carHit'; damage: number; cause: LossCause }
   /** Something was stopped before it cost anything. */
   | { type: 'blocked'; by: Blocker; x: number; z: number }
   | { type: 'plateReady' }

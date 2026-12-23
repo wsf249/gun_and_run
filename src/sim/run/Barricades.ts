@@ -146,7 +146,7 @@ export class Barricades implements TargetGroup<Barricade> {
       this.ctx.emit({ type: 'barricadeHeld', index: line.index, costLeft: cost - paid, x: this.car.x });
       return false;
     }
-    this.soldiers.damageCar(ramHealth);
+    this.soldiers.damageCar(ramHealth, 'barricade');
     this.ctx.emit({ type: 'barricadeBroken', index: line.index, cost, x: this.car.x, weak: this.isWeakAt(line) });
     return true;
   }

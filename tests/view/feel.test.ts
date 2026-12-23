@@ -27,7 +27,7 @@ describe('vibration', () => {
     let shaken = 0;
     vibrate.mockImplementation((ms: number) => (shaken += ms));
     for (let i = 0; i < 600; i++) {
-      haptics.hear({ type: 'carHit', damage: 3 });
+      haptics.hear({ type: 'carHit', damage: 3, cause: 'pack' });
       haptics.update(1000 / 60);
     }
     expect(vibrate.mock.calls.length).toBeGreaterThan(5);
@@ -36,11 +36,11 @@ describe('vibration', () => {
 
   it('lets something bigger through, and nothing at all once switched off', () => {
     const haptics = new Haptics();
-    haptics.hear({ type: 'carHit', damage: 3 });
+    haptics.hear({ type: 'carHit', damage: 3, cause: 'pack' });
     haptics.hear({ type: 'runEnded', reason: 'wrecked' });
     expect(vibrate).toHaveBeenCalledTimes(2);
     settings.vibration = false;
-    new Haptics().hear({ type: 'carHit', damage: 3 });
+    new Haptics().hear({ type: 'carHit', damage: 3, cause: 'pack' });
     expect(vibrate).toHaveBeenCalledTimes(2);
   });
 });

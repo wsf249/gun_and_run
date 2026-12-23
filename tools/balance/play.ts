@@ -6,9 +6,10 @@ import { clamp } from '../../src/sim/geometry';
 import { SPRINT } from '../../src/sim/modes/sprint';
 import type { ModeConfig } from '../../src/sim/modes/types';
 import { Rng } from '../../src/sim/rng';
-import type { RunEvent } from '../../src/sim/run/events';
+import type { LossCause, RunEvent } from '../../src/sim/run/events';
 import { Run, type RunOptions, type RunResult } from '../../src/sim/run/Run';
 import { createBot, type BotName } from './bots';
+import type { Person } from './people';
 
 /** A thumb reacts a few times a second. */
 const DECIDE_EVERY_STEPS = 12;
@@ -21,7 +22,7 @@ const SLACK_PER_BOSS_MS = 150_000;
 const LONGEST_ENDLESS_MS = 30 * 60_000;
 
 export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 'slots' | 'squad' | 'upgrades' | 'startMs' | 'godMode'> {
-  readonly bot?: BotName;
+  readonly bot?: BotName | Person;
   readonly car?: CarId;
   readonly mode?: ModeConfig;
   readonly onStep?: (run: Run) => void;
@@ -47,7 +48,13 @@ export interface PlayedRun {
   /** Mean of the car rule's gauge while driving: spin, or close calls held. */
   readonly ruleLevel: number;
   readonly bosses: readonly BossFightRecord[];
+  /** What the car's health went to, and what took soldiers off the road. */
+  readonly carLost: Tally;
+  readonly soldiersLost: Tally;
 }
+
+/** Bosses under their own names, everything else by what it was. */
+export type Tally = Readonly<Record<string, number>>;
 
 export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
   const { bot = 'sensible', car = 'rustbucket', mode = SPRINT, onStep, onEvent, ...rest } = options;
@@ -60,6 +67,10 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
   const squadAt = new Array<number>(SAMPLES).fill(0);
   const decided: { atMs: number; x: number }[] = [];
   const bosses: { id: BossId; ms: number | null; healthLost: number; squadBefore: number; squadAfter: number }[] = [];
+  const carLost: Record<string, number> = {};
+  const soldiersLost: Record<string, number> = {};
+  /** During a fight everything is the boss's doing. */
+  const blame = (cause: LossCause): string => run.bosses.fight?.id ?? cause;
   let wanted = 0;
   let thumbX = 0;
   let peak = run.squad.count;
@@ -91,8 +102,11 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
       onEvent?.(event);
       if (event.type === 'bossEntered') {
         bosses.push({ id: event.id, ms: null, healthLost: 0, squadBefore: run.squad.count, squadAfter: 0 });
-      } else if (event.type === 'carHit' && run.bosses.fight !== null) {
-        bosses.at(-1)!.healthLost += event.damage;
+      } else if (event.type === 'carHit') {
+        if (run.bosses.fight !== null) bosses.at(-1)!.healthLost += event.damage;
+        carLost[blame(event.cause)] = (carLost[blame(event.cause)] ?? 0) + event.damage;
+      } else if (event.type === 'soldiersLost') {
+        soldiersLost[blame(event.cause)] = (soldiersLost[blame(event.cause)] ?? 0) + event.count;
       } else if (event.type === 'bossDying') {
         const last = bosses.at(-1)!;
         last.ms = run.bosses.fight!.fightMs;
@@ -100,7 +114,7 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
       }
     }
   }
-  if (run.result === null) throw new Error(`${bot} in ${car}, ${mode.id} ${mode.stage ?? ''}, seed ${seed}, never ended`);
+  if (run.result === null) throw new Error(`${JSON.stringify(bot)} in ${car}, ${mode.id} ${mode.stage ?? ''}, seed ${seed}, never ended`);
   squadAt[0] = mode.startSquad;
-  return { result: run.result, squadAt, deepestDrop, powers: run.powers.owned, ruleLevel: ruleSum / steps, bosses };
+  return { result: run.result, squadAt, deepestDrop, powers: run.powers.owned, ruleLevel: ruleSum / steps, bosses, carLost, soldiersLost };
 }

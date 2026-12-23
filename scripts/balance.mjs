@@ -1,12 +1,17 @@
 /**
- * Plays many headless runs with bots and prints tables of cars and powers: `npm run balance`.
- * `-- 5` plays five times as many for steadier numbers, `-- 1 cars` prints only the sections whose
- * title contains a word.
+ * Plays many headless runs with bots and prints tables: `npm run balance`. `-- 5` plays five times
+ * as many for steadier numbers and adds the slow sections; `-- 1 cars` prints only the sections
+ * whose title contains a word, slow ones included.
  */
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { build } from 'vite';
+
+/** Slow sections are part of the full report from this scale on. */
+const DEEP_SCALE = 3;
+/** Samples a thread plays before it asks for more. */
+const CHUNK = 6;
 
 const load = (code) => import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 
@@ -28,44 +33,52 @@ async function main() {
   });
   const { code } = result.output[0];
   const sections = (await load(code)).balanceSections(scale);
-  const jobs = sections.flatMap(({ title, rows }, section) =>
-    title.toLowerCase().includes(word.toLowerCase()) ? rows.map((_, row) => ({ section, row })) : [],
+  const wanted = ({ title, deep }) => (word === '' ? !deep || scale >= DEEP_SCALE : title.toLowerCase().includes(word.toLowerCase()));
+  const jobs = sections.flatMap((s, section) =>
+    !wanted(s)
+      ? []
+      : s.rows.flatMap(({ samples }, row) =>
+          Array.from({ length: Math.ceil(samples / CHUNK) }, (_, i) => ({ section, row, from: i * CHUNK, to: Math.min(samples, (i + 1) * CHUNK) })),
+        ),
   );
-  const lines = await share(jobs, { code, scale });
-  sections.forEach(({ title, header }, section) => {
-    const rows = jobs.flatMap((job, i) => (job.section === section ? [lines[i]] : []));
-    if (rows.length > 0) console.log([title, '', header, ...rows, ''].join('\n'));
+  const played = await share(jobs, { code, scale });
+  sections.forEach(({ title, header, rows }, section) => {
+    const lines = rows.flatMap((row, r) => {
+      const all = jobs.flatMap((job, i) => (job.section === section && job.row === r ? played[i] : []));
+      return all.length === 0 ? [] : [row.print(all)];
+    });
+    if (lines.length > 0) console.log([title, '', header, ...lines, ''].join('\n'));
   });
 }
 
 /** Gives each thread the next job as soon as it is free. */
 async function share(jobs, data) {
-  const lines = [];
-  // The last ones first: they are the longest.
-  let next = jobs.length;
+  const played = [];
+  let next = 0;
   const run = () =>
     new Promise((resolve, reject) => {
       const worker = new Worker(new URL(import.meta.url), { workerData: data });
       const give = () => {
-        next -= 1;
-        if (next >= 0) return worker.postMessage({ ...jobs[next], index: next });
+        const index = next++;
+        if (index < jobs.length) return worker.postMessage({ ...jobs[index], index });
         worker.terminate();
         resolve();
       };
       worker.on('message', (done) => {
-        if (done !== null) lines[done.index] = done.line;
+        if (done !== null) played[done.index] = done.samples;
         give();
       });
       worker.on('error', reject);
     });
   await Promise.all(Array.from({ length: Math.min(jobs.length, availableParallelism()) }, run));
-  return lines;
+  return played;
 }
 
 async function work() {
   const sections = (await load(workerData.code)).balanceSections(workerData.scale);
-  parentPort.on('message', ({ section, row, index }) =>
-    parentPort.postMessage({ index, line: sections[section].rows[row]() }),
-  );
+  parentPort.on('message', ({ section, row, from, to, index }) => {
+    const { play } = sections[section].rows[row];
+    parentPort.postMessage({ index, samples: Array.from({ length: to - from }, (_, i) => play(from + i)) });
+  });
   parentPort.postMessage(null);
 }
