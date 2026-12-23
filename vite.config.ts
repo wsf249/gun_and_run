@@ -6,7 +6,7 @@ import { defineConfig } from 'vite';
  * resolve correctly for any repo name without editing config. Dev server keeps
  * `base: '/'` so `npm run dev` behaves normally.
  */
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isSsrBuild }) => ({
   root: '.',
   publicDir: 'public',
   base: command === 'serve' ? '/' : './',
@@ -14,7 +14,8 @@ export default defineConfig(({ command }) => ({
     outDir: 'dist',
     sourcemap: true,
     // The engine hardly ever changes, so a new version of the game downloads without it.
-    rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
+    // Tools such as `npm run balance` build without it.
+    ...(isSsrBuild === true ? {} : { rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } } }),
     chunkSizeWarningLimit: 2000,
   },
   server: {
