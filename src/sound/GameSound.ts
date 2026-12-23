@@ -1,12 +1,9 @@
+import { forgeSounds } from './forge';
 import { Mixer, type Play } from './Mixer';
 import { Music, TRACK, type Intensity } from './music';
-import { PATCHES, type SoundId } from './patches';
-import { ALL_SOUNDS, SOUNDS } from './sounds';
-import { SAMPLE_RATE, render } from './synth';
+import type { SoundId } from './patches';
+import { SAMPLE_RATE } from './synth';
 
-/** Work on making sounds per turn, and the pause after it: play must not stutter for them. */
-const SLICE_MS = 4;
-const PAUSE_MS = 12;
 /** A sound that was asked for while the browser was still waking up is heard if it is this fresh. */
 const WAKING_MS = 350;
 /** Between two looks at the clock of a context that says it is running. */
@@ -35,7 +32,7 @@ export class GameSound {
 
   /** Starts making the sounds and listening for the first tap. Call once. */
   install(): void {
-    this.makeSounds();
+    forgeSounds((id, samples) => this.keep(id, samples));
     // A finger counts when it is lifted, a mouse button when it goes down.
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
       window.addEventListener(type, (event) => {
@@ -131,32 +128,16 @@ export class GameSound {
     }
   }
 
-  /** Bit by bit, between frames. A sound asked for before its turn is simply not heard. */
-  private makeSounds(): void {
-    const waiting = [...ALL_SOUNDS];
-    let steps: ReturnType<typeof render> | null = null;
-    const work = (): void => {
-      const until = performance.now() + SLICE_MS;
-      while (performance.now() < until) {
-        const id = waiting[0];
-        if (id === undefined) return;
-        steps ??= render(PATCHES[id], SOUNDS[id].level);
-        const { done, value } = steps.next();
-        if (done !== true) continue;
-        steps = null;
-        waiting.shift();
-        try {
-          const buffer = new AudioBuffer({ length: value.length, sampleRate: SAMPLE_RATE });
-          buffer.getChannelData(0).set(value);
-          this.buffers.set(id, buffer);
-        } catch {
-          // No audio here at all, so there is nothing to make sounds for.
-          this.refused = true;
-          return;
-        }
-      }
-      setTimeout(work, PAUSE_MS);
-    };
-    setTimeout(work, PAUSE_MS);
+  /** A sound asked for before its turn is simply not heard. */
+  private keep(id: SoundId, samples: Float32Array): boolean {
+    try {
+      const buffer = new AudioBuffer({ length: samples.length, sampleRate: SAMPLE_RATE });
+      buffer.getChannelData(0).set(samples);
+      this.buffers.set(id, buffer);
+    } catch {
+      // No audio here at all, so there is nothing to make sounds for.
+      this.refused = true;
+    }
+    return !this.refused;
   }
 }
