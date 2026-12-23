@@ -161,7 +161,7 @@ export class RunHud {
     this.hint
       .setAlpha(Math.min(1, this.hintMs / 300))
       .setX(LOGICAL_WIDTH / 2 + (this.hintSways ? Math.sin(this.timeMs * 0.005) * 90 : 0));
-    this.radioMs = Math.max(0, this.radioMs - dtMs);
+    this.radioMs = getSettings().chatter ? Math.max(0, this.radioMs - dtMs) : 0;
     // Gives way to advice.
     const heard = this.hintMs > 0 ? 0 : Math.min(1, this.radioMs / 250);
     this.radio.words.setAlpha(heard);

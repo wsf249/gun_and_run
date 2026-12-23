@@ -2,7 +2,7 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-23. v0.1 plays from first launch to the end of the campaign. Missing: sound, radio chatter (T3), and the installable web app. What to build is in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-23. v0.1 plays from first launch to the end of the campaign. It has sound effects; the owner will pick music later. Missing: the installable web app. What to build is in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
 ## The game
 
@@ -23,7 +23,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
 - Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
 - Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.
-- **Settings** are asked for at the moment they matter (`getSettings().shake`). `sound` and `music` are stored but nothing plays yet: sound can listen where `feel` (vibration) does, in `RunScene.create`. The music slider is behind `HAS_MUSIC` in [`SettingsPanel.ts`](src/view/menu/SettingsPanel.ts).
+- **Settings** are asked for at the moment they matter (`getSettings().shake`). Whatever must react at once uses `onSettingsChange`. The smoke test fights an elite with everything on and everything off.
 
 ## Runs
 
@@ -48,12 +48,26 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **Parts:** which sprite sits where on each car, raider vehicle and boss is in [`rigs.ts`](src/view/art/rigs.ts). [`CarView`](src/view/run/CarView.ts) draws any car from its rig and a `CarPose`, so a menu can show one without a run.
 - **Road looks:** `day`, `dusk`, `night`, picked by `ModeConfig.look` or `?look=`. Props, shadow direction, dust and weather per look are in [`looks.ts`](src/view/art/looks.ts), palettes in [`art/road.mjs`](art/road.mjs). Only the chosen look is downloaded (`loadLook`).
 - **Gallery:** `?gallery=1` shows every sprite at game size, put together from the rigs; arrows change the page, space the road look. Check new art there on all three.
-- **Views of enemies:** [`VehicleViews`](src/view/run/VehicleViews.ts), [`HazardViews`](src/view/run/HazardViews.ts), [`BossViews`](src/view/run/BossViews.ts), [`ThreatViews`](src/view/run/ThreatViews.ts) (everything yellow, bombs, bullets); their moments are in [`EnemyFlashes`](src/view/run/EnemyFlashes.ts). `RunView` passes every sim event to a listener, which is where sound can hook in.
+- **Views of enemies:** [`VehicleViews`](src/view/run/VehicleViews.ts), [`HazardViews`](src/view/run/HazardViews.ts), [`BossViews`](src/view/run/BossViews.ts), [`ThreatViews`](src/view/run/ThreatViews.ts) (everything yellow, bombs, bullets); their moments are in [`EnemyFlashes`](src/view/run/EnemyFlashes.ts). `RunView` passes every sim event to `RunScene`, which hands it to lessons, radio, sound and vibration in the frame that draws it.
+- **The charge:** each barricade has a gap (`weakX`) that costs half; `Barricades.costOf(line)` is what it costs from where the car is, and the number drawn on it.
+- **Radio:** [`Radio`](src/view/run/Radio.ts) decides when to say one of the [`radioLines`](src/view/run/radioLines.ts): short, original, never needed to play, never during lessons. It lies under everything yellow.
+- **Vibration:** the table in [`haptics.ts`](src/view/haptics.ts). Freezes are in `RunView` and `EnemyFlashes`; short ones need a rest in between.
 - **Few words:** [`Lessons`](src/view/run/Lessons.ts) shows a mode's `lessons` in the thumb zone until the player has done them; stages already beaten show none.
 - **Drawing:** [`RunView`](src/view/run/RunView.ts) reads state and plays events; [`Crowd`](src/view/run/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/run/PowerViews.ts), its moments in [`PowerFlashes`](src/view/run/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/art/digits.ts).
 - **Real seconds:** `RunScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
 - **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
 - **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/). `sensible` is flawless and only compares cars and powers; `average` and `newcomer` have a reaction delay, a slower thumb, aim error and lapses, and stand for people.
+
+## Sound
+
+Everything is made in code at the start, a few ms at a time, into 4.3 MB of buffers. There are no audio files.
+
+- [`patches.ts`](src/sound/patches.ts) says how each sound is made ([`synth.ts`](src/sound/synth.ts) has the layers), [`sounds.ts`](src/sound/sounds.ts) how loud it is, its priority, how many may play and what it ducks, and [`cues.ts`](src/sound/cues.ts) which event plays what, with a line for every event. Guns and the low-health alarm are read off the run in [`RunSounds`](src/sound/RunSounds.ts).
+- **A new sound:** a patch, a row in `SOUNDS`, a cue. Levels are loudness, and rendering sets it, so gains inside a patch are only relative. Tunes stay in C major. Outside a run call `playSound(id)`; a `Button` clicks by itself unless `silent`.
+- **Check it:** you can't hear, so run `npm run sound -- /tmp/sounds` for numbers, WAVs, a picture of every sound, and five minutes of bots through the real desk. `?gallery=sound` has a button for each. Tests check loudness, clipping, phone speakers and that important sounds differ.
+- **At once:** [`Voices`](src/sound/Voices.ts) decides who may play, [`Desk`](src/sound/Desk.ts) has the buses, ducking and the limiter.
+- **Browsers:** [`GameSound`](src/sound/GameSound.ts) opens the context on the first tap, wakes it after calls and other tabs, and stays silent where audio is refused. Phaser's own sound is off.
+- **Music:** put a file in `public/music/` and name it in `TRACK` in [`music.ts`](src/sound/music.ts). The slider appears, big moments duck it, and layers can join at elites and at the last boss.
 
 ## Commands
 
@@ -61,8 +75,9 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 |---|---|
 | `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
 | `npm test` | Vitest, no browser |
-| `npm run smoke` | Plays the built game in headless Chromium with real taps (about 45 s): first launch to an upgrade and stage 2, a sprint, a boss, endless, no storage, an old save. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about 50 s): first launch to an upgrade and stage 2, a sprint, a boss, endless, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
 | `npm run balance` | Bots play all modes and print tables (about 50 s). `-- 5` plays five times as many; `-- 1 campaign`, `career`, `cars`, `endless`, `bots` or `powers` prints only sections with that word in the title |
+| `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
 | `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
 
 CI runs tests and build on every push; `main` is deployed to GitHub Pages ([`GITHUB_PAGES.md`](GITHUB_PAGES.md)).
@@ -85,7 +100,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 | `god=1` | Hits cost no health (soldiers still fall) |
 | `seed=7` | Seed for every run on this page. Still saves |
 | `look=dusk` | Road look `day`, `dusk` or `night`. Still saves |
-| `gallery=1` | Every sprite at game size instead of the game |
+| `gallery=1`, `gallery=sound` | Every sprite at game size instead of the game; a button for every sound |
 | `debug=1` | FPS, object count and last seed; sets `window.__game`. Still saves |
 
 ## Where things are
@@ -94,6 +109,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 |---|---|
 | [`src/sim/`](src/sim/) | All rules, free of Phaser and the browser: `run/`, `content/` (tables), `modes/` |
 | [`src/save/`](src/save/) | The player's save and settings |
+| [`src/sound/`](src/sound/), [`tools/sound/`](tools/sound/) | Sound effects and the music slot; the page behind `npm run sound` |
 | [`src/view/art/`](src/view/art/) | Sheets, frame names, rigs, looks, palette, sprite helpers |
 | [`src/view/run/`](src/view/run/) | Everything a run draws, its HUD and its panels |
 | [`src/view/menu/`](src/view/menu/), [`src/view/ui/`](src/view/ui/) | Pieces of the menus; the interface kit |

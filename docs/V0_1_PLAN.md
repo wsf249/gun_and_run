@@ -187,7 +187,7 @@ Two current powers have the same problem. Kamahaha wave (Dragon Ball) and Time s
 | --- | --- | --- | --- |
 | T1 | Wasteland highway theme | Souls become **scrap**, chests become **supply crates**, the store becomes the **garage** | v0.1 |
 | T2 | Three road looks | Desert day, canyon dusk, storm night. Same road, different palette and props | v0.1 |
-| T3 | Short radio chatter | One-line text barks for elites, big gates and near-death | v0.1 |
+| T3 | Short radio chatter | One-line text barks for elites, big gates and near-death *(built: stage starts too, with a switch in the settings)* | v0.1 |
 | T4 | New biomes | Salt flats, ruined city, refinery | Later |
 
 ### Hero cars
@@ -334,7 +334,7 @@ Motion and feedback will improve the look more than detailed art. A scrolling ro
 | U3 | Clean driving display | Health and squad count by the car, a run bar with elite markers on top, power icons with cooldown rings. Detailed stats move to pause | v0.1 |
 | U4 | Draft cards | Icon, one-line effect, and the level 3 twist shown in advance. The crate bursts open first | v0.1 |
 | U5 | Shared interface kit | One set of buttons, panels, icons and a display font instead of hand-placed rectangles | v0.1 |
-| U6 | Settings | Volume, shake, flashes, damage numbers, left-handed layout *(built: also vibration; the music slider waits for a track)* | v0.1 |
+| U6 | Settings | Volume, shake, flashes, damage numbers, left-handed layout *(built: also vibration and radio chatter; the music slider waits for a track)* | v0.1 |
 | U7 | Codex | Powers and enemies you’ve found | Later |
 
 ### Feel and sound
@@ -345,8 +345,8 @@ Motion and feedback will improve the look more than detailed art. A scrolling ro
 | F2 | Hit feedback | Flash, small knockback, brief freeze on big kills, capped screen shake | v0.1 |
 | F3 | Gate payoff | The count rolls up, soldiers run in from the roadside, pitch rises with the number | v0.1 |
 | F4 | Merged damage numbers | Combine hits per target so 60 soldiers don’t fill the screen with text | v0.1 |
-| F5 | Synthesized effects | About 25 sounds generated in code with ZzFX (MIT license), so there are no audio files to download | v0.1 |
-| F6 | Music in layers | Drums join at elites, everything at the final boss. Needs a track you choose | v0.1 |
+| F5 | Synthesized effects | About 25 sounds generated in code with ZzFX (MIT license), so there are no audio files to download *(built: 55, with a small synth of our own for better control)* | v0.1 |
+| F6 | Music in layers | Drums join at elites, everything at the final boss. Needs a track you choose *(v0.1 ships without; the slot for it is `TRACK` in `src/sound/music.ts`)* | v0.1 |
 | F7 | Vibration | Android browsers only; iPhone needs the later app version | v0.1 |
 
 ## Tech work and build phases

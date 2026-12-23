@@ -160,6 +160,8 @@ async function playAsNew(browser) {
   check(mode === 'campaign' && stage === 1, `The first launch opened ${mode} ${stage}`);
   const { result } = await drive(page, finished);
   check(result.won, 'Stage 1 was lost');
+  // It takes no taps in its first moment.
+  await page.waitForTimeout(600);
   await tap(page, 'What else?');
   await page.waitForTimeout(500);
   await tap(page, 'Nice!');

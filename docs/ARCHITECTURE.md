@@ -11,6 +11,7 @@ input  ->  sim (plain TypeScript, no Phaser)  ->  state + events  ->  view (Phas
 - `src/sim/` holds all rules: squad, gates, packs, crates, powers, damage, run patterns, scoring. It never imports Phaser, touches the DOM, or calls `Math.random`, `Date` or `performance`. A test enforces this.
 - The sim advances with `step(dtMs, input)` and reports what happened as a list of plain events (`gatePassed`, `soldiersLost`, `crateBroken`). Sound, particles and shake listen to events. They never change rules.
 - `src/view/` draws the state and plays the events. It holds no rules and no tuning numbers.
+- `src/sound/` turns events into sounds. It reads a run and never changes it, and nothing waits for it.
 - `tools/balance/` holds bots that play the sim through the same input a player has. They import only from `src/sim`.
 - `src/scenes/` wires input, sim and view together. Keep scenes thin.
 

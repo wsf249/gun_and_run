@@ -8,6 +8,8 @@ type Pattern = number | readonly number[];
 export const canVibrate = (): boolean => typeof navigator.vibrate === 'function';
 
 export function buzz(pattern: Pattern): void {
+  // Before the first tap the browser would only complain.
+  if ((navigator.userActivation as UserActivation | undefined)?.hasBeenActive === false) return;
   if (canVibrate() && getSettings().vibration) navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern]);
 }
 
