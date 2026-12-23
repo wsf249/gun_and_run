@@ -285,25 +285,35 @@ Persisted meta: [`save.ts`](src/game/meta/save.ts) — schema **v2**; migrates l
 
 **Sources:** [`src/sim/content/`](src/sim/content/), [`src/sim/modes/sprint.ts`](src/sim/modes/sprint.ts). Curves are straight lines between the points given. Check changes with `npm run balance`.
 
-### Squad and car
+### Squad
 
 | What | Value |
 |------|-------|
-| Soldiers | Start 10, cap 60 |
-| Squad fire | 2.175 damage/s per soldier (40 ≈ the car), 6 volleys/s in 3 streams, 5 from 25 soldiers |
+| Soldiers | Start 10, cap 60 (Mule 80) |
+| Squad fire | 2.175 damage/s per soldier (40 ≈ the Rustbucket), 6 volleys/s in 3 streams, 5 from 25 soldiers |
 | Overdrive | Fire rate ×1.6 for 0.13 s per soldier over the cap, up to 6 s |
-| Rustbucket | 100 health, 2 barrels × 8 volleys/s × 5.44 = 87 damage/s, +2 on add gates |
 | Road speed | 235 units/s; 420 in the charge. Sight 1040, gun range 940 |
+
+### Cars
+
+| Car | Health | Steering | Gun | Damage/s | Special rule |
+|-----|--------|----------|-----|----------|--------------|
+| Rustbucket | 100 | 1500 | 2 × 5.44, 8/s | 87 | +2 on add gates |
+| Skitter | 75 | 2100 | 7 pellets × 7.4 in a cone of ±0.24 rad, 2.6/s, range 620, 35% damage at full range, 20% crits ×2 | 135 (162 with crits) if all hit up close | Close calls: something passes within 95 of the squad, or dies within 330: +14% damage each, up to 5. Any hit takes them all |
+| Mule | 150 | 640, wide | 2 rockets × 27, blast radius 95, 1.35/s | 73, up to ×2 on big packs | Cap +20; runs over packs of 10 or fewer; raiders hurt it 20% less |
+| Longhorn | 110 | 1200 | 6.4, 20/s spun up | 38 → 128 | 30% fire rate until spun up: 2.2 s in place, lost in 0.42 s of leaving. Within 62 of a spot that follows the car at 70/s counts as in place |
+| Nomad | 130 | 1800 | 42, 1.5/s, pierces everything | 63 → 184 at 60 cells | Gates give cells: +3.2% gun damage each. Raiders knock out 0.4 cells each and do 11% of the usual damage. Each cell over the cap repairs 0.7 |
 
 ### Enemies and crates
 
 | What | Value |
 |------|-------|
-| Raider | 22 health; runs 45/s faster than the road, chases sideways at 130/s within 600 |
+| Raider | 22 health (22 → 50 over five minutes of practice); runs 45/s faster than the road, chases sideways at 130/s within 600 |
 | Clash | One for one over 0.5 s (at least 14 trades/s); an unblocked raider costs the car 3 health |
 | Pack size | 10 at 0:00, 20 at 0:16, 30 at 0:24, 36 at 0:35, 30 at 0:39, 34 at 0:48, 60 at 0:51, 40 at 0:55; × pattern size (0.45–1.4) × ±10% × lean 0.5–1.45 (square root of squad / intended squad) |
+| Blasts | Hit a pack for up to twice their damage, at 40 raiders or more |
 | Rammer | 230 → 420 health, 1.5 s warning, crushes 8 soldiers, 25 car damage if the car is in the lane; destroying it repairs 20 |
-| Crate | 300 / 460 / 580 health; unbroken it costs 5 soldiers, or 15 car health with none left |
+| Crate | 300 / 400 / 500 health; unbroken it costs 5 soldiers, or 15 car health with none left |
 
 ### Gates
 
@@ -316,20 +326,41 @@ Persisted meta: [`save.ts`](src/game/meta/save.ts) — schema **v2**; migrates l
 | ÷2 | Rounds up |
 | Intended squad | 10 at 0:00, 18 at 0:12, 32 at 0:30, 40 at 0:50 |
 
-### Powers (levels 1 / 2 / 3; the sprint starts them at 2, 3 slots)
+### Powers (levels 1 / 2 / 3; the sprint starts them at 2 with 3 slots, longer modes at 1 with 5)
 
 | Power | Numbers |
 |-------|---------|
-| Recruiter | +1 soldier per 8 / 5 / 3 kills; level 3: +10 per vehicle |
-| Field Medic | 20 / 35 / 45% of soldiers lost to packs, rammers and crates return after 0.9 s; level 3: red gates take half |
-| Last Stand | Each fallen soldier deals 16 / 26 / 36 in a radius of 130 / 150 / 210; level 3 halts raiders for 0.9 s |
-| War Drums | Squad fire rate +1 / 1.8 / 2.6% per soldier; level 3: Overdrive lasts twice as long |
-| Tesla Coil | 2 × 34 every 1.5 s / 3 × 44 every 1.2 s / 4 × 54 every 1.1 s with a 0.5 s stun |
-| Mortar Crew | 80 every 2.6 s / 115 every 2.2 s / 3 × 90 every 2.2 s |
-| Gate Jammer | Charging ×1.5 / 2 / 2.5, cap +3 / 5 / 8; level 3 can turn ×2 into ×3 |
-| Extra Barrel | +1 / 2 / 4 barrels at 70% damage |
+| Plating | 1 / 2 / 3 plates, one back every 13 / 11 / 9 s. A plate takes one smash (rammer, crate, bomb, raiders at the car) or 5 / 6 / 7 off a barricade; level 3: 130 damage within 230 when it breaks |
+| Saw Blades | 110 / 170 / 190 damage/s within 26 / 30 / 30 of the squad; level 3: another 150 within 84 |
+| Oil Fire | A car hit leaves a patch every 0.9 / 0.75 / 0.65 s: 34 / 54 / 66 damage/s for 2.2 / 2.6 / 2.8 s; level 3 spreads within 150 |
+| Volatile Cargo | 14 / 18 / 22% of kills drop a mine: 46 / 66 / 74 damage within 95 / 105 / 110; level 3: mines within 230 follow, each 30% stronger |
+| Nitro Lance | 190 / 260 / 290 damage/s for 1.5 / 1.8 / 2 s every 6 / 5.6 / 5.2 s, 430 / 500 / 940 long; level 3 also ignites |
+| Tesla Coil | 2 × 24 every 1.5 s / 3 × 28 every 1.25 s / 4 × 30 every 1.15 s with a 0.5 s stun |
+| EMP Pulse | Every 8 / 7 / 6.2 s: 35 / 50 / 65 damage and 45 / 50 / 55% slower for 2.6 / 3 / 3.1 s; level 3 disarms vehicles |
+| Salvage Crew | 0.5 / 0.8 / 1 health per kill (a vehicle counts as 12), at most 3 / 5 / 6 a second; level 3: up to 50 extra as a shield that fades by 1.5 a second |
+| Ram Plate | 100 / 160 / 230 damage to whatever runs into you, once per 1.5 s and target; 1 / 1 / 2 off every barricade; level 3: what that kills costs nothing |
+| Recruiter | +1 soldier per 15 / 9 / 6 kills; level 3: +4 per vehicle, +10 per elite |
+| War Drums | Squad fire rate +1 / 1.6 / 2% per soldier; level 3: Overdrive lasts twice as long |
+| Last Stand | Each fallen soldier deals 11 / 15 / 19 within 130 / 150 / 210; level 3 halves raiders' speed for 1.2 s |
+| Field Medic | 20 / 35 / 45% of soldiers lost on the road return after 0.9 s; level 3: red gates take half |
+| Riot Shields | Take the first 2 / 4 / 6 losses from each pack; level 3 stops bullets |
+| Molotovs | Every 3 / 2.6 / 2.6 s: 30 / 45 / 45 on impact, then 50 / 72 / 76 damage/s; level 3 throws two |
+| Sharpshooters | One shot per 10 soldiers every 1.9 / 1.7 / 1.5 s at the toughest enemy: 22 / 28 / 33; level 3 pierces |
+| Gate Jammer | Charging ×1.6 / 2.2 / 2.8, cap +3 / 6 / 9; level 3 can turn ×2 into ×3 |
+| Extra Barrel | +30 / 50 / 70% of the car gun's damage, as extra shots |
+| Ricochet | Car shots bounce for 35 / 55 / 55% within 330 / 380 / 420; level 3 bounces twice |
+| Executioner | +50 / 80 / 110% on vehicles, crates, barricades, elites and bosses; level 3 finishes elites below 10% |
+| Side Guns | Two turrets, each 3 / 3.6 / 4.5 shots/s × 9 / 12 / 14; level 3 hits missiles |
+| Mortar Crew | 62 every 2.6 s / 84 every 2.2 s / 84 plus 3 × 30 every 2.2 s |
+| Drone Wingman | 4 / 5 / 6 shots/s × 7 / 9 / 10; level 3 blocks a smash every 9 s |
 
-With nothing left to raise, cards offer +8 soldiers or a full repair.
+A power alone never does more than about 40% of a run's damage. With nothing left to raise, cards offer +8 soldiers (or cells), a full repair, or +5% to all damage.
+
+Starters and unlocks: `STARTER_POWERS` (12) and `UNLOCKED_POWERS` (11) in [`powers.ts`](src/sim/content/powers.ts).
+
+### Practice (debug link only)
+
+Five minutes from [`practice.ts`](src/sim/modes/practice.ts): a gate pair every 5.6 s, a crate about every 35 s (320 → 1000 health), packs 8 → 48, rammers 230 → 1100, then the same charge with 70 damage per point of cost.
 
 ### Charge and score
 

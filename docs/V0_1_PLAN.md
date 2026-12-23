@@ -197,10 +197,10 @@ Picking a car is picking a build. Its weapon, stats and special rule all push th
 | ID | Car | Weapon | Stats lean | Special rule | Wants powers that | Unlock | Call |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | V1 | Rustbucket, muscle car | **Twin guns:** steady and accurate, charges gates well | Balanced | Add gates give +2 extra soldiers | Grow the squad | Start | v0.1 |
-| V2 | Skitter, dune buggy | **Scattergun:** shreds packs up close, weak at range | Fast, high crit, fragile | Near misses build bonus damage; a hit resets it | Reward closeness | Stage 2 | v0.1 |
+| V2 | Skitter, dune buggy | **Scattergun:** shreds packs up close, weak at range | Fast, high crit, fragile | Near misses build bonus damage; a hit resets it *(built: beating something close by counts too)* | Reward closeness | Stage 2 | v0.1 |
 | V3 | Mule, armored hauler | **Rocket pod:** splash damage, slow to fire | Tough, slow, wide | Squad cap 80; rams small packs for free | Add blasts and armor | Stage 4 | v0.1 |
 | V4 | Longhorn, gun truck | **Minigun:** huge damage once spun up | High fire rate, average armor | Spin builds while you hold a lane and drops when you leave it | Defend a position | Stage 6 | v0.1 |
-| V5 | Nomad, solo racer | **Rail rifle:** pierces the whole lane, few shots | High damage, no squad | Squad gates add or remove stacks of car damage | Boost the gun | Stage 8 | v0.1 |
+| V5 | Nomad, solo racer | **Rail rifle:** pierces the whole lane, few shots | High damage, no squad | Squad gates add or remove stacks of car damage *(built: shown as cells; raiders knock some out, barricades cost them, spare ones repair the car)* | Boost the gun | Stage 8 | v0.1 |
 | V6 | Cinder, tanker truck | **Flamethrower:** burns everything in a short cone | Tough, short range | Leaves a burning trail | Spread fire | To be decided | Later |
 | V7 | Hearse | To be decided | Fragile, big squad | Fallen soldiers explode and may return as ghosts | Spend the squad | To be decided | Later |
 
@@ -227,13 +227,13 @@ The pool grows from 9 powers to 23: the nine existing ones reworked, plus 14 new
 
 | ID | Now | Finding | v0.1 version | Level 3 twist | Call |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Damage shield | Solid, but it blocks Thorns from ever triggering | **Plating:** absorbs a hit, then recharges | A broken plate sprays shrapnel | v0.1 |
+| P1 | Damage shield | Solid, but it blocks Thorns from ever triggering | **Plating:** absorbs a hit, then recharges *(built: a whole smash, squad included, or part of a barricade)* | A broken plate sprays shrapnel | v0.1 |
 | P2 | Damage aura | Fine, but plain | **Saw blades:** spin around the car and cut what gets close | A second, wider ring | v0.1 |
 | P3 | Fire wall | Hits the full road width with no aim needed | **Oil fire:** hits leave burning patches | Patches spread to nearby enemies | v0.1 |
 | P4 | Martyrdom | Weak early: 8% chance for a 25-damage mine | **Volatile cargo:** kills often drop mines | Mines set each other off | v0.1 |
 | P5 | Kamahaha wave | Level 1 is nearly a loss on a single target: the beam deals 116 while you give up about 87 of gun damage and can’t move | **Nitro lance:** a forward burn you can still steer | Ignites the whole lane | v0.1 |
 | P6 | Lightning | Very weak at level 1 (about 5 damage per second) | **Tesla coil:** strikes often and chains | Struck enemies are stunned | v0.1 |
-| P7 | Time stone | Slows enemies 19% of the time at level 1 and 76% at level 5 | **EMP pulse:** slows everything on screen, up to about half the time | Disarms vehicles too | v0.1 |
+| P7 | Time stone | Slows enemies 19% of the time at level 1 and 76% at level 5 | **EMP pulse:** slows everything on screen, up to about half the time | Disarms vehicles too *(built: pulses also do a little damage)* | v0.1 |
 | P8 | Soul feast | At level 5 it can heal about 12% of max health per second in the last wave, close to immortality | **Salvage crew:** kills repair the car, with a cap per second | Extra repair becomes a temporary shield | v0.1 |
 | P9 | Thorns | Rewards getting hit, with little payoff | **Ram plate:** hitting enemies deals heavy damage | Kills by ramming cost no health | v0.1 |
 
@@ -241,7 +241,7 @@ The pool grows from 9 powers to 23: the nine existing ones reworked, plus 14 new
 
 | ID | Power | Effect | Level 3 twist | Boosts | Call |
 | --- | --- | --- | --- | --- | --- |
-| N1 | Recruiter | Every 15 kills adds a soldier | Elites add 10 | Squad | v0.1 |
+| N1 | Recruiter | Every 15 kills adds a soldier | Elites add 10 *(built: vehicles add 4)* | Squad | v0.1 |
 | N2 | War drums | Squad fires faster the larger it is | Overdrive lasts twice as long | Squad | v0.1 |
 | N3 | Last stand | Fallen soldiers explode | Bigger blast that also slows | Squad | v0.1 |
 | N4 | Field medic | Some fallen soldiers get back up | Subtract gates take fewer | Squad | v0.1 |
@@ -251,7 +251,7 @@ The pool grows from 9 powers to 23: the nine existing ones reworked, plus 14 new
 | N8 | Gate jammer | Your shots charge gates faster | Can charge multiply gates too | Gates | v0.1 |
 | N9 | Extra barrel | Your car’s weapon fires more projectiles | One more on top | Gun | v0.1 |
 | N10 | Ricochet | Shots bounce to a second enemy | A third bounce | Gun | v0.1 |
-| N11 | Executioner | More damage to elites and bosses | Finishes elites below 10% health | Gun | v0.1 |
+| N11 | Executioner | More damage to elites and bosses *(built: also vehicles, crates and barricades, so it works in the sprint)* | Finishes elites below 10% health | Gun | v0.1 |
 | N12 | Side guns | Two turrets that cover the neighboring lanes | They also shoot down bombs | Car | v0.1 |
 | N13 | Mortar crew | Lobs shells at the densest pack | Shells split | Car | v0.1 |
 | N14 | Drone wingman | Circles the car and shoots | Blocks one hit now and then | Car | v0.1 |

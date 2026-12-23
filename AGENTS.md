@@ -2,7 +2,7 @@
 
 This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
 
-**Last updated:** 2026-12-23 (v0.1 phase 2: the owner approved the squad idea and the art style. All cars, enemies, bosses, objects, icons and three road looks are drawn; the sprint uses what it has rules for, the rest waits in the sheets). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
+**Last updated:** 2026-12-23 (v0.1 phase 2: the owner approved the squad idea and the art style. All art, five cars and 23 powers are in, played in the sprint and through debug links; new enemies, bosses, campaign, endless, menus and sound are not). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
 
 > **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
 
@@ -24,15 +24,19 @@ A one-minute run: lead a squad through gate pairs, fight counted packs, shoot cr
 - **Numbers** live in [`src/sim/content/`](src/sim/content/) (cars, powers, combat, patterns) and [`src/sim/modes/sprint.ts`](src/sim/modes/sprint.ts) (timeline, gate budget, finale, score). Another mode is another `ModeConfig`.
 - **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/sprint/Projection.ts) stretches it to the screen.
 - **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
-- **All soldier gains and losses** go through [`Soldiers`](src/sim/run/Soldiers.ts), all hits through [`Combat`](src/sim/run/Combat.ts).
+- **Gains, losses and blows** go through [`Soldiers`](src/sim/run/Soldiers.ts): `smash` for anything that hits the squad (plates, the drone and riot shields get their say there), `lose` and `gain` for the count.
+- **All damage** goes through `Combat.hit` or `Combat.blast` ([`Combat`](src/sim/run/Combat.ts)), tagged with the gun or power it counts for (`stats.damage`).
+- **New enemy:** a class whose `list` implements `TargetGroup` ([`Targets.ts`](src/sim/run/Targets.ts)); `run.combat.add(group)` makes every gun and power work on it. Its `rank` says what it is (`vehicle`, `elite`, `boss`, or `missile` for bombs and shells that can be shot down). Read `status` when moving it (`slowFactor`, `stunnedMs`, `disarmedMs`); `Combat` counts those down and applies burning. Report deaths with `ctx.felled`. Smallest example: [`TestTargets`](tests/helpers/TestTargets.ts).
+- **Cars** are rows in [`cars.ts`](src/sim/content/cars.ts). A special rule is a small class in [`CarRules.ts`](src/sim/run/CarRules.ts); [`CarGauge`](src/view/sprint/CarGauge.ts) draws its state behind the car.
+- **The Nomad has no soldiers:** `squad.count` is then the cells in its gun. Use `squad.soldiers` for whoever stands on the road (fires, blocks, falls) and `squad.count` for the number gates change.
 - **Art:** drawn as SVG in code in [`art/`](art/) (materials, outline and shading helpers in [`style.mjs`](art/style.mjs)); each entry is `name: [width, height, svg]` with 0,0 in the middle, which is also the sprite's anchor. `npm run art` packs it into `public/assets/sprint/` and writes the typed frame names in [`frames.ts`](src/view/sprint/frames.ts); commit both. It warns when a drawing touches the edge of its box.
 - **Sheets:** `run` (always loaded), `elites`, `overlord` and `menu` (icons `power_<PowerId>`, `boost_<BoostId>`, `ui_*`, `upgrade_*`, and `logo`). Call `loadSheet(this, 'menu')` in a scene's `preload` before using one, then `addArt(scene, frame, depth)`. Sprites are stored at 2×, so scale by `ART_SCALE`. `gatePanel*`, `gateLights`, `beams` and `rain` are drawn at half size; scale them by twice that.
 - **Parts:** which sprite sits where on each car, raider vehicle and boss is in [`rigs.ts`](src/view/sprint/rigs.ts). [`CarView`](src/view/sprint/CarView.ts) draws any car from its rig and a `CarPose`, so a menu can show one without a run.
 - **Road looks:** `day`, `dusk`, `night`, picked by `ModeConfig.look` or `?look=`. Props, shadow direction, dust and weather per look are in [`looks.ts`](src/view/sprint/looks.ts), palettes in [`art/road.mjs`](art/road.mjs). Only the chosen look is downloaded (`loadLook`).
 - **Gallery:** `?gallery=1` shows every sprite at game size, put together from the rigs; arrows change the page, space the road look. Check new art there on all three.
-- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events; [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/sprint/digits.ts).
+- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events; [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/sprint/PowerViews.ts), its moments in [`PowerFlashes`](src/view/sprint/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/sprint/digits.ts).
 - **Real seconds:** `SprintScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
-- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add behaviour to [`PowerEffects`](src/sim/run/PowerEffects.ts).
+- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
 - **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/).
 
 ---
@@ -65,7 +69,7 @@ From repo root (Windows PowerShell often needs `;` instead of `&&` between comma
 | `npm run preview` | Serve `dist/`                 |
 | `npm test`     | Vitest unit tests (`tests/`), no browser |
 | `npm run art` | Redraws `public/assets/sprint/` from `art/`; only needed after changing a drawing |
-| `npm run balance` | Four bots play 300 sprints each (about 20 s) and print squad, damage, crate and score tables; `-- 100` for fewer |
+| `npm run balance` | Bots play sprints and practice runs with every car and print tables of cars and powers, including what each power adds alone (about 30 s on four cores). `-- 5` plays five times as many; `-- 5 cars` prints only sections with that word in the title |
 | `npm run smoke`| Plays the built `dist/` in headless Chromium at phone size, including one whole sprint at high speed; run `npm run build` first. Uses a **globally** installed Playwright (not a dependency; not run in CI) |
 
 CI ([`ci.yml`](.github/workflows/ci.yml)) runs `npm ci`, tests and build on every push and pull request.
@@ -78,18 +82,20 @@ Read once from the URL by [`src/debug/debugParams.ts`](src/debug/debugParams.ts)
 
 | Parameter | Effect |
 |-----------|--------|
-| `play=1` / `play=sprint` | Skip the title and start a classic run / a sprint |
+| `play=1` / `play=sprint` / `play=practice` | Skip the title and start a classic run / a sprint / five minutes of practice (for testing) |
+| `car=nomad` | Sprint and practice: `rustbucket`, `skitter`, `mule`, `longhorn`, `nomad` |
+| `slots=5` | Sprint and practice: power slots, 1–5 |
 | `seed=7` | Seed for every run on this page (0–4294967295) |
 | `t=170` or `t=2:50` | Start time, up to 5:00; bosses due before it count as beaten |
 | `char=ranger`, `weapon=shotgun` | Loadout (`CharacterId`, `WeaponId`) |
-| `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1. Sprint: `powers=tesla_coil:3,recruiter`, level 1–3, at most 3 |
-| `squad=40` | Sprint only: starting soldiers, 0–60. Without it a late start gets the size the mode intends by then |
+| `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1. Sprint: `powers=tesla_coil:3,recruiter`, level 1–3, as many as there are slots |
+| `squad=40` | Sprint and practice: starting soldiers or cells, 0–80, cut to the car's cap. Without it a late start gets the size the mode intends by then |
 | `look=dusk` | Sprint and gallery: road look `day`, `dusk` or `night` |
 | `gallery=1` | Every sprite at game size instead of the game |
 | `god=1` | Hits cost no health (soldiers still fall) |
 | `debug=1` | FPS, object count and last seed overlay; also sets `window.__game` |
 
-Runs using `t`, `powers`, `squad` or `god` never write to the save. In a sprint, `t=60` goes straight to the charge: `/?play=sprint&t=60&squad=45`.
+Practice, and runs using `t`, `car`, `slots`, `powers`, `squad` or `god`, never write to the save. In a sprint, `t=60` goes straight to the charge: `/?play=sprint&t=60&squad=45`.
 
 ---
 
@@ -101,7 +107,7 @@ Runs using `t`, `powers`, `squad` or `god` never write to the save. In a sprint,
 | [`src/sim/`](src/sim/) | The new core, Phaser-free: `run/`, `content/`, `modes/`, plus seeded `Rng`, `RunClock`, `FixedStep`. `tests/architecture.test.ts` rejects outside imports, browser globals and `Math.random` here |
 | [`src/view/sprint/`](src/view/sprint/) | Everything the sprint draws: road, crowds, gates, HUD, cards, end screen |
 | [`src/view/input/DragSteering.ts`](src/view/input/DragSteering.ts) | Relative drag and keys; gives the sim a target x |
-| [`src/scenes/SprintScene.ts`](src/scenes/SprintScene.ts) | Wires input, sim and view; phases `playing`, `paused`, `draft`, `over` |
+| [`src/scenes/SprintScene.ts`](src/scenes/SprintScene.ts) | Wires input, sim and view for a sprint or practice run; phases `playing`, `paused`, `draft`, `over` |
 | [`tools/balance/`](tools/balance/) | Bots and report behind `npm run balance`; also used by the soak tests |
 | [`src/view/layout.ts`](src/view/layout.ts) | `getLayout()`: logical width 720, height 1280–1600, safe-area insets in logical px |
 | [`src/view/viewport.ts`](src/view/viewport.ts) | Keeps the layout in step with the page; `lockRunHeight` for runs, `restartOnLayoutChange` for menus, `LAYOUT_CHANGED_EVENT` |
