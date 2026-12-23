@@ -6,7 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { appIcons } from '../art/app-icon.mjs';
+import { appIcons, shareImage } from '../art/app-icon.mjs';
 import { fangs } from '../art/bosses/fangs.mjs';
 import { hive } from '../art/bosses/hive.mjs';
 import { overlord } from '../art/bosses/overlord.mjs';
@@ -131,6 +131,8 @@ mkdirSync(ICONS, { recursive: true });
 for (const [name, [size, inner]] of Object.entries(appIcons)) {
   await sharp(svg(100, 100, inner, size / 100)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}${name}.png`);
 }
+const [shareWidth, shareHeight, shared] = shareImage;
+await sharp(svg(shareWidth, shareHeight, shared, 1)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}share.png`);
 
 const list = (names) => `[\n${names.map((n) => `    '${n}',\n`).join('')}  ]`;
 const sets = (groups) => Object.entries(groups).map(([key, drawings]) => `  ${key}: ${list(Object.keys(drawings))},\n`).join('');

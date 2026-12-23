@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { offline } from './offline/plugin.mjs';
+import { sharePicture } from './scripts/lib/share.mjs';
 
 /**
  * GitHub Pages serves project sites under `https://<user>.github.io/<repo>/`,
@@ -10,7 +11,7 @@ import { offline } from './offline/plugin.mjs';
 export default defineConfig(({ command, isSsrBuild }) => ({
   root: '.',
   publicDir: 'public',
-  plugins: isSsrBuild === true ? [] : [offline()],
+  plugins: isSsrBuild === true ? [] : [offline(), sharePicture()],
   base: command === 'serve' ? '/' : './',
   build: {
     outDir: 'dist',

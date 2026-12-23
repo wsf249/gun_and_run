@@ -4,8 +4,8 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SOURCE = fileURLToPath(new URL('./sw.js', import.meta.url));
-/** Not needed to play: maps and notes for developers, licences, the sprite gallery. */
-const LEFT_OUT = /\.(map|md|txt)$|(^|\/)\.|GalleryScene|^sw\.js$/;
+/** Not needed to play: maps and notes for developers, licences, the sprite gallery, the picture for shared links. */
+const LEFT_OUT = /\.(map|md|txt)$|(^|\/)\.|GalleryScene|share\.png$|^sw\.js$/;
 
 const sha256 = (data) => createHash('sha256').update(data);
 

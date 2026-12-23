@@ -178,8 +178,9 @@ export class SquadView {
     this.roll(dtMs, squad.count);
     const pop = this.popMs / POP_MS;
     const y = this.projection.y(0) + COUNT_BELOW_CAR;
-    // Kept clear of the screen edges even with two digits at full pop.
-    const labelX = Math.max(100, Math.min(this.projection.centerX * 2 - 100, this.projection.x(x, 0)));
+    // Kept clear of the screen edges even with two digits at full pop, and with the cell beside them.
+    const margin = this.cell === null ? 100 : 100 + CELL_WIDTH;
+    const labelX = Math.max(margin, Math.min(this.projection.centerX * 2 - margin, this.projection.x(x, 0)));
     setDigits(this.count, String(this.shownCount));
     this.count
       .setPosition(labelX, y)

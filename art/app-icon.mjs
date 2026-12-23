@@ -1,4 +1,6 @@
 import { rustbucket } from './cars/rustbucket.mjs';
+import { branding } from './logo.mjs';
+import { runners } from './runners.mjs';
 import { MAT, group, mirror, oval, path, rect, row } from './style.mjs';
 
 /** The game's picture on a home screen: the first car, guns blazing, coming down the desert road. Drawn on 100 × 100. */
@@ -39,3 +41,16 @@ export const appIcons = {
   'maskable-512': [512, icon(0.68)],
   'apple-touch-icon': [180, icon(0.84)],
 };
+
+const runner = (x, y, frame) => group(x, y, runners[frame][2]);
+/** What a link to the game looks like when it is shared: 1200 × 630, with 0,0 in the middle. */
+const share = [
+  rect(-610, -330, 1220, 660, 0, '#dd9a4e', 0),
+  row(24, (i) => group(300, 40, path('M0 0 L-60 -1300 L60 -1300 Z', '#f2b765', 0), i * 15)),
+  path('M120 -330 L480 -330 L520 330 L80 330 Z', '#4b4752', 8),
+  path('M143 -330 L153 -330 L118 330 L104 330 Z M447 -330 L457 -330 L496 330 L482 330 Z', '#e9dcc0', 0),
+  row(5, (i) => rect(295, -310 + i * 150, 10, 76, 3, '#e9dcc0', 0)),
+  `<g transform="translate(300 40) scale(2.5)">${oval(6, 8, 46, 66, '#120d1a', 0, { opacity: 0.35 })}${car}${[[-60, -14, 0], [-66, 30, 1], [62, -22, 2], [66, 18, 3], [-50, 66, 2], [52, 62, 0], [2, 88, 1]].map(([x, y, step]) => runner(x, y, `soldier${step}`)).join('')}</g>`,
+  `<g transform="translate(-265 -10) scale(1.02)">${branding.logo[2]}</g>`,
+].join('');
+export const shareImage = [1200, 630, share];
