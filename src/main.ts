@@ -17,6 +17,9 @@ import { initLayout, watchViewport } from './view/viewport';
 
 let game: Phaser.Game | null = null;
 
+/** A page around the game may only be made to give up the keyboard by a tap. */
+const framed = window.parent !== window;
+
 async function start(): Promise<void> {
   await takeUpdate(() => game?.scene.isActive(SCENES.run) === true);
   void loadFont();
@@ -27,6 +30,7 @@ async function start(): Promise<void> {
     type: Phaser.AUTO,
     parent: 'app',
     backgroundColor: '#232a32',
+    autoFocus: !framed,
     scale: {
       mode: Phaser.Scale.FIT,
       /**
@@ -56,6 +60,7 @@ async function start(): Promise<void> {
   watchBackButton();
   startPicture(game);
   if (getDebugParams().overlay) installDebugOverlay(game);
+  if (framed) window.addEventListener('pointerup', () => window.focus());
   keepOffline();
 }
 
