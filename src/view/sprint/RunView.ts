@@ -1,12 +1,15 @@
 import type Phaser from 'phaser';
-import type { DamageSource, RunEvent } from '../../sim/run/events';
+import type { DamageSource, LossCause, RunEvent } from '../../sim/run/events';
 import type { LookId } from '../../sim/modes/types';
 import type { Run } from '../../sim/run/Run';
 import { gateLabel, isGoodGate } from '../../sim/run/gateMath';
+import { BossViews } from './BossViews';
 import { BulletViews } from './BulletViews';
 import { ensureDigits } from './digits';
 import { DEBRIS, Effects } from './Effects';
+import { EnemyFlashes } from './EnemyFlashes';
 import { GateViews } from './GateViews';
+import { HazardViews } from './HazardViews';
 import { LOOKS } from './looks';
 import { ObstacleViews } from './ObstacleViews';
 import { PackViews } from './PackViews';
@@ -15,15 +18,19 @@ import { PowerViews } from './PowerViews';
 import { COLORS } from './palette';
 import { Projection, lerp } from './Projection';
 import { RoadView } from './RoadView';
+import type { RunHud } from './RunHud';
 import { CAR_RIGS } from './rigs';
 import { SquadView } from './SquadView';
+import { ThreatViews } from './ThreatViews';
+import { VehicleViews } from './VehicleViews';
 import { Weather } from './Weather';
 
 /** Freezes are only for big moments, and short enough not to feel like stutter. */
-const FREEZE_MS = { multiply: 90, bigPack: 60, vehicle: 80, crate: 110, barricade: 40, end: 160 } as const;
+const FREEZE_MS = { multiply: 90, bigPack: 60, crate: 110, barricade: 40, end: 160 } as const;
 const BIG_PACK = 25;
 /** Bullets whose hits spark. */
 const SPARKS: ReadonlySet<DamageSource> = new Set(['car', 'squad', 'extra_barrel', 'war_drums', 'side_guns', 'drone_wingman']);
+const HEAVY: ReadonlySet<LossCause> = new Set(['rammer', 'vehicle', 'chain', 'boss']);
 /** How much of a car rule's extra damage shows as bigger shots. */
 const SHOT_GROWTH = 0.45;
 
@@ -38,6 +45,11 @@ export class RunView {
   private readonly gates: GateViews;
   private readonly packs: PackViews;
   private readonly obstacles: ObstacleViews;
+  private readonly vehicles: VehicleViews;
+  private readonly hazards: HazardViews;
+  private readonly threats: ThreatViews;
+  private readonly bosses: BossViews;
+  private readonly enemyFlashes: EnemyFlashes;
   private readonly bullets: BulletViews;
   private readonly squad: SquadView;
   private readonly powers: PowerViews;
@@ -51,7 +63,9 @@ export class RunView {
     scene: Phaser.Scene,
     private readonly run: Run,
     lookId: LookId,
-    private readonly announce: (words: string, lifeMs: number) => void,
+    private readonly hud: RunHud,
+    /** Hears everything that happens, after it has been drawn. */
+    private readonly listen: (event: RunEvent) => void,
   ) {
     ensureDigits(scene);
     const { projection } = this;
@@ -62,6 +76,11 @@ export class RunView {
     this.gates = new GateViews(scene, projection, run.gates);
     this.packs = new PackViews(scene, projection, this.effects, look.light);
     this.obstacles = new ObstacleViews(scene, projection, run.barricades, look.light);
+    this.vehicles = new VehicleViews(scene, projection, look.light);
+    this.hazards = new HazardViews(scene, projection, this.effects, look.light);
+    this.threats = new ThreatViews(scene, projection);
+    this.bosses = new BossViews(scene, projection, this.effects, look.light);
+    this.enemyFlashes = new EnemyFlashes(projection, this.effects, (ms) => this.hold(ms));
     const rig = CAR_RIGS[run.car.definition.id];
     this.bullets = new BulletViews(scene, projection, this.effects, rig.gun.shot);
     this.squad = new SquadView(scene, projection, this.effects, run, look.light);
@@ -80,16 +99,26 @@ export class RunView {
   update(dtMs: number, alpha: number): void {
     const { run } = this;
     this.timeMs += dtMs;
-    for (const event of run.drainEvents()) this.play(event);
+    for (const event of run.drainEvents()) {
+      if (event.type === 'bossEntered') this.hud.announceBoss(event.id);
+      this.play(event);
+      this.listen(event);
+    }
     this.road.update(lerp(run.prevDistance, run.distance, alpha), this.timeMs);
     this.weather.update(dtMs, this.timeMs);
     this.gates.update(dtMs, alpha, run.car.x);
-    this.obstacles.update(dtMs, this.timeMs, alpha, run.crates.list, run.rammers.list);
-    this.packs.update(dtMs, alpha, run.packs.list);
+    const frame = { dtMs, timeMs: this.timeMs, alpha };
+    this.threats.update(frame, run);
+    this.obstacles.update(frame, run.crates.list);
+    this.hazards.update(frame, run.hazards);
+    this.vehicles.update(frame, run);
+    this.bosses.update(frame, run.bosses.fight);
+    this.packs.update(frame, run.packs);
     this.bullets.update(run.guns.bullets, dtMs, alpha, 1 + (run.rule.damage - 1) * SHOT_GROWTH);
     this.squad.update(dtMs, this.timeMs, alpha, run);
     this.powers.update(dtMs, this.timeMs, alpha, this.squad.carView);
     this.flashes.update(dtMs);
+    this.enemyFlashes.update(dtMs);
     this.effects.update(dtMs);
   }
 
@@ -99,7 +128,7 @@ export class RunView {
 
   private play(event: RunEvent): void {
     const { effects } = this;
-    if (this.flashes.play(event)) return;
+    if (this.flashes.play(event) || this.enemyFlashes.play(event)) return;
     switch (event.type) {
       case 'damage':
         return this.hit(event);
@@ -112,11 +141,11 @@ export class RunView {
         return this.flashes.brought(event);
       case 'soldiersLost':
         this.squad.lost(event.x, event.z);
-        if (event.cause === 'rammer') effects.jolt(0.8);
+        if (HEAVY.has(event.cause)) effects.jolt(0.8);
         else if (event.cause === 'pack') effects.jolt(0.3);
         return;
       case 'overdrive':
-        return this.announce('OVERDRIVE!', 1100);
+        return this.hud.announce('OVERDRIVE!', 1100);
       case 'packBeaten': {
         const [x, y] = this.at(event.x, event.z);
         effects.ring(x, y, 60 + event.size * 2, COLORS.enemyLight);
@@ -126,15 +155,6 @@ export class RunView {
         }
         return;
       }
-      case 'rammerDestroyed': {
-        const [x, y] = this.at(event.x, event.z);
-        this.explode(x, y, 150);
-        this.hold(FREEZE_MS.vehicle);
-        return;
-      }
-      case 'rammerHit':
-        effects.jolt(1);
-        return;
       case 'crateCracked':
         return;
       case 'crateBroken': {
@@ -174,13 +194,13 @@ export class RunView {
         return;
       }
       case 'chargeStarted':
-        return this.announce('CHARGE!', 1000);
+        return this.hud.announce('CHARGE!', 1000);
       case 'barricadeBroken': {
         const y = this.projection.y(40);
         const x = this.projection.x(event.x, 0);
         effects.scatter(DEBRIS.barricade, x, y, 12, 700);
         effects.number(x + 110, y - 60, `-${event.cost}`, COLORS.enemyLight, 60, 480, 90);
-        this.announce(`LINE ${event.index + 1}`, 1500);
+        this.hud.announce(`LINE ${event.index + 1}`, 1500);
         effects.jolt(Math.min(1, 0.45 + event.index * 0.05));
         this.hold(FREEZE_MS.barricade);
         return;
@@ -194,8 +214,6 @@ export class RunView {
         }
         this.hold(FREEZE_MS.end);
         return;
-      case 'rammerWarning':
-      case 'rammerCharging':
       case 'draftOpened':
       case 'cardPicked':
         return;
@@ -221,9 +239,16 @@ export class RunView {
     if (SPARKS.has(event.source)) this.effects.spark(x, y, event.source === 'car');
     if (event.target === 'pack') {
       this.packs.hit(event.id, event.x);
-    } else if (event.target !== 'gate') {
+    } else if (event.target === 'crate' || event.target === 'barricade') {
       this.obstacles.flash(event.target, event.id);
-      if (event.target === 'rammer') this.effects.damage(event.id, event.amount, x, y);
+    } else if (event.target === 'hazard') {
+      this.hazards.flash(event.id);
+    } else if (event.target === 'boss') {
+      this.bosses.hit();
+      this.effects.damage(event.id, event.amount, x, y);
+    } else if (event.target !== 'gate' && event.target !== 'bomb') {
+      this.vehicles.flash(event.target, event.id);
+      this.effects.damage(event.id, event.amount, x, y);
     }
   }
 

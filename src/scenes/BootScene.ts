@@ -8,9 +8,9 @@ import {
 } from '../game/assets';
 import { resolveLoadout } from '../game/run/loadout';
 import { loadSheet } from '../view/sprint/art';
+import type { RunSetup } from './RunScene';
 
 const SCENE_KEY = 'Boot';
-const FIRST_SCENE = { legacy: 'Game', sprint: 'Sprint', practice: 'Sprint' } as const;
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -30,7 +30,9 @@ export class BootScene extends Phaser.Scene {
       void import('./GalleryScene').then(({ GalleryScene }) => this.scene.add('Gallery', GalleryScene, true));
       return;
     }
-    const first = debug.skipTo === null ? 'Title' : FIRST_SCENE[debug.skipTo];
-    this.scene.start(first, resolveLoadout(debug));
+    const loadout = resolveLoadout(debug);
+    if (debug.skipTo === null) this.scene.start('Title', loadout);
+    else if (debug.skipTo === 'legacy') this.scene.start('Game', loadout);
+    else this.scene.start('Run', { ...loadout, mode: debug.skipTo, ...(debug.stage === null ? {} : { stage: debug.stage }) } satisfies RunSetup);
   }
 }

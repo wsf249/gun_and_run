@@ -21,7 +21,6 @@ const PANEL_HEIGHT = 104;
 const LIGHTS_SCALE = ART_SCALE * 2;
 const LABEL_SIZE = 84;
 const TIMES_LABEL_SIZE = 104;
-const HALF = ROAD_HALF_WIDTH / 2;
 /** Within this distance the half you are about to take lights up and the other dims. */
 const DECIDING_Z = 520;
 const PULSE_MS = 130;
@@ -76,6 +75,8 @@ class PanelView {
       x: number;
       y: number;
       scale: number;
+      /** Of the panel, in road units. */
+      span: number;
       value: GateValue;
       charge: number | null;
       /** Fades a passed gate out before it slides under the squad's number. */
@@ -84,10 +85,11 @@ class PanelView {
     },
     dtMs: number,
   ): void {
-    const { x, y, scale, value, charge, fade, mood } = look;
+    const { x, y, scale, span, value, charge, fade, mood } = look;
     this.pulseMs = Math.max(0, this.pulseMs - dtMs);
     this.flashMs = Math.max(0, this.flashMs - dtMs);
-    const width = ROAD_HALF_WIDTH * scale;
+    const width = span * scale;
+    const stretch = span / ROAD_HALF_WIDTH;
     const height = PANEL_HEIGHT * scale;
     const { frame, color } = panelLook(value);
     const alpha = { plain: 0.62, aimed: 0.85, dimmed: 0.4, taken: 0, missed: 0.22 }[mood];
@@ -99,10 +101,10 @@ class PanelView {
       .setTint(this.flashMs > 0 ? COLORS.white : color)
       .setAlpha(alpha * fade);
     const standing = mood === 'taken' ? 0 : mood === 'missed' ? 0.35 * fade : 1;
-    this.frame.setPosition(x, y).setScale(ART_SCALE * scale).setAlpha(standing);
+    this.frame.setPosition(x, y).setScale(ART_SCALE * scale * stretch, ART_SCALE * scale).setAlpha(standing);
     this.lights
       .setPosition(x, y)
-      .setScale(LIGHTS_SCALE * scale)
+      .setScale(LIGHTS_SCALE * scale * stretch, LIGHTS_SCALE * scale)
       .setTint(mood === 'aimed' ? COLORS.white : color)
       .setAlpha(standing);
 
@@ -124,7 +126,7 @@ class PanelView {
     const pop = 1 + 0.28 * (this.pulseMs / PULSE_MS);
     this.label
       .setPosition(x, y - 7 * scale)
-      .setScale(((base / LABEL_SIZE) * scale * pop) || 0.01)
+      .setScale(((base / LABEL_SIZE) * scale * pop * Math.min(1, 0.4 + 0.6 * stretch)) || 0.01)
       .setAlpha(mood === 'taken' ? 0 : mood === 'missed' ? 0.6 * fade : 1);
   }
 }
@@ -183,13 +185,16 @@ export class GateViews {
   private draw(view: PairView, pair: GatePair): void {
     const z = lerp(pair.prevZ, pair.z, this.alpha);
     const scale = this.projection.scale(z);
+    const line = lerp(pair.prevX, pair.x, this.alpha);
     const next = this.gates.list.find((g) => g.taken === null) === pair;
     const half = (side: GateSide, panel: GatePanel): void => {
       const aimed = next && z < DECIDING_Z;
-      const mine = side === (pair.taken ?? gateSideAt(this.carX));
+      const mine = side === (pair.taken ?? gateSideAt(this.carX, pair));
+      const edge = side === 'left' ? -ROAD_HALF_WIDTH : ROAD_HALF_WIDTH;
       view[side].draw(
         {
-          x: this.projection.x(side === 'left' ? -HALF : HALF, z),
+          x: this.projection.x((edge + line) / 2, z),
+          span: Math.abs(edge - line),
           y: this.projection.y(z),
           scale,
           value: this.gates.valueOf(panel),

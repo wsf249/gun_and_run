@@ -103,7 +103,7 @@ export class SquadView {
       health: car.health / car.maxHealth,
       // Nothing fires or drives while cards are up or the run is over.
       driving: run.phase !== 'ended' && run.cards === null,
-      roadPxPerSecond: (run.phase === 'charging' ? run.mode.finale.chargeSpeed : run.mode.roadSpeed) * this.projection.lengthScale,
+      roadPxPerSecond: run.roadSpeed * this.projection.lengthScale,
     });
     this.gauge.update(dtMs, timeMs, this.projection.x(x, 0), this.projection.carY, run);
     this.drawAura(timeMs, x, squad);

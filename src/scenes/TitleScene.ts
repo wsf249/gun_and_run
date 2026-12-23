@@ -21,7 +21,9 @@ import {
 import { loadMeta, type MetaState } from '../game/meta/save';
 import { resolveLoadout, type Loadout } from '../game/run/loadout';
 import { onTap } from '../game/ui/UiLayer';
+import { LAST_STAGE, getStage } from '../sim/modes/campaign';
 import { getLayout } from '../view/layout';
+import type { RunSetup } from './RunScene';
 import { restartOnLayoutChange } from '../view/viewport';
 
 const SCENE_KEY = 'Title';
@@ -50,7 +52,7 @@ const INSTRUCTIONS = [
   'Drive through gates for a bonus. Shoot gold chests open for a choice of three powers.',
   'Kills earn Souls. Spend them in the Store; refunds are free.',
   'Pause with the top-left button or ESC. In a draft: keys 1–3 pick, R rerolls.',
-].join('\n\n');
+].join('\n');
 
 function formatCharacterStatBlock(c: CharacterDefinition): string {
   const critPct = Math.round(c.critChance * 100);
@@ -119,6 +121,7 @@ export class TitleScene extends Phaser.Scene {
   private enterKey!: Phaser.Input.Keyboard.Key;
   private characterIndex = 0;
   private weaponIndex = 0;
+  private stage = 1;
 
   constructor() {
     super(SCENE_KEY);
@@ -142,7 +145,7 @@ export class TitleScene extends Phaser.Scene {
     const buttonsY = height - safe.bottom - 100;
     const titleY = safe.top + 56;
     const sprintY = titleY + 104;
-    const blockTop = sprintY + 74;
+    const blockTop = sprintY + 162;
     const blockH = 860;
     const top = blockTop - 74 + Math.max(0, (buttonsY - 50 - blockTop - blockH) / 2);
     const heading = (y: number, label: string): void => {
@@ -164,6 +167,7 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.addSprintButton(cx, sprintY, meta.sprint.bestScore);
+    this.addNewModes(cx, sprintY + 106);
     heading(top + 74, 'Classic game (v0.02)');
     this.add
       .text(cx, top + 106, `Souls ${meta.souls}`, {
@@ -329,9 +333,28 @@ export class TitleScene extends Phaser.Scene {
     };
     label(-16, 'Sprint (new)', 42, '#ffffff');
     label(28, bestScore > 0 ? `Best ${bestScore}` : 'Lead a squad for one minute', 22, '#ccfbf1');
-    onTap(button, () => this.scene.start('Sprint', this.selectedLoadout()));
+    onTap(button, () => this.scene.start('Run', { ...this.selectedLoadout(), mode: 'sprint' } satisfies RunSetup));
     button.on('pointerover', () => button.setFillStyle(0x14918a, 1));
     button.on('pointerout', () => button.setFillStyle(0x0f766e, 1));
+  }
+
+  /** Plain access to the campaign and endless until the garage replaces this screen. */
+  private addNewModes(cx: number, y: number): void {
+    const small = (x: number, width: number, words: string, onPress: () => void): Phaser.GameObjects.Text => {
+      const back = this.add.rectangle(x, y, width, 74, 0x134e4a, 1).setStrokeStyle(2, 0x5eead4, 0.7).setInteractive({ useHandCursor: true });
+      onTap(back, onPress);
+      return this.add.text(x, y, words, { fontFamily: FONT, fontSize: '25px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+    };
+    const name = (): string => `${this.stage}  ${getStage(this.stage).name}`;
+    const start = (setup: RunSetup): void => void this.scene.start('Run', { ...this.selectedLoadout(), ...setup });
+    const label = small(cx - 85, 290, name(), () => start({ mode: 'campaign', stage: this.stage }));
+    const step = (by: number): void => {
+      this.stage = ((this.stage - 1 + by + LAST_STAGE) % LAST_STAGE) + 1;
+      label.setText(name());
+    };
+    small(cx - 272, 72, '◀', () => step(-1));
+    small(cx + 102, 72, '▶', () => step(1));
+    small(cx + 227, 162, 'Endless', () => start({ mode: 'endless' }));
   }
 
   private makeCarouselArrow(x: number, y: number, glyph: string, onClick: () => void): void {

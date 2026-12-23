@@ -10,6 +10,8 @@ export const COLORS = {
   good: 0x22c55e,
   goodLight: 0xbbf7d0,
   neutral: 0x94a3b8,
+  /** Bars of plating that has to go before the health behind it. */
+  armor: 0xcbd5e1,
   warning: 0xfacc15,
   power: 0x8b7bd8,
   powerLight: 0xddd6fe,

@@ -129,7 +129,7 @@ export class PowerViews {
       flame(pack.x - reach, pack.z + reach * 0.4, 0.7, 0.9, this.bodyFlames);
       flame(pack.x + reach, pack.z - reach * 0.3, 0.85, 0.9, this.bodyFlames);
     }
-    for (const { x, z, status } of [...run.rammers.list, ...run.crates.list]) {
+    for (const { x, z, status } of [...run.vehicles, ...run.crates.list]) {
       if (status.burns.length > 0) flame(x + 14, z, 0.9, 0.95, this.bodyFlames);
     }
     this.oil.finish();

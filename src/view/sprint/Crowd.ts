@@ -36,6 +36,8 @@ export interface CrowdStyle {
   /** Stretches the crowd lengthwise; only the picture, the sim's crowd stays round. */
   readonly stretch?: number;
   readonly coreSlots: number;
+  /** Shown while the crowd is in the air. */
+  readonly airborne?: RunFrame;
   /** Half-width of the road, so nobody runs off it. */
   readonly roadLimit: number;
 }
@@ -143,7 +145,7 @@ export class Crowd {
     for (const r of this.runners) tintBy(r.sprite, on);
   }
 
-  update(dtMs: number, timeMs: number, centerX: number, centerZ: number, running: boolean): void {
+  update(dtMs: number, timeMs: number, centerX: number, centerZ: number, running: boolean, liftPx = 0): void {
     const dt = Math.min(dtMs, 34) / 1000;
     const { projection, style } = this;
     const { stretch = 1 } = style;
@@ -157,7 +159,7 @@ export class Crowd {
       r.vz += (pull * (goalZ - r.z) - drag * r.vz) * dt;
       r.x += r.vx * dt;
       r.z += r.vz * dt;
-      this.draw(r, dtMs, timeMs, centerZ, projection, running);
+      this.draw(r, dtMs, timeMs, centerZ, projection, running, liftPx);
     }
   }
 
@@ -168,6 +170,7 @@ export class Crowd {
     centerZ: number,
     projection: Projection,
     running: boolean,
+    liftPx: number,
   ): void {
     const z = centerZ + r.z;
     const scale = projection.scale(z);
@@ -176,10 +179,10 @@ export class Crowd {
     const [x, y] = [projection.x(r.x, z), projection.y(z)];
     castShadow(r.shadow, x, y + FEET * scale, this.style.light, scale);
     r.sprite
-      .setPosition(x, y - Math.abs(swing) * BOB)
+      .setPosition(x, y - Math.abs(swing) * BOB - liftPx)
       .setScale(scale * ART_SCALE)
       .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05)
-      .setFrame(r.cycle[Math.floor(stride * r.cycle.length)]!, false, false);
+      .setFrame(liftPx > 0 && this.style.airborne !== undefined ? this.style.airborne : r.cycle[Math.floor(stride * r.cycle.length)]!, false, false);
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
       tintBy(r.sprite, this.chilled, r.flashMs > 0 ? 0x86efac : 0xffffff);

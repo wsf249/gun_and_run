@@ -183,6 +183,21 @@ export class Effects {
     });
   }
 
+  /** A shot that glances off armour. */
+  ricochet(x: number, y: number): void {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    this.emit('fill', x, y, {
+      color: 0xffffff,
+      vx: side * (260 + Math.random() * 220),
+      vy: 180 + Math.random() * 200,
+      lifeMs: 170,
+      fromScale: 1,
+      toScale: 1,
+      length: 26,
+      angle: side > 0 ? 0.7 : Math.PI - 0.7,
+    });
+  }
+
   /** A jagged line of short glowing pieces. */
   bolt(fromX: number, fromY: number, toX: number, toY: number): void {
     const pieces = 7;
