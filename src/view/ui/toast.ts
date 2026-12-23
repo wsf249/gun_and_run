@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { playSound } from '../../sound';
 import { DEPTH } from '../art/palette';
 import { addArt } from '../art/sprites';
 import { ART_SCALE, type MenuFrame } from '../art/sheets';
@@ -10,8 +11,9 @@ const shown = new WeakMap<Phaser.Scene, Phaser.GameObjects.Container>();
 const STAYS_MS = 1700;
 const HEIGHT = 92;
 
-/** A few words that come and go by themselves. A new one takes the place of the last. */
+/** Says why something can't be done, in a few words that go by themselves. A new one takes the place of the last. */
 export function toast(scene: Phaser.Scene, words: string, icon?: MenuFrame): void {
+  playSound('denied');
   shown.get(scene)?.destroy();
   const label = addText(scene, 0, -2, words, 28, { fit: 540 });
   const iconSpace = icon === undefined ? 0 : 60;

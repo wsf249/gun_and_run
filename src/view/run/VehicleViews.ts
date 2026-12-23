@@ -11,7 +11,7 @@ import type { Target } from '../../sim/run/Targets';
 import { ART_SCALE } from '../art/sheets';
 import type { Light } from '../art/looks';
 import { COLORS, DEPTH } from '../art/palette';
-import { FLASH_MS, Parts, pooledViews, type Frame } from './parts';
+import { FLASH_MS, KNOCK_PX, Parts, pooledViews, type Frame } from './parts';
 import { lerp, type Projection } from './Projection';
 import { BOMBER_ARM, CHAIN, ENEMY_RIGS } from '../art/rigs';
 import { Stamps, addArt, addFill, castShadow, type KeyedViews, type Sprite } from '../art/sprites';
@@ -114,7 +114,7 @@ export class VehicleViews {
     const z = lerp(target.prevZ, target.z, alpha);
     const scale = this.projection.scale(z);
     const x = this.projection.x(lerp(target.prevX, target.x, alpha), z) + shiver;
-    const y = this.projection.y(z);
+    const y = this.projection.y(z) - view.knock * KNOCK_PX;
     const [cos, sin] = [Math.cos(yaw) * scale, Math.sin(yaw) * scale];
     castShadow(view.shadow, x, y, this.light, scale * rig.shadow.x, scale * rig.shadow.y).setRotation(yaw);
     view.beams

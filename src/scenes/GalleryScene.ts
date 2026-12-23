@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { getDebugParams } from '../debug/debugParams';
 import type { LookId } from '../sim/modes/types';
+import { playSound } from '../sound';
+import { ALL_SOUNDS, SOUNDS } from '../sound/sounds';
 import { LOGICAL_WIDTH, getLayout } from '../view/layout';
 import { getCar } from '../sim/content/cars';
 import { ART_SCALE, loadLook, loadSheet, propsTexture, type ArtFrame, type RunFrame, type SheetName } from '../view/art/sheets';
@@ -48,7 +50,8 @@ export class GalleryScene extends Phaser.Scene {
   }
 
   init(data: Partial<GalleryData>): void {
-    this.page = data.page ?? 0;
+    // The sounds come last, and pages go round.
+    this.page = data.page ?? (getDebugParams().gallery === 'sound' ? -1 : 0);
     this.lookId = data.look ?? getDebugParams().look ?? 'day';
   }
 
@@ -78,6 +81,7 @@ export class GalleryScene extends Phaser.Scene {
       ['Gates, crates, hazards', () => this.showRoadObjects()],
       ['Shots and effects', () => this.showEffects()],
       ...this.everySprite(),
+      ['Sounds: tap to hear', () => this.showSounds()],
     ];
     this.page = (this.page + pages.length) % pages.length;
     const [title, show] = pages[this.page]!;
@@ -339,6 +343,25 @@ export class GalleryScene extends Phaser.Scene {
         this.effects.scatter(DEBRIS.barricade, 180, TOP + 880, 12, 520);
       }
       if (Math.floor(t / 130) !== Math.floor((t - dt) / 130)) this.effects.smoke(230, TOP + 470, 1, ROAD_SPEED);
+    });
+  }
+
+  /** Every sound as the game plays it: through the mixer, at the volume in the settings. */
+  private showSounds(): void {
+    const { height, safe } = getLayout();
+    const columns = 4;
+    const rows = Math.ceil(ALL_SOUNDS.length / columns);
+    const step = Math.min(100, (height - safe.bottom - 110 - TOP) / rows);
+    ALL_SOUNDS.forEach((id, i) => {
+      const x = 96 + (i % columns) * 176;
+      const y = TOP + safe.top + (Math.floor(i / columns) + 0.5) * step;
+      const back = this.add.rectangle(x, y, 168, step - 8, COLORS.plate).setDepth(DEPTH.overlay).setInteractive({ useHandCursor: true });
+      back.on('pointerdown', () => back.setFillStyle(COLORS.player));
+      back.on('pointerout', () => back.setFillStyle(COLORS.plate));
+      back.on('pointerup', () => back.setFillStyle(COLORS.plate));
+      onTap(back, () => playSound(id), true);
+      this.label(x, y - 10, id.replace('_', ' '), 21).setDepth(DEPTH.overlay);
+      this.label(x, y + 17, `${SOUNDS[id].level} dB`, 16).setDepth(DEPTH.overlay);
     });
   }
 

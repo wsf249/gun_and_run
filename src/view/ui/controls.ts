@@ -3,6 +3,7 @@ import { ART_SCALE } from '../art/sheets';
 import { COLORS } from '../art/palette';
 import { addArt, type Sprite } from '../art/sprites';
 import { addPlate, resizePlate, type Plate } from './plates';
+import { playSound } from '../../sound';
 import { MIN_TOUCH, onTap } from './press';
 
 const SWITCH = { width: 124, height: 58, travel: 33 } as const;
@@ -24,8 +25,9 @@ export class Toggle extends Phaser.GameObjects.Container {
     onTap(this, () => {
       this.isOn = !this.isOn;
       this.draw(true);
+      playSound('tap', this.isOn ? 1.3 : 0.85);
       onChange(this.isOn);
-    });
+    }, true);
   }
 
   private draw(moves: boolean): void {
@@ -69,6 +71,7 @@ export class Slider extends Phaser.GameObjects.Container {
       this.value = next;
       this.draw();
       onChange(next);
+      playSound('tap', 0.8 + next * 0.6);
     };
     this.on('pointerdown', follow);
     this.on('drag', follow);

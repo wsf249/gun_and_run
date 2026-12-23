@@ -19,6 +19,8 @@ export interface ButtonOptions {
   /** Of an icon's drawn size. */
   readonly iconScale?: number;
   readonly flipIcon?: boolean;
+  /** What it does has a sound of its own. */
+  readonly silent?: boolean;
   readonly onPress: () => void;
 }
 
@@ -45,7 +47,7 @@ export class Button extends Phaser.GameObjects.Container {
   ) {
     super(scene, x, y);
     scene.add.existing(this);
-    const { width, height, kind = 'slate', label, size = 34, sub, icon, iconScale = 0.8, onPress } = options;
+    const { width, height, kind = 'slate', label, size = 34, sub, icon, iconScale = 0.8, silent = false, onPress } = options;
     this.kind = kind;
     this.plate = this.makePlate();
     this.icon = icon === undefined ? null : addArt(scene, icon, 0).setScale(ART_SCALE * iconScale).setFlipX(options.flipIcon === true);
@@ -57,7 +59,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(Math.max(width, MIN_TOUCH), Math.max(height, MIN_TOUCH));
     this.setInteractive({ useHandCursor: true });
     squash(this);
-    onTap(this, onPress);
+    onTap(this, onPress, silent);
   }
 
   setKind(kind: ButtonKind): this {

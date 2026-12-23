@@ -24,7 +24,7 @@ describe('debug links', () => {
       squad: 80,
       godMode: true,
       look: 'dusk',
-      gallery: true,
+      gallery: 'art',
     });
     expect(parseDebugParams('?t=90').startMs).toBe(90_000);
   });

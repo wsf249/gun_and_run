@@ -1,16 +1,14 @@
 import type Phaser from 'phaser';
 import type { Settings } from '../../save/SaveData';
 import { changeSettings, getSave, getSettings } from '../../save/session';
+import { TRACK } from '../../sound/music';
 import { canVibrate, buzz } from '../haptics';
 import { Button } from '../ui/Button';
 import { Slider, Toggle } from '../ui/controls';
 import { Modal, ask } from '../ui/Modal';
 import { INKS, addText } from '../ui/text';
 
-/** There is no track to play yet. Turning this on brings back its slider. */
-const HAS_MUSIC = false;
-
-const ROW = 92;
+const ROW = 90;
 type Switch = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 
 export interface SettingsActions {
@@ -24,11 +22,12 @@ export interface SettingsActions {
 /** Everything about the player's phone, ears and hands. Changes count at once. */
 export function openSettings(scene: Phaser.Scene, { onReset, onChange, onClose }: SettingsActions = {}): Modal {
   const settings = getSettings();
-  const volumes: readonly (readonly [string, 'sound' | 'music'])[] = [['Sound', 'sound'], ...(HAS_MUSIC ? ([['Music', 'music']] as const) : [])];
+  const volumes: readonly (readonly [string, 'sound' | 'music'])[] = [['Sound', 'sound'], ...(TRACK === null ? [] : ([['Music', 'music']] as const))];
   const switches: readonly (readonly [string, Switch])[] = [
     ['Screen shake', 'shake'],
     ['Flashes and lightning', 'flashes'],
     ['Damage numbers', 'damageNumbers'],
+    ['Radio chatter', 'chatter'],
     ['Left-handed', 'leftHanded'],
     ...(canVibrate() ? ([['Vibration', 'vibration']] as const) : []),
   ];

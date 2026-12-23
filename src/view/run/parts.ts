@@ -1,4 +1,5 @@
 import type { Status } from '../../sim/run/Targets';
+import { getSettings } from '../../save/session';
 import { COLORS } from '../art/palette';
 import { KeyedViews, hiddenPool, tintBy, type Sprite } from '../art/sprites';
 
@@ -21,16 +22,24 @@ export class Parts {
   destroy(): void {
     for (const part of this.parts) part.destroy();
   }
+  /** 1 at the moment of a hit, 0 soon after: how far it is still knocked back. */
+  get knock(): number {
+    return this.flashMs / FLASH_MS;
+  }
   /** Flashes `bodies` when hit and chills them while stunned or slowed. */
   tint(dtMs: number, status: Status, ...bodies: readonly Sprite[]): void {
-    this.flashMs = Math.max(0, this.flashMs - dtMs);
     const hit = this.flashMs > 0;
+    // Afterwards, so that even the longest frame shows it once.
+    this.flashMs = Math.max(0, this.flashMs - dtMs);
     const chilled = !hit && (status.stunnedMs > 0 || status.slowMs > 0);
-    for (const body of bodies) tintBy(body, chilled, hit ? HIT_TINT : COLORS.white);
+    for (const body of bodies) tintBy(body, chilled, hit ? hitTint() : COLORS.white);
   }
 }
 export const FLASH_MS = 60;
-export const HIT_TINT = 0xffd9d0;
+/** Things under fire flicker many times a second, which is exactly what some players turn off. */
+export const hitTint = (): number => (getSettings().flashes ? 0xffd9d0 : COLORS.white);
+/** How far a hit pushes something up the road, in px. */
+export const KNOCK_PX = 4;
 
 export function pooledViews<S extends { readonly id: number }, V extends Parts>(
   create: () => V,

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { Unlock } from '../../sim/modes/campaign';
+import { playSound } from '../../sound';
 import { COLORS, DEPTH } from '../art/palette';
 import { ART_SCALE } from '../art/sheets';
 import { addArt } from '../art/sprites';
@@ -27,6 +28,7 @@ export class UnlockReveal {
     const { height, safe } = getLayout();
     const x = LOGICAL_WIDTH / 2;
     const y = height * 0.4;
+    playSound('unlock');
     const { kind, name, line } = wordsFor(unlock);
     const icon = iconFor(unlock);
     const power = unlock.kind === 'power';
@@ -49,6 +51,7 @@ export class UnlockReveal {
       kind: 'teal',
       label: left > 0 ? 'What else?' : 'Nice!',
       size: 46,
+      silent: left > 0,
       onPress: () => {
         if (scene.time.now < openAt) return;
         box.destroy();

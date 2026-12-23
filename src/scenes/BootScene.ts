@@ -25,7 +25,7 @@ export class BootScene extends Phaser.Scene {
 
   private leave(): void {
     const { gallery, play, stage } = getDebugParams();
-    if (gallery) {
+    if (gallery !== null) {
       // Not part of the game, so nobody else downloads it.
       void import('./GalleryScene').then(({ GalleryScene }) => {
         this.scene.add(SCENES.gallery, GalleryScene, true);

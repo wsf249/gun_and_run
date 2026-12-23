@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { playSound } from '../../sound';
 import { COLORS } from '../art/palette';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 
@@ -35,6 +36,7 @@ function addDoors(scene: Phaser.Scene): Doors {
 export function goTo(scene: Phaser.Scene, key: string, data: object = {}): void {
   if (leaving) return;
   leaving = true;
+  playSound('doors');
   const { height } = getLayout();
   const [top, bottom] = addDoors(scene);
   top.y = -height / 2;

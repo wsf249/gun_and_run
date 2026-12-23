@@ -6,6 +6,7 @@ import { BOSS_NAMES } from '../../sim/content/enemies';
 import { LAST_STAGE, getStage } from '../../sim/modes/campaign';
 import type { ModeConfig } from '../../sim/modes/types';
 import type { RunResult } from '../../sim/run/Run';
+import { playSound } from '../../sound';
 import { COLORS, DEPTH } from '../art/palette';
 import { ART_SCALE, type MenuFrame } from '../art/sheets';
 import { addArt } from '../art/sprites';
@@ -85,6 +86,8 @@ export class Summary {
     const { result, mode, save, car } = info;
     const { height, safe } = getLayout();
     this.deafUntil = scene.time.now + DEAF_MS;
+    if (result.won) playSound('win');
+    else if (result.mode !== 'endless') playSound('loss');
     const shade = scene.add.rectangle(0, height / 2, LOGICAL_WIDTH + 40, height + 40, COLORS.garage).setInteractive();
     const dim = scene.add.rectangle(0, height / 2, LOGICAL_WIDTH + 40, height + 40, COLORS.plateDark, 0.72);
     this.box.add([shade, drawWall(scene, 0, height).setX(-LOGICAL_WIDTH / 2), dim]);
@@ -122,7 +125,9 @@ export class Summary {
     const line = addText(this.scene, 0, top + 200, small, 31, { color: good ? INKS.gain : INKS.soft, fit: WIDTH - 20 });
     this.box.add([title, headline, line]);
     this.pop(headline, 60);
-    if (good) this.pop(line, 420);
+    if (!good) return;
+    this.pop(line, 420);
+    playSound('chime', 1, 420);
   }
 
   /** A lost stage: how much road, or how much of the boss, was left. */
@@ -179,7 +184,9 @@ export class Summary {
     const sum = addText(this.scene, -LEFT - 42, y - 3, '', 30, { originX: 1, color: INKS.white });
     this.box.add([addPlate(this.scene, 'panel_teal', 0, y, WIDTH, HEIGHTS.scrap), icon, plus, sum]);
     this.grow(earned, COUNT_MS, 350, (value) => {
-      plus.setText(`+${count(value)}`);
+      const words = `+${count(value)}`;
+      if (words !== plus.text) playSound('scrap', 1 + (0.5 * value) / Math.max(1, earned));
+      plus.setText(words);
       sum.setText(`Total ${count(total - earned + Math.round(value))}`);
     }, () => {
       this.pop(plus);

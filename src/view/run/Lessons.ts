@@ -23,6 +23,8 @@ export class Lessons {
   private readonly left: Lesson[];
   private current: Lesson | null = null;
   private startX = 0;
+  /** In road time: when the words have faded by themselves. */
+  private currentUntilMs = 0;
 
   constructor(
     private readonly run: Run,
@@ -34,6 +36,14 @@ export class Lessons {
   /** For someone who has done all this before. */
   skip(): void {
     this.left.length = 0;
+  }
+
+  /** Whether there are words up now, or will be soon. A whole scripted opening counts as one lesson. */
+  speaksWithin(ms: number): boolean {
+    const { roadMs } = this.run.ctx;
+    if (this.current !== null && roadMs < this.currentUntilMs) return true;
+    const next = this.left[0];
+    return next !== undefined && (this.run.mode.stage === 1 || next.atMs < roadMs + ms);
   }
 
   hear(event: RunEvent): void {
@@ -48,7 +58,9 @@ export class Lessons {
     if (next !== undefined && this.run.ctx.roadMs >= next.atMs) {
       this.current = this.left.shift()!;
       this.startX = this.run.car.x;
-      this.board.showHint(next.words, next.until === 'time' ? TIMED_MS : LONGEST_MS, next.until === 'steer');
+      const lifeMs = next.until === 'time' ? TIMED_MS : LONGEST_MS;
+      this.currentUntilMs = this.run.ctx.roadMs + lifeMs;
+      this.board.showHint(next.words, lifeMs, next.until === 'steer');
     }
     if (this.current?.until === 'steer' && Math.abs(this.run.car.x - this.startX) > STEERED_BY) this.finish();
   }

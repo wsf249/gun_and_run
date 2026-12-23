@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { getSettings } from '../../save/session';
 import { ROAD_HALF_WIDTH } from '../../sim/geometry';
 import { gateSideAt, type GatePair, type GatePanel, type GateSide, type Gates } from '../../sim/run/Gates';
 import { gateLabel, isGoodGate, type GateValue } from '../../sim/run/gateMath';
@@ -67,7 +68,7 @@ class PanelView {
 
   bump(turnedGood: boolean): void {
     this.pulseMs = PULSE_MS;
-    if (turnedGood) this.flashMs = 260;
+    if (turnedGood && getSettings().flashes) this.flashMs = 260;
   }
 
   draw(

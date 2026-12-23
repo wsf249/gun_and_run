@@ -4,7 +4,7 @@ import { COLORS } from '../art/palette';
 import type { Projection } from './Projection';
 
 /** How long a moment holds the picture still. */
-const HOLD_MS = { vehicle: 80, plate: 50, part: 130, dying: 200, defeated: 150 } as const;
+const HOLD_MS = { vehicle: 50, plate: 40, part: 130, dying: 200, defeated: 150 } as const;
 const DEFLECT_PAUSE_MS = 45;
 
 /** Plays the moments of vehicles, hazards and bosses. */

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { playSound } from '../../sound';
 import { isLeaving } from './curtain';
 
 /** Smallest side of anything that can be tapped: 44 CSS px on a phone 360 wide. */
@@ -6,9 +7,10 @@ export const MIN_TOUCH = 88;
 
 /**
  * Fires only when the press also began on the target. Panels pop up mid-drag, and lifting the
- * steering thumb must not pick whatever appeared under it.
+ * steering thumb must not pick whatever appeared under it. `silent` is for taps whose result has a
+ * sound of its own.
  */
-export function onTap(target: Phaser.GameObjects.GameObject, onPress: () => void): void {
+export function onTap(target: Phaser.GameObjects.GameObject, onPress: () => void, silent = false): void {
   let pressed = false;
   target.on('pointerdown', () => {
     pressed = true;
@@ -20,7 +22,9 @@ export function onTap(target: Phaser.GameObjects.GameObject, onPress: () => void
     if (!pressed) return;
     pressed = false;
     // The screen is already on its way to another one.
-    if (!isLeaving()) onPress();
+    if (isLeaving()) return;
+    if (!silent) playSound('tap');
+    onPress();
   });
 }
 

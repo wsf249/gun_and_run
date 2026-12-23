@@ -5,7 +5,7 @@ import type { Crate } from '../../sim/run/Crates';
 import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { Light } from '../art/looks';
 import { COLORS, DEPTH } from '../art/palette';
-import { FLASH_MS, Parts, pooledViews, type Frame } from './parts';
+import { FLASH_MS, KNOCK_PX, Parts, pooledViews, type Frame } from './parts';
 import { lerp, type Projection } from './Projection';
 import { addArt, addDigits, castShadow, setDigits, type Digits, type KeyedViews, type Sprite } from '../art/sprites';
 
@@ -85,7 +85,7 @@ export class ObstacleViews {
     const { dtMs, alpha } = this.frame;
     const z = lerp(crate.prevZ, crate.z, alpha);
     const scale = this.projection.scale(z);
-    const [x, y] = [this.projection.x(crate.x, z), this.projection.y(z)];
+    const [x, y] = [this.projection.x(crate.x, z), this.projection.y(z) - view.knock * KNOCK_PX];
     const hit = view.flashMs > 0;
     castShadow(view.shadow, x, y, this.light, scale);
     view.body
@@ -108,7 +108,7 @@ export class ObstacleViews {
         .setPosition(this.projection.x(-ROAD_HALF_WIDTH + step * (i + 0.5), z), y + (i % 2) * 5)
         .setScale(ART_SCALE * scale)
         .setVisible(Math.abs(-ROAD_HALF_WIDTH + step * (i + 0.5) - line.weakX) > WEAK_CLEARANCE);
-      view.tint(i === 0 ? dtMs : 0, line.status, piece);
+      view.tint(i === PIECES - 1 ? dtMs : 0, line.status, piece);
     });
     // The number is what it costs from where the car is now, and it waits at the weak spot.
     const aimed = this.barricades.isWeakAt(line, this.carX);

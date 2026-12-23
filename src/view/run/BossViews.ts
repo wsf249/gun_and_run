@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { getSettings } from '../../save/session';
 import { FANGS, OVERLORD, PLOW, type BossId } from '../../sim/content/enemies';
 import type { AnyBoss } from '../../sim/run/bosses/Bosses';
 import type { Hive } from '../../sim/run/bosses/Hive';
@@ -9,7 +10,7 @@ import { ART_SCALE, type BossFrame, type RunFrame } from '../art/sheets';
 import { DEBRIS, type Effects } from './Effects';
 import type { Light } from '../art/looks';
 import { COLORS, DEPTH } from '../art/palette';
-import { FLASH_MS, HIT_TINT, type Frame } from './parts';
+import { FLASH_MS, hitTint, type Frame } from './parts';
 import { lerp, type Projection } from './Projection';
 import { ELITE_RIGS, OVERLORD_RIG } from '../art/rigs';
 import { addArt, addFill, castShadow, tintBy, type Sprite } from '../art/sprites';
@@ -45,9 +46,9 @@ abstract class BossView<B extends AnyBoss> {
 
   draw(frame: Frame, boss: B): void {
     this.frame = frame;
-    this.flashMs = Math.max(0, this.flashMs - frame.dtMs);
     for (const sprite of this.sprites) sprite.setVisible(true);
     this.show(boss);
+    this.flashMs = Math.max(0, this.flashMs - frame.dtMs);
     const [x, y] = this.at(boss);
     if (boss.phase === 'dying') this.fallApart(x, y);
     else if (this.hurt(boss) < 0.5) this.smoulder(x, y);
@@ -84,7 +85,7 @@ abstract class BossView<B extends AnyBoss> {
   /** Puts a part at its offset from the middle of its vehicle. */
   protected put(sprite: Sprite, [x, y, scale]: readonly [number, number, number], dx = 0, dy = 0, chilled = false): Sprite {
     const hit = this.flashMs > 0;
-    tintBy(sprite, chilled && !hit, hit ? HIT_TINT : COLORS.white);
+    tintBy(sprite, chilled && !hit, hit ? hitTint() : COLORS.white);
     return sprite.setPosition(x + dx * scale, y + dy * scale).setScale(ART_SCALE * scale * (hit ? HIT_SCALE : 1));
   }
 
@@ -216,7 +217,7 @@ class FangsView extends BossView<TwinFangs> {
         const muzzle = rig.muzzles[n]!;
         this.put(flash, car.place, muzzle.x, muzzle.y + 10)
           .setFlipY(true)
-          .setVisible(alive && fang.firing && boss.act === 'fire' && Math.floor((boss.actMs / FANGS.fireMs) * FANGS.volleys * 2) % 2 === 0);
+          .setVisible(getSettings().flashes && alive && fang.firing && boss.act === 'fire' && Math.floor((boss.actMs / FANGS.fireMs) * FANGS.volleys * 2) % 2 === 0);
       });
       const [back, fill] = car.bar;
       const share = part.health / part.maxHealth;
@@ -331,7 +332,7 @@ class OverlordView extends BossView<Overlord> {
       const angle = turret.alive ? Math.atan2(target[1] - sprite.y, target[0] - sprite.x) - Math.PI / 2 : 0.6 - i;
       const kick = turret.firing && boss.act === 'fire' ? Math.floor((boss.actMs / OVERLORD.fireMs) * OVERLORD.volleys * 2) % 2 === 0 : false;
       sprite.setRotation(angle);
-      if (!kick) return;
+      if (!kick || !getSettings().flashes) return;
       const reach = rig.turret.muzzleY * place[2];
       flash
         .setVisible(true)

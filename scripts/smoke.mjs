@@ -1,9 +1,9 @@
 /**
  * Plays the built game in headless Chromium at phone size with real taps, several times faster
- * than normal, and fails on any page or console error. Three players at once: someone new, from
+ * than normal, and fails on any page or console error. Four players at once: someone new, from
  * the first launch through stage 1, its summary and a first upgrade; someone half way through the
- * campaign who plays a sprint; and debug links to a boss and to endless, plus browsers that refuse
- * to store anything. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
+ * campaign who plays a sprint; someone who switches every setting off; and debug links to a boss and
+ * to endless, plus browsers that refuse to store anything. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
  */
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -213,6 +213,77 @@ async function playSprint(browser) {
   return result;
 }
 
+/** Switches a setting by the words beside it; the settings must be open. */
+async function flip(page, words) {
+  const y = await page.evaluate((wanted) => {
+    const seek = (list) => list.flatMap((object) => (object.text === wanted ? [object] : seek(object.list ?? [])));
+    const [label] = seek(window.__game.scene.getScene('Run').children.list);
+    const canvas = document.querySelector('canvas').getBoundingClientRect();
+    return label === undefined ? null : canvas.top + (label.getWorldTransformMatrix().ty / window.__game.scale.height) * canvas.height;
+  }, words);
+  check(y !== null, `There is no setting "${words}"`);
+  await page.touchscreen.tap((562 / 720) * VIEW.width, y);
+  await page.waitForTimeout(60);
+}
+
+/** Fights an elite twice, as it comes and with everything switched off, and compares what was seen and felt. */
+async function trySettings(browser) {
+  const page = await openPage(browser, 'seed=2&boss=fangs&god=1&squad=30', () => {
+    window.buzzes = 0;
+    navigator.vibrate = () => Boolean((window.buzzes += 1));
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real {
+      constructor(...options) {
+        super(...options);
+        window.audio = this;
+      }
+    };
+  });
+  const fight = async () => {
+    await arrive(page, 'Run');
+    await page.evaluate(() => {
+      window.buzzes = 0;
+      const seen = (window.seen = { shake: 0, muzzles: 0, hits: 0, numbers: 0, words: 0 });
+      const scene = window.__game.scene.getScene('Run');
+      // As it is written, and with red and blue swapped, as the engine may keep it.
+      const HIT_TINTS = [0xffd9d0, 0xd0d9ff];
+      const look = () => {
+        const { scrollX, scrollY } = scene.cameras.main;
+        seen.shake = Math.max(seen.shake, Math.abs(scrollX), Math.abs(scrollY));
+        for (const object of scene.children.list) {
+          if (!object.visible || object.alpha === 0) continue;
+          if (/^muzzle/.test(object.frame?.name ?? '')) seen.muzzles += 1;
+          if (HIT_TINTS.includes(object.tintTopLeft)) seen.hits += 1;
+          if (object.type === 'BitmapText' && object.fontSize === 26) seen.numbers += 1;
+          if (object.frame?.name === 'radio') seen.words += 1;
+        }
+      };
+      scene.events.on('postupdate', look);
+      scene.events.once('shutdown', () => scene.events.off('postupdate', look));
+    });
+    await drive(page, finished);
+    return page.evaluate(() => ({ ...window.seen, buzzes: window.buzzes }));
+  };
+  const on = await fight();
+  for (const [what, much] of Object.entries(on)) check(much > 0, `No ${what} with everything on: ${JSON.stringify(on)}`);
+  check(await page.evaluate(() => window.audio?.state === 'running' && window.audio.currentTime > 0), 'The sound never started');
+
+  await page.reload();
+  await arrive(page, 'Run');
+  await tap(page, 'ui_pause');
+  await page.waitForTimeout(300);
+  await tap(page, 'Settings');
+  await page.waitForTimeout(300);
+  for (const words of ['Screen shake', 'Flashes and lightning', 'Damage numbers', 'Radio chatter', 'Vibration']) await flip(page, words);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  const off = await fight();
+  for (const [what, much] of Object.entries(off)) check(much === 0, `Still ${what} with everything off: ${JSON.stringify(off)}`);
+  await page.context().close();
+}
+
 async function followLinks(browser) {
   const boss = await openPage(browser, 'seed=2&boss=plow&god=1');
   await arrive(boss, 'Run');
@@ -257,6 +328,7 @@ try {
     named('new player', async (browser) => void (stage = await playAsNew(browser))),
     named('sprint', async (browser) => void (sprint = await playSprint(browser))),
     named('links', followLinks),
+    named('settings', trySettings),
   ]);
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));
@@ -268,5 +340,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; a boss, endless, no storage and an old save.`,
+  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; a boss, endless, no storage and an old save; sound, and every setting on and off.`,
 );

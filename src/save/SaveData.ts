@@ -23,6 +23,8 @@ export interface Settings {
   /** Lightning, glows and anything else that lights up at once. */
   readonly flashes: boolean;
   readonly damageNumbers: boolean;
+  /** Lines from the radio. */
+  readonly chatter: boolean;
   readonly leftHanded: boolean;
   readonly vibration: boolean;
 }
@@ -63,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shake: true,
   flashes: true,
   damageNumbers: true,
+  chatter: true,
   leftHanded: false,
   vibration: true,
 };
@@ -123,7 +126,7 @@ export function readSave(stored: unknown): SaveData {
     if (ms > 0) stageMs[stage] = ms;
   }
   const settings = asRaw(raw.settings);
-  const { sound, music, shake, flashes, damageNumbers, leftHanded, vibration } = DEFAULT_SETTINGS;
+  const { sound, music, shake, flashes, damageNumbers, chatter, leftHanded, vibration } = DEFAULT_SETTINGS;
   return {
     version: SAVE_VERSION,
     scrap: whole(raw.scrap, MOST_SCRAP),
@@ -145,6 +148,7 @@ export function readSave(stored: unknown): SaveData {
       shake: yes(settings.shake, shake),
       flashes: yes(settings.flashes, flashes),
       damageNumbers: yes(settings.damageNumbers, damageNumbers),
+      chatter: yes(settings.chatter, chatter),
       leftHanded: yes(settings.leftHanded, leftHanded),
       vibration: yes(settings.vibration, vibration),
     },

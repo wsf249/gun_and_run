@@ -10,14 +10,17 @@ import type { CarId } from '../sim/content/cars';
 import { onlyScrapIncome } from '../sim/content/upgrades';
 import { bossMode, bossStartMs, previewMode } from '../sim/modes/debug';
 import type { LookId, ModeConfig, ModeId } from '../sim/modes/types';
+import { gameSound } from '../sound';
+import { RunSounds } from '../sound/RunSounds';
 import { loadLook, loadSheet } from '../view/art/sheets';
-import { feel } from '../view/haptics';
+import { Haptics } from '../view/haptics';
 import { DragSteering } from '../view/input/DragSteering';
 import { whenPlayerLeaves } from '../view/leaving';
 import { openSettings } from '../view/menu/SettingsPanel';
 import { DraftCards } from '../view/run/DraftCards';
 import { Lessons } from '../view/run/Lessons';
 import { PauseMenu } from '../view/run/PauseMenu';
+import { Radio } from '../view/run/Radio';
 import { RunHud } from '../view/run/RunHud';
 import { RunView } from '../view/run/RunView';
 import { Summary } from '../view/run/Summary';
@@ -68,6 +71,9 @@ export class RunScene extends Phaser.Scene {
   private view!: RunView;
   private hud!: RunHud;
   private lessons!: Lessons;
+  private sounds!: RunSounds;
+  private radio!: Radio;
+  private haptics!: Haptics;
   private steering!: DragSteering;
   private stepper!: FixedStep;
   private pauseMenu!: PauseMenu;
@@ -132,9 +138,14 @@ export class RunScene extends Phaser.Scene {
     this.hud = new RunHud(this, this.run, () => this.pauseRun());
     this.lessons = new Lessons(this.run, this.hud);
     if (knows(mode, store.data)) this.lessons.skip();
+    this.haptics = new Haptics();
+    this.radio = new Radio(this.run, this.hud, this.lessons);
+    this.sounds = new RunSounds(this.run, (cue) => gameSound.play(cue));
     this.view = new RunView(this, this.run, this.look, this.hud, (event) => {
+      this.sounds.hear(event);
       this.lessons.hear(event);
-      feel(event);
+      this.radio.hear(event);
+      this.haptics.hear(event);
     });
     this.steering = new DragSteering(this, this.run.car.halfWidth);
     this.pauseMenu = new PauseMenu(this);
@@ -151,6 +162,8 @@ export class RunScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(LAYOUT_CHANGED_EVENT, this.hud.applyLayout, this.hud);
       unlockHeight();
+      gameSound.hush();
+      gameSound.setIntensity(0);
     });
   }
 
@@ -162,15 +175,19 @@ export class RunScene extends Phaser.Scene {
     if (this.phase === 'paused') return;
     if (this.phase === 'playing') this.play(dtMs);
     else this.waitForPanel(dtMs);
+    this.haptics.update(dtMs);
     this.view.update(dtMs, this.stepper.alpha);
     this.hud.update(dtMs);
   }
 
   private play(dtMs: number): void {
     this.lessons.update();
+    this.radio.update(dtMs);
     this.steering.updateKeys(dtMs);
     const { targetX } = this.steering;
     this.stepper.advance(this.view.takeFreeze(dtMs), (stepMs) => this.run.step(stepMs, { targetX }));
+    this.sounds.update();
+    gameSound.setIntensity(this.sounds.intensity);
     if (this.run.result !== null) {
       // Saved at once, in case the player is gone before the summary shows.
       this.outcome = this.bank.finish();
@@ -239,6 +256,7 @@ export class RunScene extends Phaser.Scene {
   private pauseRun(): void {
     if (this.phase !== 'playing') return;
     this.phase = 'paused';
+    gameSound.hush();
     this.steering.release();
     this.hud.setPauseVisible(false);
     this.pauseMenu.show(this.run, {

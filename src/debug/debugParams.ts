@@ -53,8 +53,8 @@ export interface DebugParams {
   readonly godMode: boolean;
   /** `look=dusk`: road look, in place of the mode's own. */
   readonly look: LookId | null;
-  /** `gallery=1`: show every sprite instead of the game. */
-  readonly gallery: boolean;
+  /** `gallery=1`: show every sprite instead of the game. `gallery=sound` opens it at the sounds. */
+  readonly gallery: 'art' | 'sound' | null;
 }
 
 function parseSeed(raw: string | null): number | null {
@@ -119,7 +119,7 @@ export function parseDebugParams(search: string): DebugParams {
     squad: parseWhole(query.get('squad'), 0, MAX_SQUAD),
     godMode: flag('god'),
     look: LOOK_IDS.find((id) => id === query.get('look')) ?? null,
-    gallery: flag('gallery'),
+    gallery: query.get('gallery') === 'sound' ? 'sound' : flag('gallery') ? 'art' : null,
   };
 }
 

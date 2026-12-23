@@ -4,6 +4,7 @@ import type { Car } from '../../sim/run/Car';
 import type { GainCause } from '../../sim/run/events';
 import type { Run } from '../../sim/run/Run';
 import type { Squad } from '../../sim/run/Squad';
+import { rollMs } from '../../sound/cues';
 import { ART_SCALE } from '../art/sheets';
 import { CarGauge } from './CarGauge';
 import { CarView } from './CarView';
@@ -20,6 +21,7 @@ const COUNT_SIZE = 112;
 const COUNT_BELOW_CAR = 186;
 const BAR_WIDTH = 150;
 const POP_MS = 260;
+const HOP_PX = 16;
 const CELL_SIZE = 1.75;
 const CELL_WIDTH = 60;
 /** The number is as teal as the cells, where a squad's is white. */
@@ -40,6 +42,11 @@ export class SquadView {
   private popMs = 0;
   private popColor: number = COLORS.white;
   private blow: Point = { x: 0, z: 80 };
+  /** The number climbs to a gain, as long as its sound does; losses show at once. */
+  private shownCount: number;
+  private rollFrom = 0;
+  private rollLeftMs = 0;
+  private rollAllMs = 1;
   private joinFrom: 'roadside' | 'squad' = 'roadside';
 
   constructor(
@@ -61,6 +68,7 @@ export class SquadView {
       coreSlots: SQUAD_CORE_SLOTS,
       roadLimit: ROAD_HALF_WIDTH - 8,
     });
+    this.shownCount = squad.count;
     this.crowd.grow(squad.soldiers, car.x, null);
     this.aura = addArt(scene, 'glow', DEPTH.marks).setTint(COLORS.playerLight).setVisible(false);
     this.carView = new CarView(scene, CAR_RIGS[car.definition.id], effects, light);
@@ -73,13 +81,16 @@ export class SquadView {
   }
 
   /** `turned` is what the gate did, so doubling looks like splitting and adds run in. */
-  joined(cause: GainCause, multiplied: boolean): void {
+  joined(count: number, cause: GainCause, multiplied: boolean): void {
     this.joinFrom = cause === 'field_medic' || multiplied ? 'squad' : 'roadside';
     this.pop(COLORS.goodLight);
+    this.rollLeftMs = this.rollAllMs = rollMs(count);
+    this.rollFrom = this.shownCount;
   }
 
   lost(x: number, z: number): void {
     this.blow = { x, z };
+    this.rollLeftMs = 0;
     this.pop(COLORS.enemyLight);
   }
 
@@ -87,11 +98,18 @@ export class SquadView {
     this.carView.hurt();
   }
 
+  wreck(): void {
+    this.carView.wreck();
+  }
+
   update(dtMs: number, timeMs: number, alpha: number, run: Run): void {
     const { car, squad } = run;
     const x = lerp(car.prevX, car.x, alpha);
     this.matchCount(squad.soldiers, x);
-    this.crowd.update(dtMs, timeMs, x, 0, true);
+    const { result } = run;
+    // Nobody runs on the spot once it is over; a win is worth a few hops.
+    const hop = result?.won === true ? Math.abs(Math.sin(timeMs * 0.011)) * HOP_PX : 0;
+    this.crowd.update(dtMs, timeMs, x, 0, result === null, hop);
     const { barrelSpacing } = car.definition.gun;
     this.carView.update(dtMs, timeMs, {
       x: this.projection.x(x, 0),
@@ -138,6 +156,14 @@ export class SquadView {
     }
   }
 
+  private roll(dtMs: number, count: number): void {
+    this.rollLeftMs = Math.max(0, this.rollLeftMs - dtMs);
+    const from = Math.min(this.rollFrom, count);
+    const next = Math.round(count - (count - from) * (this.rollLeftMs / this.rollAllMs));
+    if (next > this.shownCount) this.pop(COLORS.goodLight);
+    this.shownCount = next;
+  }
+
   private drawAura(timeMs: number, x: number, squad: Squad): void {
     const overdrive = squad.overdriveMs > 0;
     this.aura
@@ -149,11 +175,12 @@ export class SquadView {
 
   private drawNumbers(dtMs: number, x: number, car: Car, squad: Squad): void {
     this.popMs = Math.max(0, this.popMs - dtMs);
+    this.roll(dtMs, squad.count);
     const pop = this.popMs / POP_MS;
     const y = this.projection.y(0) + COUNT_BELOW_CAR;
     // Kept clear of the screen edges even with two digits at full pop.
     const labelX = Math.max(100, Math.min(this.projection.centerX * 2 - 100, this.projection.x(x, 0)));
-    setDigits(this.count, String(squad.count));
+    setDigits(this.count, String(this.shownCount));
     this.count
       .setPosition(labelX, y)
       .setScale(1 + 0.35 * pop)

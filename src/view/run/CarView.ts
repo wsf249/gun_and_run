@@ -15,6 +15,9 @@ const DUST_EVERY_MS = 70;
 const SMOKE_BELOW = 0.5;
 const FIRE_BELOW = 0.25;
 const SMOKE_EVERY_MS = 130;
+/** What is left of a car: turned this far, in radians, and charred. */
+const WRECK_SLEW = 0.42;
+const WRECK_TINT = 0x6b5c5b;
 const FLAMES: readonly RunFrame[] = ['fire0', 'fire1', 'fire2', 'fire3'];
 const FLAME_MS = 85;
 /** Gun frames per second at full fire. */
@@ -57,6 +60,8 @@ export class CarView {
   private spin = 0;
   private lastX: number | null = null;
   private silhouette = false;
+  private wrecked = false;
+  private slew = 0;
   /** Smoothed sideways speed, -1 to 1. */
   private turn = 0;
 
@@ -95,6 +100,11 @@ export class CarView {
     for (const part of [this.shadow, this.beams, this.body, ...this.wheels, ...this.flames, ...this.guns, ...this.flashes]) part.destroy();
   }
 
+  /** Burnt out and slewed round, for good. */
+  wreck(): void {
+    this.wrecked = true;
+  }
+
   hurt(): void {
     this.hurtMs = HURT_MS;
   }
@@ -113,9 +123,10 @@ export class CarView {
 
     const { rig, light, scale } = this;
     const { x, y } = pose;
-    const yaw = this.turn * 0.16;
-    const tint = this.hurtMs > 0 ? 0xff9a9a : COLORS.white;
-    const rumble = Math.sin(timeMs * 0.045) * 0.9;
+    if (this.wrecked) this.slew += (WRECK_SLEW - this.slew) * Math.min(1, dtMs / 160);
+    const yaw = this.turn * 0.16 + this.slew;
+    const tint = this.wrecked ? WRECK_TINT : this.hurtMs > 0 ? 0xff9a9a : COLORS.white;
+    const rumble = this.wrecked ? 0 : Math.sin(timeMs * 0.045) * 0.9;
     castShadow(this.shadow, x, y, light, scale).setRotation(yaw);
     this.wheels.forEach((wheel, i) => {
       const part = rig.wheels[i]!;
@@ -163,13 +174,13 @@ export class CarView {
 
   private drawDamage(dtMs: number, timeMs: number, x: number, y: number, yaw: number, pose: CarPose): void {
     const { engine } = this.rig;
-    const burning = pose.health < FIRE_BELOW;
+    const burning = pose.health < FIRE_BELOW || this.wrecked;
     this.flames.forEach((flame, i) => {
       const frame = FLAMES[(Math.floor(timeMs / FLAME_MS) + i * 2) % FLAMES.length]!;
       this.place(flame, x, y, engine.x + (i === 0 ? -9 : 10), engine.y - 10 + i * 8, yaw).setFrame(frame, false, false).setVisible(burning);
     });
     this.smokeMs -= dtMs;
-    if (pose.health >= SMOKE_BELOW || !pose.driving || this.smokeMs > 0) return;
+    if (pose.health >= SMOKE_BELOW || !(pose.driving || this.wrecked) || this.smokeMs > 0) return;
     this.smokeMs = burning ? SMOKE_EVERY_MS * 0.6 : SMOKE_EVERY_MS;
     this.effects.smoke(x + engine.x * this.scale, y + engine.y * this.scale, (burning ? 1.15 : 0.85) * this.scale, pose.roadPxPerSecond);
   }

@@ -2,13 +2,14 @@ import type Phaser from 'phaser';
 import { getSettings } from '../../save/session';
 import { BOSS_NAMES, type BossId } from '../../sim/content/enemies';
 import type { Run } from '../../sim/run/Run';
+import { playSound } from '../../sound';
 import { COLORS, DEPTH } from '../art/palette';
 import { ART_SCALE } from '../art/sheets';
 import { addArt, addFill, type Sprite } from '../art/sprites';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { addIconButton, type Button } from '../ui/Button';
 import { addPlate, resizePlate, type Plate } from '../ui/plates';
-import { INKS, addText, count, setWords, type Label } from '../ui/text';
+import { INKS, addText, count, fitText, setWords, type Label } from '../ui/text';
 import { PowerIcons } from './PowerIcons';
 import { Projection } from './Projection';
 
@@ -24,6 +25,7 @@ const NOTCH = 6;
 /** No boss has more parts than this. */
 const MOST_SECTIONS = 4;
 const BOSS_BANNER_MS = 1900;
+const RADIO = { face: 84, scale: 1.05 } as const;
 /** From the edge of the screen to the middle of what sits there. */
 const EDGE = { side: 58, pause: 56, icons: 38 } as const;
 
@@ -51,6 +53,9 @@ export class RunHud {
   private readonly hint: Label;
   private hintMs = 0;
   private hintSways = false;
+  /** Lies under anything yellow, so it can never hide a warning. */
+  private readonly radio: { readonly face: Sprite; readonly words: Label };
+  private radioMs = 0;
   private timeMs = 0;
 
   constructor(
@@ -78,6 +83,10 @@ export class RunHud {
     const loose = (y: number, size: number): Label => addText(scene, LOGICAL_WIDTH / 2, y, '', size, { outlined: true }).setDepth(DEPTH.hud).setScrollFactor(0);
     this.banner = loose(carY + 290, 60);
     this.hint = loose(height - safe.bottom - 70, 38);
+    this.radio = {
+      face: addArt(scene, 'radio', DEPTH.warning - 0.1).setScrollFactor(0),
+      words: addText(scene, 0, 0, '', 31, { originX: 0, outlined: true }).setDepth(DEPTH.warning - 0.1).setScrollFactor(0),
+    };
     const arrivalY = carY * 0.62;
     const band = (y: number, thick: number, color: number): Sprite =>
       addFill(scene, color, DEPTH.hud).setPosition(LOGICAL_WIDTH / 2, y).setDisplaySize(LOGICAL_WIDTH, thick).setScrollFactor(0);
@@ -128,6 +137,19 @@ export class RunHud {
     this.hint.setText(words);
   }
 
+  /** A line from the radio, in the same place. */
+  say(words: string, lifeMs: number): void {
+    const { face, words: label } = this.radio;
+    const { height, safe } = getLayout();
+    fitText(label.setText(words), LOGICAL_WIDTH - RADIO.face - 60);
+    const left = (LOGICAL_WIDTH - RADIO.face - label.displayWidth) / 2;
+    const y = height - safe.bottom - 62;
+    face.setPosition(left + RADIO.face / 2, y);
+    label.setPosition(left + RADIO.face + 10, y + 2);
+    this.radioMs = lifeMs;
+    playSound('radio');
+  }
+
   /** Done, or no longer needed. */
   endHint(): void {
     this.hintMs = Math.min(this.hintMs, 300);
@@ -139,6 +161,11 @@ export class RunHud {
     this.hint
       .setAlpha(Math.min(1, this.hintMs / 300))
       .setX(LOGICAL_WIDTH / 2 + (this.hintSways ? Math.sin(this.timeMs * 0.005) * 90 : 0));
+    this.radioMs = Math.max(0, this.radioMs - dtMs);
+    // Gives way to advice.
+    const heard = this.hintMs > 0 ? 0 : Math.min(1, this.radioMs / 250);
+    this.radio.words.setAlpha(heard);
+    this.radio.face.setAlpha(heard).setScale(ART_SCALE * RADIO.scale).setAngle(heard > 0 ? Math.sin(this.timeMs * 0.03) * 2.5 : 0);
     this.bannerMs = Math.max(0, this.bannerMs - dtMs);
     this.banner.setVisible(this.bannerMs > 0).setAlpha(Math.min(1, this.bannerMs / 250));
     this.showRoad();

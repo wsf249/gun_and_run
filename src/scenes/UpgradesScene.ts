@@ -3,6 +3,7 @@ import { buy, levelOf, refund, refundAll, unlockedIn, upgradesOf, type Upgrade }
 import { getSave } from '../save/session';
 import { getCar, type CarId } from '../sim/content/cars';
 import { UPGRADE_LEVELS, carTrackWords, priceOf, sharedTrackWords, type TrackId } from '../sim/content/upgrades';
+import { playSound } from '../sound';
 import { COLORS, DEPTH } from '../view/art/palette';
 import { ART_SCALE } from '../view/art/sheets';
 import { addArt, type Sprite } from '../view/art/sprites';
@@ -62,8 +63,8 @@ class UpgradeRow extends Phaser.GameObjects.Container {
     this.coming = addText(scene, WORDS_X + 30, 17, '', 24, { originX: 0, color: INKS.gain });
     this.arrow = addArt(scene, 'ui_gain', 0).setScale(ART_SCALE * 0.4).setPosition(WORDS_X + 10, 17);
     this.pips = new Pips(scene, WORDS_X + 19, 53, UPGRADE_LEVELS, COLORS.player, 40, 22);
-    this.less = addIconButton(scene, 128, -4, 'ui_minus', () => onRefund(upgrade), { iconScale: 0.66 });
-    this.more = new Button(scene, 258, -4, { width: 154, height: 104, kind: 'teal', label: '0', size: 34, icon: 'ui_scrap', iconScale: 0.56, onPress: () => onBuy(upgrade) });
+    this.less = addIconButton(scene, 128, -4, 'ui_minus', () => onRefund(upgrade), { iconScale: 0.66, silent: true });
+    this.more = new Button(scene, 258, -4, { width: 154, height: 104, kind: 'teal', label: '0', size: 34, icon: 'ui_scrap', iconScale: 0.56, silent: true, onPress: () => onBuy(upgrade) });
     this.add([
       addPlate(scene, 'panel', 0, 0, ROW.width, ROW.height),
       addArt(scene, `upgrade_${track}`, 0).setScale(ART_SCALE * 1.05).setPosition(-284, -4),
@@ -138,7 +139,7 @@ export class UpgradesScene extends Phaser.Scene {
       new Button(this, LOGICAL_WIDTH / 2 + (shared ? 1 : -1) * 174, this.top + TAB_HEIGHT / 2, { width: 338, height: TAB_HEIGHT, label: shared ? 'Squad' : 'Car', icon: shared ? 'upgrade_start_squad' : 'ui_wrench', iconScale: 0.7, onPress: () => this.open(shared) }),
     );
     const refundY = this.firstRow + 4 * this.step - ROW.height / 2 + spare * 0.08 + REFUND_HEIGHT / 2;
-    this.refundButton = new Button(this, LOGICAL_WIDTH / 2, refundY, { width: 420, height: REFUND_HEIGHT - 4, label: 'Take it all back', size: 28, icon: 'ui_restart', iconScale: 0.55, onPress: () => this.takeBack() });
+    this.refundButton = new Button(this, LOGICAL_WIDTH / 2, refundY, { width: 420, height: REFUND_HEIGHT - 4, label: 'Take it all back', size: 28, icon: 'ui_restart', iconScale: 0.55, silent: true, onPress: () => this.takeBack() });
     restartOnLayoutChange(this, () => ({ shared: this.shared }) satisfies UpgradesData);
     this.open(this.shared);
   }
@@ -197,16 +198,19 @@ export class UpgradesScene extends Phaser.Scene {
       toast(this, price === null ? 'Fully upgraded' : `${count(price - before.scrap)} more scrap needed`, price === null ? 'ui_check' : 'ui_scrap');
       return;
     }
+    playSound('purchase');
     this.rows[upgradesOf(upgrade.car).findIndex(({ track }) => track === upgrade.track)]?.celebrate();
     this.refresh();
   }
 
   private refund(upgrade: Upgrade): void {
+    playSound('purchase', 0.75);
     getSave().update((save) => refund(save, upgrade));
     this.refresh();
   }
 
   private takeBack(): void {
+    playSound('purchase', 0.75);
     getSave().update((save) => refundAll(save, this.shared ? null : save.car));
     this.refresh();
   }

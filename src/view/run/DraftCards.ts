@@ -101,7 +101,7 @@ export class DraftCards {
     const press = (): void => {
       if (scene.time.now >= this.deafUntil) onReroll();
     };
-    this.parts.push(new Button(scene, middle, top + block - FOOT / 2 + 4, { width: 340, height: 96, kind: 'purple', label: `Reroll (${rerollsLeft})`, icon: 'upgrade_rerolls', onPress: press }).setDepth(DEPTH.overlay + 1));
+    this.parts.push(new Button(scene, middle, top + block - FOOT / 2 + 4, { width: 340, height: 96, kind: 'purple', label: `Reroll (${rerollsLeft})`, icon: 'upgrade_rerolls', silent: true, onPress: press }).setDepth(DEPTH.overlay + 1));
   }
 
   hide(): void {
@@ -157,7 +157,7 @@ export class DraftCards {
     if (face.twist !== null) plate.add(addText(scene, TEXT_X, height / 2 - 42, `Level 3: ${face.twist}`, 23, { originX: 0, color: INKS.power, fit: TEXT_WIDTH }));
     plate.setSize(width, height).setInteractive({ useHandCursor: true });
     squash(plate);
-    onTap(plate, onPick);
+    onTap(plate, onPick, true);
     this.parts.push(plate);
     return plate;
   }

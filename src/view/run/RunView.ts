@@ -27,6 +27,15 @@ import { Weather } from './Weather';
 
 /** Freezes are only for big moments, and short enough not to feel like stutter. */
 const FREEZE_MS = { multiply: 90, bigPack: 60, crate: 110, barricade: 60, end: 160 } as const;
+/** From here on a freeze always happens; smaller ones only after a rest. */
+const BIG_FREEZE_MS = 100;
+const FREEZE_REST_MS = 400;
+/** Where and when a wrecked car blows up, from its middle and the moment it is lost. */
+const WRECK_BLASTS = [
+  { atMs: 0, x: 0, y: 0, radius: 210 },
+  { atMs: 260, x: -34, y: 30, radius: 120 },
+  { atMs: 470, x: 30, y: -36, radius: 150 },
+] as const;
 const BIG_PACK = 25;
 /** Bullets whose hits spark. */
 const SPARKS: ReadonlySet<DamageSource> = new Set(['car', 'squad', 'extra_barrel', 'war_drums', 'side_guns', 'drone_wingman']);
@@ -56,6 +65,9 @@ export class RunView {
   private readonly flashes: PowerFlashes;
   private timeMs = 0;
   private freezeMs = 0;
+  private sinceFreezeMs = Infinity;
+  private blastsLeft = 0;
+  private blastMs = 0;
   /** Doubled soldiers split off the squad; added ones run in from the roadside. */
   private passedMultiply = false;
 
@@ -91,7 +103,10 @@ export class RunView {
 
   /** Time the sim may advance this frame: none while a big moment holds the picture. */
   takeFreeze(dtMs: number): number {
-    if (this.freezeMs <= 0) return dtMs;
+    if (this.freezeMs <= 0) {
+      this.sinceFreezeMs += dtMs;
+      return dtMs;
+    }
     this.freezeMs -= dtMs;
     return 0;
   }
@@ -104,6 +119,7 @@ export class RunView {
       this.play(event);
       this.listen(event);
     }
+    this.blowUp(dtMs);
     this.road.update(lerp(run.prevDistance, run.distance, alpha), this.timeMs);
     this.weather.update(dtMs, this.timeMs);
     this.gates.update(dtMs, alpha, run.car.x);
@@ -113,7 +129,8 @@ export class RunView {
     this.hazards.update(frame, run.hazards);
     this.vehicles.update(frame, run);
     this.bosses.update(frame, run.bosses.fight);
-    this.packs.update(frame, run.packs);
+    // Once it is over, raiders stop where they are.
+    this.packs.update(run.phase === 'ended' ? { ...frame, dtMs: 0 } : frame, run.packs);
     this.bullets.update(run.guns.bullets, dtMs, alpha, 1 + (run.rule.damage - 1) * SHOT_GROWTH);
     this.squad.update(dtMs, this.timeMs, alpha, run);
     this.powers.update(dtMs, this.timeMs, alpha, this.squad.carView);
@@ -122,8 +139,11 @@ export class RunView {
     this.effects.update(dtMs);
   }
 
+  /** Small freezes keep their distance: several in a row would only look like a slow phone. */
   private hold(ms: number): void {
+    if (ms < BIG_FREEZE_MS && this.sinceFreezeMs < FREEZE_REST_MS) return;
     this.freezeMs = Math.max(this.freezeMs, ms);
+    this.sinceFreezeMs = 0;
   }
 
   private play(event: RunEvent): void {
@@ -137,7 +157,7 @@ export class RunView {
       case 'gatePassed':
         return this.passGate(event);
       case 'soldiersGained':
-        this.squad.joined(event.cause, this.passedMultiply);
+        this.squad.joined(event.count, event.cause, this.passedMultiply);
         return this.flashes.brought(event);
       case 'soldiersLost':
         this.squad.lost(event.x, event.z);
@@ -155,8 +175,14 @@ export class RunView {
         }
         return;
       }
-      case 'crateCracked':
+      case 'crateCracked': {
+        const crate = this.run.crates.list.find(({ id }) => id === event.id);
+        if (crate === undefined) return;
+        const [x, y] = this.at(crate.x, crate.z);
+        effects.scatter(DEBRIS.crate, x, y, 3 + event.stage, 380);
+        effects.jolt(0.25);
         return;
+      }
       case 'crateBroken': {
         const [x, y] = this.at(event.x, event.z);
         effects.scatter(DEBRIS.crate, x, y, 18, 620);
@@ -194,6 +220,7 @@ export class RunView {
         return;
       }
       case 'chargeStarted':
+        effects.jolt(0.7);
         return this.hud.announce('CHARGE!', 1000);
       case 'barricadeBroken': {
         const y = this.projection.y(40);
@@ -216,17 +243,36 @@ export class RunView {
         return;
       case 'runEnded':
         if (event.reason === 'wrecked') {
-          this.explode(this.projection.x(this.run.car.x, 0), this.projection.carY, 200);
+          this.squad.wreck();
+          this.blastsLeft = WRECK_BLASTS.length;
+          this.blastMs = 0;
         }
         this.hold(FREEZE_MS.end);
         return;
+      case 'cardPicked': {
+        // The power goes into the car.
+        const [x, y] = this.at(this.run.car.x, 0);
+        effects.glow(x, y, 130, COLORS.powerLight, 300);
+        effects.ring(x, y, 190, COLORS.power, 380);
+        effects.burst(x, y, 14, COLORS.powerLight, 560, 0.7);
+        return;
+      }
       case 'draftOpened':
-      case 'cardPicked':
         return;
       default:
         // The rest belong to powers and were played above.
         return;
     }
+  }
+
+  /** A car goes up in several bangs, not one. */
+  private blowUp(dtMs: number): void {
+    if (this.blastsLeft === 0) return;
+    this.blastMs += dtMs;
+    const next = WRECK_BLASTS[WRECK_BLASTS.length - this.blastsLeft]!;
+    if (this.blastMs < next.atMs) return;
+    this.blastsLeft -= 1;
+    this.explode(this.projection.x(this.run.car.x, 0) + next.x, this.projection.carY + next.y, next.radius);
   }
 
   private at(x: number, z: number): readonly [number, number] {
