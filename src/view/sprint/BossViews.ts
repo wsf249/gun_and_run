@@ -93,7 +93,8 @@ abstract class BossView<B extends AnyBoss> {
   }
 
   protected swap(sprite: Sprite, frame: BossFrame | RunFrame): Sprite {
-    return sprite.setFrame(frame, false, false);
+    // Open, closed and wrecked parts differ in size, so the middle has to be found again.
+    return sprite.frame.name === frame ? sprite : sprite.setFrame(frame);
   }
 
   protected chilled(boss: B): boolean {

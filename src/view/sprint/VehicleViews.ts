@@ -189,6 +189,6 @@ export class VehicleViews {
     const thump = ART_SCALE * scale * (1 + 0.24 * Math.max(0, 1 - beat * 2.4));
     left!.setScale(thump);
     right!.setScale(thump);
-    drummer!.setFrame(beat < 0.4 ? 'drummerDown' : 'drummerUp', false, false);
+    drummer!.setFrame(beat < 0.4 ? 'drummerDown' : 'drummerUp');
   }
 }

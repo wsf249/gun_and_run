@@ -69,7 +69,7 @@ export class HazardViews {
     // The nearer you are, the faster it blinks.
     const lit = mine && Math.floor(timeMs / (hazard.z < 330 ? 80 : 240)) % 2 === 0;
     view.body
-      .setFrame(mine ? (lit ? 'mineLit' : 'mine') : 'roadWreck', false, false)
+      .setFrame(mine ? (lit ? 'mineLit' : 'mine') : 'roadWreck')
       .setPosition(x, y)
       .setScale(ART_SCALE * size * (view.flashMs > 0 ? 1.04 : 1))
       .setFlipX(!mine && hazard.id % 2 === 0)
