@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
+    "career": "node scripts/career.mjs",
     "balance": "node scripts/balance.mjs",
     "sound": "node scripts/sound.mjs",
     "art": "node scripts/art.mjs"

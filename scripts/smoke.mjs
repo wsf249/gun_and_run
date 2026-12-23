@@ -1,103 +1,16 @@
 /**
  * Plays the built game in headless Chromium at phone size with real taps, several times faster
- * than normal, and fails on any page or console error. Four players at once: someone new, from
+ * than normal, and fails on any page or console error. Five players at once: someone new, from
  * the first launch through stage 1, its summary and a first upgrade; someone half way through the
- * campaign who plays a sprint; someone who switches every setting off; and debug links to a boss and
- * to endless, plus browsers that refuse to store anything. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
+ * campaign who plays a sprint; someone who wins the last stage and sets a best in endless; someone
+ * who switches every setting off; and debug links to a boss and to endless, plus browsers that
+ * refuse to store anything. `npm run career` plays whole campaigns. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
  */
-import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import { preview } from 'vite';
+import { FAST_FRAME_MS, SAVE_KEY, VIEW, arrive, check, openGame, readSave, tap } from './lib/browser.mjs';
+import { buildPilot, goToGarage, playRun, startMode, takeNewestCar } from './lib/pilot.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
-if (!existsSync(`${root}/dist/index.html`)) {
-  console.error('No dist/ found. Run `npm run build` first.');
-  process.exit(1);
-}
-
-const { chromium } = createRequire(import.meta.url)('playwright');
-
-const errors = [];
-const server = await preview({ root, logLevel: 'error', preview: { port: 0, host: '127.0.0.1' } });
-const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
-/** One each, as pages of the same browser would queue up to be drawn. */
-const browsers = [];
-async function launch() {
-  const browser = await chromium.launch();
-  browsers.push(browser);
-  return browser;
-}
-const VIEW = { width: 390, height: 844 };
-/** Close to the longest frame a run plays without skipping, so a minute passes in seconds. */
-const FAST_FRAME_MS = 95;
+const { errors, launch, openPage, close } = await openGame();
 const UNSEEN_FRAMES = 5;
-const SAVE_KEY = 'gun-and-run-save';
-
-function check(ok, words) {
-  if (!ok) throw new Error(words);
-}
-
-/** Every frame counts as a long one. `prepare` runs in the page before the game does. */
-async function openPage(browser, query, prepare) {
-  const context = await browser.newContext({ viewport: VIEW, hasTouch: true, isMobile: true });
-  const page = await context.newPage();
-  page.on('pageerror', (e) => errors.push(`page error on ${query}: ${e.message}`));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console error on ${query}: ${m.text()}`);
-  });
-  page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
-  await page.addInitScript((frameMs) => {
-    const real = window.requestAnimationFrame.bind(window);
-    let now = performance.now();
-    window.requestAnimationFrame = (callback) => real(() => callback((now += frameMs)));
-  }, FAST_FRAME_MS);
-  if (prepare !== undefined) await page.addInitScript(prepare);
-  await page.goto(`${url}?debug=1&${query}`);
-  return page;
-}
-
-/** Waits until a scene is there and its doors have opened. */
-async function arrive(page, key) {
-  await page.waitForFunction((k) => window.__game?.scene.isActive(k), key, { timeout: 20_000 });
-  await page.waitForTimeout(400);
-}
-
-/** Where on the page the topmost button with these words or this icon is; `null` if there is none. */
-async function place(page, label) {
-  return page.evaluate((wanted) => {
-    const found = [];
-    const look = (object, depth, button) => {
-      if (!object.visible) return;
-      const box = object.type === 'Container' && object.input?.enabled ? object : button;
-      if (box !== null && (object.text === wanted || object.frame?.name === wanted)) {
-        const { tx, ty } = box.getWorldTransformMatrix();
-        found.push({ depth, tx, ty });
-      }
-      for (const child of object.list ?? []) look(child, depth, box);
-    };
-    for (const scene of window.__game.scene.getScenes(true)) for (const object of scene.children.list) look(object, object.depth, null);
-    const top = found.sort((a, b) => b.depth - a.depth)[0];
-    if (top === undefined) return null;
-    const canvas = document.querySelector('canvas').getBoundingClientRect();
-    // Everything is placed on a screen 720 wide, however many pixels the canvas has.
-    const size = canvas.width / 720;
-    return { x: canvas.left + top.tx * size, y: canvas.top + top.ty * size };
-  }, label);
-}
-
-async function tap(page, label, times = 1) {
-  let at = await place(page, label);
-  for (let i = 0; at === null && i < 50; i++) {
-    await page.waitForTimeout(100);
-    at = await place(page, label);
-  }
-  check(at !== null, `There is no "${label}" to tap`);
-  for (let i = 0; i < times; i++) await page.touchscreen.tap(at.x, at.y);
-  await page.waitForTimeout(150);
-}
-
-const readSave = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
 
 const readRun = (page) =>
   page.evaluate(() => {
@@ -216,6 +129,27 @@ async function playSprint(browser) {
   return result;
 }
 
+/** Somebody at the last stage: wins the campaign, changes cars and sets a best in endless. */
+async function finishCampaign(browser) {
+  const all = (tracks) => Object.fromEntries(tracks.map((track) => [track, 5]));
+  const carLevels = { nomad: all(['weapon', 'armor', 'speed', 'special']) };
+  const sharedLevels = all(['start_squad', 'squad_cap', 'rerolls', 'scrap_income']);
+  const save = { version: 1, scrap: 10, cleared: 9, car: 'mule', started: true, carLevels, sharedLevels };
+  const pilot = await buildPilot();
+  const page = await openPage(browser, 'seed=3&quality=0', `${pilot}\nif (localStorage.length === 0) localStorage.setItem('${SAVE_KEY}', '${JSON.stringify(save)}');`);
+  await arrive(page, 'Garage');
+  await takeNewestCar(page);
+  await tap(page, 'Drive', 2);
+  const last = await playRun(page, await readSave(page), 2, 1);
+  check(last.result.won && last.save.cleared === 10, `The Overlord won: ${JSON.stringify(last.result)}`);
+  await goToGarage(page);
+  await startMode(page, 'Endless');
+  const endless = await playRun(page, last.save, 1, 1);
+  check(endless.save.bests.endless === endless.result.score && endless.result.bossLeft !== undefined, 'No best in endless');
+  await page.context().close();
+  return endless.result;
+}
+
 /** Switches a setting by the words beside it; the settings must be open. */
 async function flip(page, words) {
   const y = await page.evaluate((wanted) => {
@@ -326,16 +260,17 @@ async function followLinks(browser) {
 const named = (name, play) => launch().then(play).catch((e) => void errors.push(`${name}: ${e.message}`));
 let stage;
 let sprint;
+let endless;
 try {
   await Promise.all([
     named('new player', async (browser) => void (stage = await playAsNew(browser))),
     named('sprint', async (browser) => void (sprint = await playSprint(browser))),
     named('links', followLinks),
     named('settings', trySettings),
+    named('campaign end', async (browser) => void (endless = await finishCampaign(browser))),
   ]);
 } finally {
-  await Promise.all(browsers.map((browser) => browser.close()));
-  await server.close();
+  await close();
 }
 
 if (errors.length > 0) {
@@ -343,5 +278,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; a boss, endless, no storage and an old save; sound, and every setting on and off.`,
+  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; the end of the campaign and endless by touch (${endless.score} m); a boss, no storage and an old save; sound, and every setting on and off.`,
 );
