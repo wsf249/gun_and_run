@@ -211,9 +211,9 @@ export class Summary {
     const names = unlocks.map((unlock) => wordsFor(unlock).name).join(' and ');
     const meter = new Meter(scene, left, y + 34, width, 24, COLORS.player).set(0);
     this.box.add([
-      addText(scene, left, y - 36, `Next: beat stage ${stage} for`, 23, { originX: 0, color: INKS.soft, fit: width - 90 }),
+      addText(scene, left, y - 36, `Next: beat stage ${stage} for`, 23, { originX: 0, color: INKS.soft, fit: width - 170 }),
       addText(scene, left, y - 4, names, 30, { originX: 0, fit: width }),
-      addText(scene, left + width, y - 36, closest > 0 ? `${Math.floor(closest * 100)}%` : 'New', 24, { originX: 1, color: INKS.teal }),
+      addText(scene, left + width, y - 36, closest > 0 ? `Best try ${Math.floor(closest * 100)}%` : '', 23, { originX: 1, color: INKS.teal }),
       meter,
     ]);
     this.grow(closest, 420, 500, (share) => meter.set(share));

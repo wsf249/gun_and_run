@@ -14,11 +14,15 @@ const TIMED_MS = 3_200;
 const STEERED_BY = 70;
 
 export interface HintBoard {
-  showHint(words: string, lifeMs: number, sways?: boolean): void;
+  /** `about` is what the words belong to; they stay close to it. */
+  showHint(words: string, lifeMs: number, about: Lesson['until']): void;
   endHint(): void;
 }
 
-/** Shows the mode's few words of advice, each until the player has done it. */
+/**
+ * Shows the mode's few words of advice, each until the player has done it. Steering comes first and
+ * waits for as long as it takes: nothing else can be done without it.
+ */
 export class Lessons {
   private readonly left: Lesson[];
   private current: Lesson | null = null;
@@ -51,18 +55,24 @@ export class Lessons {
     if (done === undefined) return;
     if (event.type === 'gateCharged' && !event.turnedGood) return;
     if (this.current?.until === done) this.finish();
+    // Done, or driven past, before there was time to say it.
+    const missed = this.left.findIndex((lesson) => lesson.until === done && lesson.atMs <= this.run.ctx.roadMs);
+    if (missed >= 0) this.left.splice(missed, 1);
   }
 
   update(): void {
-    const next = this.left[0];
-    if (next !== undefined && this.run.ctx.roadMs >= next.atMs) {
-      this.current = this.left.shift()!;
-      this.startX = this.run.car.x;
-      const lifeMs = next.until === 'time' ? TIMED_MS : LONGEST_MS;
-      this.currentUntilMs = this.run.ctx.roadMs + lifeMs;
-      this.board.showHint(next.words, lifeMs, next.until === 'steer');
+    if (this.current?.until === 'steer') {
+      if (Math.abs(this.run.car.x - this.startX) <= STEERED_BY) return;
+      this.finish();
     }
-    if (this.current?.until === 'steer' && Math.abs(this.run.car.x - this.startX) > STEERED_BY) this.finish();
+    const due = this.left.filter((lesson) => lesson.atMs <= this.run.ctx.roadMs).at(-1);
+    if (due === undefined) return;
+    this.left.splice(0, this.left.indexOf(due) + 1);
+    this.current = due;
+    this.startX = this.run.car.x;
+    const lifeMs = due.until === 'steer' ? Infinity : due.until === 'time' ? TIMED_MS : LONGEST_MS;
+    this.currentUntilMs = this.run.ctx.roadMs + lifeMs;
+    this.board.showHint(due.words, lifeMs, due.until);
   }
 
   private finish(): void {

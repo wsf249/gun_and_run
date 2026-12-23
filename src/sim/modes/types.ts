@@ -58,7 +58,7 @@ export interface Rise {
   readonly harm: number;
 }
 
-/** A few words in the thumb zone, until the player has done it or enough time has gone by. */
+/** A few words on the road ahead, until the player has done it or enough time has gone by. */
 export interface Lesson {
   readonly atMs: number;
   readonly words: string;

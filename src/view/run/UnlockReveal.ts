@@ -33,7 +33,7 @@ export class UnlockReveal {
     const icon = iconFor(unlock);
     const power = unlock.kind === 'power';
 
-    const shade = scene.add.rectangle(x, height / 2, LOGICAL_WIDTH + 40, height + 40, COLORS.plateDark, 0.97).setInteractive();
+    const shade = scene.add.rectangle(x, height / 2, LOGICAL_WIDTH + 40, height + 40, COLORS.plateDark).setInteractive();
     const rays = [0, 15].map((angle, i) => addArt(scene, 'rays', 0).setPosition(x, y).setScale(ART_SCALE * (i === 0 ? 10 : 8)).setAngle(angle).setTint(power ? COLORS.power : COLORS.player).setAlpha(i === 0 ? 0.16 : 0.24));
     const prize = scene.add.container(x, y);
     if (icon === null && unlock.kind === 'car') prize.add(new CarPicture(scene, 0, 0, unlock.id, 2.5));

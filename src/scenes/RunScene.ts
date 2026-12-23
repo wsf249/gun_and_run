@@ -271,7 +271,8 @@ export class RunScene extends Phaser.Scene {
   }
 
   private confirmEnd(title: string, yes: string, leave: () => void): void {
-    const words = `You keep the ${this.run.scrap} scrap you have earned.`;
+    const { scrap } = this.run;
+    const words = scrap > 0 ? `You keep the ${scrap} scrap you have earned.` : 'You have not earned any scrap yet.';
     const onYes = (): void => {
       this.bank.quit();
       leave();

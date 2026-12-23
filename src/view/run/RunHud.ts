@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { getSettings } from '../../save/session';
 import { BOSS_NAMES, type BossId } from '../../sim/content/enemies';
+import type { Lesson } from '../../sim/modes/types';
 import type { Run } from '../../sim/run/Run';
 import { playSound } from '../../sound';
 import { COLORS, DEPTH } from '../art/palette';
-import { ART_SCALE } from '../art/sheets';
+import { ART_SCALE, type MenuFrame } from '../art/sheets';
 import { addArt, addFill, type Sprite } from '../art/sprites';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { addIconButton, type Button } from '../ui/Button';
@@ -26,6 +27,10 @@ const NOTCH = 6;
 const MOST_SECTIONS = 4;
 const BOSS_BANNER_MS = 1900;
 const RADIO = { face: 84, scale: 1.05 } as const;
+/** Words of advice: how far from the car, or below what they are about, but never on top of the squad. */
+const HINT = { size: 46, ahead: 330, below: 92, nearest: 225, top: 170 } as const;
+/** The finger that shows how to steer: how far it goes to either side, and how fast. */
+const FINGER = { fromBottom: 88, reach: 130, perMs: 0.0032 } as const;
 /** From the edge of the screen to the middle of what sits there. */
 const EDGE = { side: 58, pause: 56, icons: 38 } as const;
 
@@ -34,6 +39,7 @@ const EDGE = { side: 58, pause: 56, icons: 38 } as const;
  * which change sides for left-handed players so that no thumb covers them.
  */
 export class RunHud {
+  private readonly projection: Projection;
   private readonly strip: Phaser.GameObjects.Container;
   /** Shown while the road goes on, and the boss's name and health while it doesn't. */
   private readonly road: Phaser.GameObjects.Container;
@@ -52,7 +58,8 @@ export class RunHud {
   private bannerMs = 0;
   private readonly hint: Label;
   private hintMs = 0;
-  private hintSways = false;
+  private hintAbout: Lesson['until'] = 'time';
+  private readonly finger: { readonly hand: Sprite; readonly arrows: readonly Sprite[] };
   /** Lies under anything yellow, so it can never hide a warning. */
   private readonly radio: { readonly face: Sprite; readonly words: Label };
   private radioMs = 0;
@@ -78,11 +85,17 @@ export class RunHud {
     this.icons = new PowerIcons(scene, run);
     this.pause = addIconButton(scene, 0, 0, 'ui_pause', onPause, { width: 80, height: 76, iconScale: 0.62 }).setDepth(DEPTH.hud).setScrollFactor(0, 0, true);
 
-    const { carY } = new Projection();
+    this.projection = new Projection();
+    const { carY } = this.projection;
     const { height, safe } = getLayout();
     const loose = (y: number, size: number): Label => addText(scene, LOGICAL_WIDTH / 2, y, '', size, { outlined: true }).setDepth(DEPTH.hud).setScrollFactor(0);
     this.banner = loose(carY + 290, 60);
-    this.hint = loose(height - safe.bottom - 70, 38);
+    this.hint = loose(carY - HINT.ahead, HINT.size);
+    const guide = (frame: MenuFrame): Sprite => addArt(scene, frame, DEPTH.hud).setY(height - safe.bottom - FINGER.fromBottom).setScrollFactor(0);
+    this.finger = {
+      arrows: [-1, 1].map((side) => guide('ui_arrow').setX(LOGICAL_WIDTH / 2 + side * (FINGER.reach + 110)).setFlipX(side < 0)),
+      hand: guide('ui_finger'),
+    };
     this.radio = {
       face: addArt(scene, 'radio', DEPTH.warning - 0.1).setScrollFactor(0),
       words: addText(scene, 0, 0, '', 31, { originX: 0, outlined: true }).setDepth(DEPTH.warning - 0.1).setScrollFactor(0),
@@ -130,14 +143,15 @@ export class RunHud {
     this.shownHealth.fill(0);
   }
 
-  /** Sits in the thumb zone, where there is nothing else to see. */
-  showHint(words: string, lifeMs: number, sways = false): void {
+  /** On the road ahead, where the eyes are: a thumb would hide it further down. */
+  showHint(words: string, lifeMs: number, about: Lesson['until']): void {
     this.hintMs = lifeMs;
-    this.hintSways = sways;
-    this.hint.setText(words);
+    this.hintAbout = about;
+    const keys = about === 'steer' && !window.matchMedia('(any-pointer: coarse)').matches;
+    fitText(this.hint.setText(keys ? 'Drag, or use the arrow keys' : words), LOGICAL_WIDTH - 60);
   }
 
-  /** A line from the radio, in the same place. */
+  /** A line from the radio in the thumb zone, where there is nothing else to see. */
   say(words: string, lifeMs: number): void {
     const { face, words: label } = this.radio;
     const { height, safe } = getLayout();
@@ -158,9 +172,7 @@ export class RunHud {
   update(dtMs: number): void {
     this.timeMs += dtMs;
     this.hintMs = Math.max(0, this.hintMs - dtMs);
-    this.hint
-      .setAlpha(Math.min(1, this.hintMs / 300))
-      .setX(LOGICAL_WIDTH / 2 + (this.hintSways ? Math.sin(this.timeMs * 0.005) * 90 : 0));
+    this.showAdvice();
     this.radioMs = getSettings().chatter ? Math.max(0, this.radioMs - dtMs) : 0;
     // Gives way to advice.
     const heard = this.hintMs > 0 ? 0 : Math.min(1, this.radioMs / 250);
@@ -171,6 +183,37 @@ export class RunHud {
     this.showRoad();
     this.showBoss(dtMs);
     this.icons.update();
+  }
+
+  private showAdvice(): void {
+    const { hint, finger, hintAbout } = this;
+    const alpha = Math.min(1, this.hintMs / 300);
+    hint.setVisible(alpha > 0);
+    if (alpha > 0) {
+      const y = this.hintY();
+      const nearest = this.projection.carY - HINT.nearest;
+      // What it is about has nearly reached the squad: too late for words, and they would lie on top of it.
+      hint.setY(Math.min(y, nearest)).setAlpha(Math.min(alpha, Math.max(0, 1 - (y - nearest) / 50)));
+    }
+    const steering = hintAbout === 'steer' ? alpha : 0;
+    const sway = Math.sin(this.timeMs * FINGER.perMs);
+    finger.hand.setAlpha(steering).setX(LOGICAL_WIDTH / 2 + sway * FINGER.reach);
+    finger.arrows.forEach((arrow, i) => arrow.setAlpha(steering * (sway > 0 === (i === 1) ? 1 : 0.35)));
+  }
+
+  /** Right below what the words are about, and further down the road with it. */
+  private hintY(): number {
+    const { gates, crates, packs } = this.run;
+    const about: Partial<Record<Lesson['until'], { readonly z: number } | undefined>> = {
+      gate: gates.list.find(({ taken }) => taken === null),
+      charge: gates.list.find(({ taken }) => taken === null),
+      crate: crates.list[0],
+      pack: packs.list[0],
+    };
+    const { projection } = this;
+    const place = about[this.hintAbout];
+    if (place === undefined) return projection.carY - HINT.ahead;
+    return Math.max(getLayout().safe.top + HINT.top, projection.y(place.z) + HINT.below);
   }
 
   /** What waits along the way: crates in the sprint, elites everywhere else. */

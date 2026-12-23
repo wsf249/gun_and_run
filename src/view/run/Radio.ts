@@ -18,6 +18,8 @@ const START_AFTER_MS = 700;
 const AFTER_EVENT_MS = 650;
 /** An add gate this good counts as a big one. */
 const BIG_ADD = 16;
+/** A line that had to wait longer than this has lost its point. */
+const STALE_MS = 4_000;
 const DANGER_BELOW = 0.3;
 const SAFE_ABOVE = 0.5;
 
@@ -59,8 +61,10 @@ export class Radio {
     }
     const { due } = this;
     if (due === null || this.timeMs < due.atMs) return;
+    // Nobody should be reading while something is about to strike.
+    if (this.run.warnings.list.length > 0 && this.timeMs < due.atMs + STALE_MS) return;
     this.due = null;
-    this.speak(due.moment);
+    if (this.run.warnings.list.length === 0) this.speak(due.moment);
   }
 
   private plan(moment: RadioMoment): void {
@@ -70,7 +74,7 @@ export class Radio {
   private speak(moment: RadioMoment): void {
     const { timeMs } = this;
     if (!getSettings().chatter || timeMs - this.lastMs < GAP_MS || timeMs - (this.lastOf.get(moment) ?? -Infinity) < SAME_GAP_MS) return;
-    // Both use the same place, and learning comes first.
+    // Learning comes first.
     if (this.lessons.speaksWithin(STAYS_MS) || this.run.phase !== 'driving') return;
     const lines = RADIO_LINES[moment].filter((line) => line !== lastLines.get(moment));
     const line = lines[Math.floor(this.random() * lines.length)]!;

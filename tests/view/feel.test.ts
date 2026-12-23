@@ -93,6 +93,24 @@ describe('the radio', () => {
     expect(RADIO_LINES.danger).toContain(board.said[2]);
   });
 
+  it('waits while something is about to strike, and keeps quiet if that takes long', () => {
+    const run = emptyRun();
+    const radio = new Radio(run, board, quiet);
+    run.warnings.lane(1, 0, 60, 500, 0.5);
+    wait(radio, 2000);
+    expect(board.said).toHaveLength(0);
+    run.warnings.clear();
+    wait(radio, 100);
+    expect(board.said).toHaveLength(1);
+    wait(radio, 30_000);
+    radio.hear(gate(30));
+    run.warnings.lane(1, 0, 60, 500, 0.5);
+    wait(radio, 8000);
+    run.warnings.clear();
+    wait(radio, 1000);
+    expect(board.said).toHaveLength(1);
+  });
+
   it('says nothing when switched off, or during the first lessons', () => {
     settings.chatter = false;
     wait(new Radio(emptyRun(), board, quiet), 1500);
@@ -105,5 +123,40 @@ describe('the radio', () => {
     lessons.skip();
     wait(new Radio(run, board, new Lessons(emptyRun({ mode: { ...stageMode(2), lessons: [] } }), board)), 1500);
     expect(board.said).toHaveLength(1);
+  });
+});
+
+describe('the first lessons', () => {
+  const said: string[] = [];
+  const board = { showHint: (words: string): void => void said.push(words), endHint(): void {} };
+  const start = (): readonly [ReturnType<typeof emptyRun>, InstanceType<typeof Lessons>] => {
+    said.length = 0;
+    const run = emptyRun({ mode: { ...stageMode(1), beats: [], stream: null, meetings: [] } });
+    return [run, new Lessons(run, board)];
+  };
+  const drive = (run: ReturnType<typeof emptyRun>, lessons: InstanceType<typeof Lessons>, ms: number, targetX: number): void => {
+    for (let t = 0; t < ms; t += 1000 / 60) {
+      run.step(1000 / 60, { targetX });
+      lessons.update();
+    }
+  };
+
+  it('keep asking to steer until it has been done, and then go on', () => {
+    const [run, lessons] = start();
+    drive(run, lessons, 5000, 0);
+    expect(said).toEqual(['Drag to steer']);
+    expect(lessons.speaksWithin(0)).toBe(true);
+    drive(run, lessons, 1500, 200);
+    expect(said).toEqual(['Drag to steer', 'Pick the green gate']);
+  });
+
+  it('leave out what went by in the meantime', () => {
+    const [run, lessons] = start();
+    drive(run, lessons, 7000, 0);
+    lessons.hear(gate(9));
+    drive(run, lessons, 1000, 200);
+    expect(said).toEqual(['Drag to steer']);
+    drive(run, lessons, 2000, 200);
+    expect(said).toEqual(['Drag to steer', 'Shoot red gates green']);
   });
 });
