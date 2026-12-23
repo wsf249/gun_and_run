@@ -1,4 +1,4 @@
-import { INK, MAT, group, limb, line, mirror, oval, path, rect, rivet, row, slab, solid } from '../style.mjs';
+import { INK, MAT, group, line, mirror, oval, path, rect, rivet, row, slab, solid } from '../style.mjs';
 import { ALIVE, BURNT, bigTyre, cracks, holes, stack } from './parts.mjs';
 
 /** The Hive: a six-sided carrier with a comb for a roof and three doors along the edge facing you. */

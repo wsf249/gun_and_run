@@ -2,7 +2,7 @@ import { INK, MAT, group, limb, line, mirror, oval, path, rect, row, slab, solid
 import { shots } from './shots.mjs';
 
 /** 64 × 64 with a little room around it, made to be read at 40 CSS px: one thing each, thick lines, nothing small. */
-const { teal: TEAL, white: WHITE, slate: SLATE, steel: STEEL, red: RED, bone: BONE, green: GREEN, purple: PURPLE, fire: FIRE, rust: RUST, skin: SKIN } = MAT;
+const { teal: TEAL, white: WHITE, slate: SLATE, steel: STEEL, red: RED, bone: BONE, green: GREEN, purple: PURPLE, fire: FIRE, rust: RUST } = MAT;
 const INKED = 3.2;
 const scaled = (x, y, size, inner, turn = 0) => group(x, y, `<g transform="scale(${size})">${inner}</g>`, turn);
 /** Reuses a drawing from the game. */

@@ -5,7 +5,6 @@
 export const COLORS = {
   player: 0x2dd4bf,
   playerLight: 0xe6fffb,
-  enemy: 0xc2502c,
   enemyLight: 0xffb199,
   bad: 0xef4444,
   good: 0x22c55e,
@@ -22,7 +21,6 @@ export const COLORS = {
 export const INK = '#14161a';
 
 export const DEPTH = {
-  roadside: 1,
   road: 2,
   marks: 3,
   warning: 4,
@@ -40,7 +38,6 @@ export const DEPTH = {
   car: 20,
   squad: 21,
   squadAhead: 18.5,
-  fallen: 22,
   effects: 24,
   weather: 25,
   labels: 26,

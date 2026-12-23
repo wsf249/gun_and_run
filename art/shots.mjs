@@ -1,4 +1,4 @@
-import { INK, MAT, group, limb, line, mirror, oval, path, rect, row, slab, solid } from './style.mjs';
+import { INK, MAT, group, limb, line, mirror, oval, path, rect, row, solid } from './style.mjs';
 
 /** Everything fired, thrown or carried along. Shots point up the screen. */
 const { teal: TEAL, tealDark: DARK, white: WHITE, slate: SLATE, steel: STEEL, red: RED, bone: BONE, fire: FIRE } = MAT;

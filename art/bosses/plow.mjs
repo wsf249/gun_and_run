@@ -1,5 +1,5 @@
 import { INK, MAT, group, limb, line, mirror, oval, path, rect, rivet, row, slab, solid } from '../style.mjs';
-import { ALIVE, BURNT, bigTyre, cracks, crest, holes, hotBlock, stack } from './parts.mjs';
+import { ALIVE, BURNT, cracks, crest, holes, hotBlock, stack } from './parts.mjs';
 
 /** The Plow: a tracked bulldozer coming at you. The blade is a face with a mouth as wide as two lanes. */
 const track = (m) =>

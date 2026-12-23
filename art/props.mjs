@@ -1,4 +1,4 @@
-import { INK, MAT, group, inside, limb, line, mirror, oval, path, rect, row, slab, solid } from './style.mjs';
+import { INK, MAT, group, inside, limb, line, oval, path, rect, slab, solid } from './style.mjs';
 
 /** Roadside things. Each road look has its own set, lit its own way. */
 const SAND = ['#cfae82', '#b8946a', '#dfc49c'];

@@ -287,7 +287,7 @@ Every attack gets a clear warning and a safe spot. Aim for elites that last 15 t
 | X1 | The Plow, elite | Pushes wrecks into two lanes, exposes its engine after each push | v0.1 |
 | X2 | Twin Fangs, elite | Two cars that swap lanes and fire in turns; the survivor speeds up | v0.1 |
 | X3 | The Hive, elite | A carrier that releases raider packs until its doors are destroyed | v0.1 |
-| X4 | The Overlord, final | A three-section armored road train: turrets, then the bomb rack, then the cab. Gates offer soldiers mid-fight | v0.1 |
+| X4 | The Overlord, final | A three-section armored road train: turrets, then the bomb rack, then the cab. Gates offer soldiers mid-fight *(drawn driving away from you, so the turret section is nearest)* | v0.1 |
 | X5 | More final bosses | One for each new biome | Later |
 
 Campaign stages end in one of these, and stage 10 ends with The Overlord. Endless rotates through all four, tougher each time. Beating an elite repairs the car and gives a power pick.

@@ -1,7 +1,7 @@
 import { INK, MAT, group, inside, limb, line, mirror, oval, path, rect, rivet, row, slab, solid, tyre } from './style.mjs';
 
 /** Things that stand on the road: gates, crates, barricades and hazards. */
-const { slate: SLATE, steel: STEEL, purple: PURPLE, rust: RUST, red: RED, leather: LEATHER, bone: BONE, yellow: YELLOW, char: CHAR } = MAT;
+const { slate: SLATE, steel: STEEL, purple: PURPLE, rust: RUST, red: RED, leather: LEATHER, yellow: YELLOW, char: CHAR } = MAT;
 
 /** Half a gate is half the road. Its panel sits between the posts and takes the tint of its value. */
 const [GW, GH] = [330, 104];

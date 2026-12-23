@@ -2,7 +2,7 @@
 
 This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
 
-**Last updated:** 2026-12-23 (v0.1 phase 2 has started: the owner approved the squad idea. Final-style samples of the car, soldier, raider and road are in the sprint, awaiting the owner's approval before the rest is drawn). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
+**Last updated:** 2026-12-23 (v0.1 phase 2: the owner approved the squad idea and the art style. All cars, enemies, bosses, objects, icons and three road looks are drawn; the sprint uses what it has rules for, the rest waits in the sheets). The v0.1 rebuild is specified in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) with binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the Sprint section describes the new core, the rest the legacy game.
 
 > **v0.1 rebuild in progress.** Read [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md) (what to build) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (how the code is shaped) before changing anything. Where they conflict with the rest of this file or with `gun_and_run_game_summary.md`, they win.
 
@@ -16,17 +16,21 @@ This file is **handoff context for AI assistants and humans**. Update it when th
 
 ---
 
-## Sprint: the new core (v0.1 phase 1)
+## Sprint: the new core (v0.1)
 
-A one-minute run in plain shapes: lead a squad through gate pairs, fight counted packs, shoot crates open for powers, charge the barricades. Title → **Sprint (new)** → `SprintScene` (`'Sprint'`). Numbers: [`STATS.md`](STATS.md#sprint-v01-core).
+A one-minute run: lead a squad through gate pairs, fight counted packs, shoot crates open for powers, charge the barricades. Title → **Sprint (new)** → `SprintScene` (`'Sprint'`). Numbers: [`STATS.md`](STATS.md#sprint-v01-core).
 
 - **Rules** live in [`src/sim/run/`](src/sim/run/); [`Run`](src/sim/run/Run.ts) is the only entry point: `step(dtMs, { targetX })`, `choose(cardIndex)`, readable parts (`squad`, `gates.list`, …) and `drainEvents()`. Same seed and calls = same run.
 - **Numbers** live in [`src/sim/content/`](src/sim/content/) (cars, powers, combat, patterns) and [`src/sim/modes/sprint.ts`](src/sim/modes/sprint.ts) (timeline, gate budget, finale, score). Another mode is another `ModeConfig`.
 - **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/sprint/Projection.ts) stretches it to the screen.
 - **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
 - **All soldier gains and losses** go through [`Soldiers`](src/sim/run/Soldiers.ts), all hits through [`Combat`](src/sim/run/Combat.ts).
-- **Art:** drawn as SVG in code in [`art/`](art/) (shared materials and outline rules in [`style.mjs`](art/style.mjs)). `npm run art` packs it into `public/assets/sprint/`; commit the results. Add a name to `ArtFrame` in [`art.ts`](src/view/sprint/art.ts) and draw it with `addArt`. Sprites are stored at 2×, so scale by `ART_SCALE`.
-- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events. Shapes without final art yet, and effects, use one generated texture ([`sheet.ts`](src/view/sprint/sheet.ts)); [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs.
+- **Art:** drawn as SVG in code in [`art/`](art/) (materials, outline and shading helpers in [`style.mjs`](art/style.mjs)); each entry is `name: [width, height, svg]` with 0,0 in the middle, which is also the sprite's anchor. `npm run art` packs it into `public/assets/sprint/` and writes the typed frame names in [`frames.ts`](src/view/sprint/frames.ts); commit both. It warns when a drawing touches the edge of its box.
+- **Sheets:** `run` (always loaded), `elites`, `overlord` and `menu` (icons `power_<PowerId>`, `boost_<BoostId>`, `ui_*`, `upgrade_*`, and `logo`). Call `loadSheet(this, 'menu')` in a scene's `preload` before using one, then `addArt(scene, frame, depth)`. Sprites are stored at 2×, so scale by `ART_SCALE`. `gatePanel*`, `gateLights`, `beams` and `rain` are drawn at half size; scale them by twice that.
+- **Parts:** which sprite sits where on each car, raider vehicle and boss is in [`rigs.ts`](src/view/sprint/rigs.ts). [`CarView`](src/view/sprint/CarView.ts) draws any car from its rig and a `CarPose`, so a menu can show one without a run.
+- **Road looks:** `day`, `dusk`, `night`, picked by `ModeConfig.look` or `?look=`. Props, shadow direction, dust and weather per look are in [`looks.ts`](src/view/sprint/looks.ts), palettes in [`art/road.mjs`](art/road.mjs). Only the chosen look is downloaded (`loadLook`).
+- **Gallery:** `?gallery=1` shows every sprite at game size, put together from the rigs; arrows change the page, space the road look. Check new art there on all three.
+- **Drawing:** [`RunView`](src/view/sprint/RunView.ts) reads state and plays events; [`Crowd`](src/view/sprint/Crowd.ts) draws both mobs. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/sprint/digits.ts).
 - **Real seconds:** `SprintScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
 - **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add behaviour to [`PowerEffects`](src/sim/run/PowerEffects.ts).
 - **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/).
@@ -80,6 +84,8 @@ Read once from the URL by [`src/debug/debugParams.ts`](src/debug/debugParams.ts)
 | `char=ranger`, `weapon=shotgun` | Loadout (`CharacterId`, `WeaponId`) |
 | `powers=lightning:3,thorns` | Starting powers; level 1–5, default 1. Sprint: `powers=tesla_coil:3,recruiter`, level 1–3, at most 3 |
 | `squad=40` | Sprint only: starting soldiers, 0–60. Without it a late start gets the size the mode intends by then |
+| `look=dusk` | Sprint and gallery: road look `day`, `dusk` or `night` |
+| `gallery=1` | Every sprite at game size instead of the game |
 | `god=1` | Hits cost no health (soldiers still fall) |
 | `debug=1` | FPS, object count and last seed overlay; also sets `window.__game` |
 

@@ -1,4 +1,4 @@
-import { INK, MAT, group, inside, limb, line, mirror, oval, path, rect, rivet, row, slab, solid, tyre } from '../style.mjs';
+import { INK, MAT, group, limb, line, mirror, oval, path, rect, rivet, row, slab, solid, tyre } from '../style.mjs';
 
 /** Raider vehicles come at you, so their noses point down the screen. Wheels are part of the body. */
 const { rust: RUST, leather: LEATHER, red: RED, bone: BONE, slate: SLATE, steel: STEEL, char: CHAR, skin: SKIN } = MAT;

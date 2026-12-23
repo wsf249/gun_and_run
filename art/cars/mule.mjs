@@ -1,6 +1,6 @@
 import { INK, MAT, cast, group, limb, line, mirror, oval, path, rect, rivet, row, slab, solid, tyre } from '../style.mjs';
 
-const { teal: TEAL, tealDark: DARK, white: WHITE, slate: SLATE, steel: STEEL, glass: GLASS } = MAT;
+const { teal: TEAL, white: WHITE, slate: SLATE, steel: STEEL, glass: GLASS } = MAT;
 
 /** Armoured hauler: wide, square and heavy, with a plough of a bumper and a bed for the rocket pod. */
 const CAB = 'M-38 -58 L-30 -70 L30 -70 L38 -58 L40 -16 L-40 -16 Z';
