@@ -58,6 +58,22 @@ describe('the campaign table', () => {
   });
 });
 
+describe('the road', () => {
+  it('never lies empty for long before an elite', () => {
+    for (const { number, meetings } of STAGES.slice(1)) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const run = new Run({ mode: stageMode(number), car: 'rustbucket', seed, godMode: true });
+        let lastGate = 0;
+        while (run.bosses.fight === null) {
+          if (run.cards !== null) run.choose(0);
+          if (eventsOf(play(run, 1), 'gatePassed').length > 0) lastGate = run.ctx.roadMs;
+        }
+        expect(meetings[0]!.atMs - lastGate, `stage ${number}, seed ${seed}`).toBeLessThan(5200);
+      }
+    }
+  });
+});
+
 describe('decks', () => {
   it('deal every card once before any comes again, never the same twice running', () => {
     const deck: PatternId[] = ['charge', 'headOn', 'pincer', 'bothRed'];

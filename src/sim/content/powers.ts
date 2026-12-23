@@ -9,35 +9,35 @@ export const POWER_TIERS = {
 
   /** A plate takes one whole smash, or `wall` off a barricade. */
   plating: [
-    { plates: 1, rechargeMs: 15_000, wall: 6, shrapnel: 0, radius: 0 },
-    { plates: 2, rechargeMs: 13_000, wall: 8, shrapnel: 0, radius: 0 },
-    { plates: 3, rechargeMs: 11_000, wall: 10, shrapnel: 130, radius: 230 },
+    { plates: 1, rechargeMs: 18_000, wall: 6, shrapnel: 0, radius: 0 },
+    { plates: 2, rechargeMs: 15_500, wall: 8, shrapnel: 0, radius: 0 },
+    { plates: 3, rechargeMs: 13_000, wall: 10, shrapnel: 130, radius: 230 },
   ],
   /** `reach` is how far past the squad the ring cuts; level 3 adds a wider one. */
   saw_blades: [
-    { blades: 2, dps: 120, reach: 26, outerDps: 0, outerReach: 0 },
-    { blades: 3, dps: 185, reach: 30, outerDps: 0, outerReach: 0 },
-    { blades: 3, dps: 205, reach: 30, outerDps: 150, outerReach: 84 },
+    { blades: 2, dps: 150, reach: 26, outerDps: 0, outerReach: 0 },
+    { blades: 3, dps: 260, reach: 30, outerDps: 0, outerReach: 0 },
+    { blades: 3, dps: 270, reach: 30, outerDps: 190, outerReach: 84 },
   ],
   oil_fire: [
-    { everyMs: 900, dps: 34, radius: 52, lastMs: 2200, spreads: false },
-    { everyMs: 750, dps: 54, radius: 60, lastMs: 2600, spreads: false },
-    { everyMs: 650, dps: 66, radius: 64, lastMs: 2800, spreads: true },
+    { everyMs: 900, dps: 38, radius: 52, lastMs: 2200, spreads: false },
+    { everyMs: 750, dps: 62, radius: 60, lastMs: 2600, spreads: false },
+    { everyMs: 650, dps: 76, radius: 64, lastMs: 2800, spreads: true },
   ],
   volatile_cargo: [
-    { chance: 0.14, damage: 46, radius: 95, chains: false },
-    { chance: 0.18, damage: 66, radius: 105, chains: false },
-    { chance: 0.22, damage: 74, radius: 110, chains: true },
+    { chance: 0.14, damage: 60, radius: 95, chains: false },
+    { chance: 0.18, damage: 90, radius: 105, chains: false },
+    { chance: 0.22, damage: 105, radius: 110, chains: true },
   ],
   nitro_lance: [
     { everyMs: 6000, burnMs: 1500, dps: 180, halfWidth: 34, length: 430 },
-    { everyMs: 5600, burnMs: 1800, dps: 240, halfWidth: 38, length: 500 },
+    { everyMs: 5600, burnMs: 1800, dps: 225, halfWidth: 38, length: 500 },
     { everyMs: 5200, burnMs: 2000, dps: 290, halfWidth: 46, length: 940 },
   ],
   tesla_coil: [
-    { everyMs: 1500, damage: 24, targets: 2, stunMs: 0 },
-    { everyMs: 1250, damage: 26, targets: 3, stunMs: 0 },
-    { everyMs: 1150, damage: 30, targets: 4, stunMs: 500 },
+    { everyMs: 1500, damage: 21, targets: 2, stunMs: 0 },
+    { everyMs: 1250, damage: 22, targets: 3, stunMs: 0 },
+    { everyMs: 1150, damage: 26, targets: 4, stunMs: 500 },
   ],
   emp_pulse: [
     { everyMs: 8000, slowMs: 2600, slowBy: 0.45, damage: 35, disarms: false },
@@ -52,9 +52,9 @@ export const POWER_TIERS = {
   ],
   /** `wall` is taken off every barricade you hit. */
   ram_plate: [
-    { damage: 100, wall: 1, free: false },
-    { damage: 160, wall: 1, free: false },
-    { damage: 230, wall: 2, free: true },
+    { damage: 170, wall: 0, free: false },
+    { damage: 250, wall: 0, free: false },
+    { damage: 360, wall: 1, free: true },
   ],
 
   // Squad.
@@ -65,11 +65,11 @@ export const POWER_TIERS = {
     { kills: 9, vehicleBonus: 0, eliteBonus: 0 },
     { kills: 6, vehicleBonus: 4, eliteBonus: 10 },
   ],
-  /** The squad's fire rate rises by `fireRate`, and by `perSoldier` for each of them. */
+  /** The squad's fire rate rises by `fireRate`, and by `perSoldier` for each of them; the car's by `carRate`. */
   war_drums: [
-    { fireRate: 0.2, perSoldier: 0.006, overdriveMult: 1 },
-    { fireRate: 0.3, perSoldier: 0.009, overdriveMult: 1 },
-    { fireRate: 0.4, perSoldier: 0.011, overdriveMult: 2 },
+    { fireRate: 0.25, perSoldier: 0.006, carRate: 0.12, overdriveMult: 1 },
+    { fireRate: 0.35, perSoldier: 0.008, carRate: 0.2, overdriveMult: 1 },
+    { fireRate: 0.5, perSoldier: 0.01, carRate: 0.28, overdriveMult: 2 },
   ],
   last_stand: [
     { damage: 11, radius: 130, slowMs: 0, slowBy: 0 },
@@ -79,7 +79,7 @@ export const POWER_TIERS = {
   /** `share` of soldiers lost in fights who get back up; `gateCut` is taken off subtract gates. */
   field_medic: [
     { share: 0.2, gateCut: 0 },
-    { share: 0.35, gateCut: 0 },
+    { share: 0.32, gateCut: 0 },
     { share: 0.45, gateCut: 0.5 },
   ],
   /** Losses absorbed from each pack. */
@@ -94,9 +94,9 @@ export const POWER_TIERS = {
     { everyMs: 2600, throws: 2, impact: 45, dps: 76, radius: 84, lastMs: 2800 },
   ],
   sharpshooters: [
-    { everyMs: 1900, damage: 22, soldiersPerShot: 10, pierces: false },
-    { everyMs: 1700, damage: 28, soldiersPerShot: 10, pierces: false },
-    { everyMs: 1500, damage: 33, soldiersPerShot: 10, pierces: true },
+    { everyMs: 1900, damage: 28, soldiersPerShot: 10, pierces: false },
+    { everyMs: 1700, damage: 34, soldiersPerShot: 10, pierces: false },
+    { everyMs: 1500, damage: 40, soldiersPerShot: 10, pierces: true },
   ],
 
   // Gates, gun and car.
@@ -122,8 +122,8 @@ export const POWER_TIERS = {
   ],
   side_guns: [
     { shotsPerSecond: 3, damage: 9, range: 620, hitsMissiles: false },
-    { shotsPerSecond: 3.6, damage: 11, range: 680, hitsMissiles: false },
-    { shotsPerSecond: 4.5, damage: 14, range: 760, hitsMissiles: true },
+    { shotsPerSecond: 3.6, damage: 10, range: 680, hitsMissiles: false },
+    { shotsPerSecond: 4.5, damage: 13, range: 760, hitsMissiles: true },
   ],
   /** Level 3 shells break into `split` smaller ones where they land. */
   mortar_crew: [
@@ -133,8 +133,8 @@ export const POWER_TIERS = {
   ],
   drone_wingman: [
     { shotsPerSecond: 4, damage: 7, range: 640, blockEveryMs: 0 },
-    { shotsPerSecond: 5, damage: 9, range: 700, blockEveryMs: 0 },
-    { shotsPerSecond: 6, damage: 10, range: 760, blockEveryMs: 9000 },
+    { shotsPerSecond: 5, damage: 8, range: 700, blockEveryMs: 0 },
+    { shotsPerSecond: 6, damage: 9, range: 760, blockEveryMs: 9000 },
   ],
 } as const;
 
@@ -171,9 +171,9 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   salvage_crew: info('Salvage Crew', 'car', 'Kills repair the car', 'Kills repair more', 'Extra repair becomes a shield'),
   ram_plate: info('Ram Plate', 'car', 'Hitting enemies hurts them badly', 'Hits much harder', 'What you ram to death costs nothing'),
   recruiter: info('Recruiter', 'squad', 'Every 15 kills: +1 soldier', 'Every 9 kills: +1 soldier', 'Every 6 kills. Vehicles +4, elites +10'),
-  war_drums: info('War Drums', 'squad', 'Squad fires faster, big squads most', 'Squad fires much faster', 'Faster still. Overdrive lasts 2x'),
+  war_drums: info('War Drums', 'squad', 'All fire faster, big squads most', 'All fire much faster', 'Faster still. Overdrive lasts 2x'),
   last_stand: info('Last Stand', 'squad', 'Fallen soldiers explode', 'Fallen soldiers explode hard', 'Huge blasts that also slow'),
-  field_medic: info('Field Medic', 'squad', '20% of the fallen get up', '35% of the fallen get up', '45% get up. Red gates take half'),
+  field_medic: info('Field Medic', 'squad', '20% of the fallen get up', '32% of the fallen get up', '45% get up. Red gates take half'),
   riot_shields: info('Riot Shields', 'squad', 'Block 3 losses from each pack', 'Block 5 losses from each pack', 'Block 7 losses, and stop bullets'),
   molotovs: info('Molotovs', 'squad', 'Squad throws fire at packs', 'Bigger, hotter fires', 'Two throws at once'),
   sharpshooters: info('Sharpshooters', 'squad', 'A sniper shot per 10 soldiers', 'Snipers hit harder', 'Sniper shots pierce'),

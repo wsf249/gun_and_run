@@ -53,8 +53,8 @@ export class Guns {
   private readonly spare: Bullet[] = [];
   private carWaitMs = 0;
   private squadWaitMs = 0;
-  /** Share of a volley that War Drums have earned. */
-  private drumCarry = 0;
+  /** Shares of a volley that War Drums have earned. */
+  private readonly drummed = { car: 0, squad: 0 };
   private carHitListener: CarHitListener = () => {};
 
   constructor(
@@ -99,10 +99,12 @@ export class Guns {
 
   private fireCar(dtMs: number): void {
     const { gun } = this.car.definition;
-    this.carWaitMs -= dtMs * this.squad.fireRate * this.rule.fireRate;
+    const drums = 1 + (this.powers.tier('war_drums')?.carRate ?? 0);
+    this.carWaitMs -= dtMs * this.squad.fireRate * this.rule.fireRate * drums;
     if (this.carWaitMs > 0) return;
     this.carWaitMs += 1000 / gun.volleysPerSecond;
     this.carVolleys += 1;
+    const source = this.isDrummed('car', drums) ? 'war_drums' : 'car';
     const extra = this.extraShots(gun);
     const extraDamage = extra === 0 ? 0 : ((this.powers.tier('extra_barrel')?.damageShare ?? 0) * gun.barrels) / extra;
     const shots = gun.barrels + extra;
@@ -119,7 +121,7 @@ export class Guns {
         speed: Math.cos(angle) * gun.bulletSpeed,
         damage: gun.damage * this.rule.damage * (isExtra ? extraDamage : 1) * (crit ? CRIT_DAMAGE : 1),
         shooter: 'car',
-        source: isExtra ? 'extra_barrel' : 'car',
+        source: isExtra ? 'extra_barrel' : source,
         range: gun.range,
         farDamage: gun.farDamage,
         splash: gun.splash,
@@ -149,9 +151,7 @@ export class Guns {
     this.squadWaitMs += 1000 / SQUAD.volleysPerSecond;
     if (soldiers === 0) return;
     this.squadVolleys += 1;
-    this.drumCarry += 1 - 1 / drums;
-    const drummed = this.drumCarry >= 1;
-    if (drummed) this.drumCarry -= 1;
+    const source = this.isDrummed('squad', drums) ? 'war_drums' : 'squad';
     const streams = soldiers >= SQUAD.bigFrom ? SQUAD.bigStreams : SQUAD.smallStreams;
     const damage = (soldiers * SQUAD.damagePerSecondEach) / (SQUAD.volleysPerSecond * streams.length);
     for (const lane of streams) {
@@ -162,9 +162,17 @@ export class Guns {
         speed: SQUAD.bulletSpeed,
         damage,
         shooter: 'squad',
-        source: drummed ? 'war_drums' : 'squad',
+        source,
       });
     }
+  }
+
+  /** Whether this volley is one that only the drums' `rate` has made possible. */
+  private isDrummed(who: 'car' | 'squad', rate: number): boolean {
+    this.drummed[who] += 1 - 1 / rate;
+    if (this.drummed[who] < 1) return false;
+    this.drummed[who] -= 1;
+    return true;
   }
 
   private fly(dtMs: number): void {

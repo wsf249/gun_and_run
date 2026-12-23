@@ -262,7 +262,7 @@ describe('squad powers', () => {
     run.packs.spawn(0, 170, 30);
     const events = play(run, 3000);
     const lost = total(eventsOf(events, 'soldiersLost'));
-    expect(total(eventsOf(events, 'soldiersGained'))).toBe(Math.floor(lost * 0.35));
+    expect(total(eventsOf(events, 'soldiersGained'))).toBe(Math.floor(lost * POWER_TIERS.field_medic[1].share));
   });
 
   it('Last Stand and Riot Shields make the same clash cost fewer soldiers', () => {
@@ -287,7 +287,7 @@ describe('squad powers', () => {
     }
   });
 
-  it('War Drums raise only the squad’s fire, and the surplus is theirs', () => {
+  it('War Drums raise everyone’s fire, a big squad’s most, and the surplus is theirs', () => {
     const damage = (run: Run) => {
       run.crates.spawn(0, 900, 1e9);
       play(run, 2800);
@@ -295,9 +295,12 @@ describe('squad powers', () => {
     };
     const plain = damage(emptyRun({ squad: 40 }));
     const drums = damage(withPower('war_drums', 2, { squad: 40 }));
-    expect((drums.squad! + drums.war_drums!) / plain.squad!).toBeCloseTo(1 + 40 * 0.016, 0);
+    const { fireRate, perSoldier, carRate } = POWER_TIERS.war_drums[1];
+    const surplus = plain.squad! * (fireRate + perSoldier * 40) + plain.car! * carRate;
+    expect(drums.war_drums! / surplus).toBeCloseTo(1, 0);
     expect(drums.squad! / plain.squad!).toBeCloseTo(1, 1);
-    expect(drums.car).toBeCloseTo(plain.car!, 5);
+    expect(drums.car! / plain.car!).toBeCloseTo(1, 1);
+    expect(damage(withPower('war_drums', 2, { squad: 0 })).war_drums).toBeGreaterThan(0);
   });
 
   it('Sharpshooters fire one shot per ten soldiers at the toughest, and pierce at level 3', () => {
@@ -306,7 +309,7 @@ describe('squad powers', () => {
     targets.put('vehicle', SIDE, 300, 1000);
     targets.put('vehicle', SIDE + 200, 600, 9000);
     expect(eventsOf(play(run, 600, AWAY), 'sniperShot')).toHaveLength(4);
-    expect(targets.taken.filter(({ source }) => source === 'sharpshooters').map(({ amount }) => amount)).toEqual([28, 28, 28, 28]);
+    expect(targets.taken.filter(({ source }) => source === 'sharpshooters').map(({ amount }) => amount)).toEqual(Array(4).fill(POWER_TIERS.sharpshooters[1].damage));
     const hits = (level: number): number => {
       const lined = withPower('sharpshooters', level, { squad: 1 });
       const row = new TestTargets(lined);
