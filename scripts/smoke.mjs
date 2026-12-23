@@ -152,13 +152,14 @@ async function finishCampaign(browser) {
 
 /** Switches a setting by the words beside it; the settings must be open. */
 async function flip(page, words) {
-  const y = await page.evaluate((wanted) => {
+  // The panel may still be on its way.
+  const found = await page.waitForFunction((wanted) => {
     const seek = (list) => list.flatMap((object) => (object.text === wanted ? [object] : seek(object.list ?? [])));
     const [label] = seek(window.__game.scene.getScene('Run').children.list);
     const canvas = document.querySelector('canvas').getBoundingClientRect();
     return label === undefined ? null : canvas.top + label.getWorldTransformMatrix().ty * (canvas.width / 720);
-  }, words);
-  check(y !== null, `There is no setting "${words}"`);
+  }, words, { timeout: 10_000 });
+  const y = await found.jsonValue();
   await page.touchscreen.tap((562 / 720) * VIEW.width, y);
   await page.waitForTimeout(60);
 }

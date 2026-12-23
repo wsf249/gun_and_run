@@ -87,11 +87,14 @@ export async function place(page, label) {
   }, label);
 }
 
+/** Waits for it to be there and to have stopped sliding in. */
 export async function tap(page, label, times = 1) {
   let at = await place(page, label);
-  for (let i = 0; at === null && i < 50; i++) {
+  for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(100);
+    const before = at;
     at = await place(page, label);
+    if (at !== null && before !== null && Math.abs(at.y - before.y) < 1) break;
   }
   check(at !== null, `There is no "${label}" to tap`);
   for (let i = 0; i < times; i++) await page.touchscreen.tap(at.x, at.y);
