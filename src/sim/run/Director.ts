@@ -50,6 +50,7 @@ export class Director {
   private readonly travelMs: number;
   private readonly bag: DeckBag;
   private lastPattern: PatternId | null = null;
+  private lastBeatMs = Infinity;
   private multipliesUsed = 0;
   /** When the next beat of the stream arrives. */
   private streamMs: number;
@@ -128,6 +129,7 @@ export class Director {
         // Nothing may still be on its way when the elite comes, nor reach you right after it.
         const resumeMs = meeting.atMs + this.travelMs + CALM_MS - CALM_OVERLAP_MS;
         if (atMs < resumeMs) {
+          this.fillUpTo(meeting.atMs - CLEAR_BEFORE_MS);
           this.streamMs = resumeMs;
           continue;
         }
@@ -143,6 +145,12 @@ export class Director {
     }
   }
 
+  /** One more plain gate pair where the road would lie empty for long before an elite. */
+  private fillUpTo(latestMs: number): void {
+    if (latestMs - this.lastBeatMs < WORTH_FILLING_MS) return;
+    this.prepare({ atMs: Math.min(latestMs, this.lastBeatMs + sampleCurve(this.ctx.mode.stream!.everyMs, latestMs)), deck: FILLER_DECK });
+  }
+
   private prepare(beat: Beat): void {
     const fresh = beat.deck.filter((id) => id !== this.lastPattern);
     this.placePattern(this.rng.pick(fresh.length > 0 ? fresh : beat.deck), beat.atMs);
@@ -150,6 +158,7 @@ export class Director {
 
   private placePattern(id: PatternId, atMs: number): void {
     this.lastPattern = id;
+    this.lastBeatMs = atMs;
     const pattern = getPattern(id);
     const best: GateSide = this.rng.chance(0.5) ? 'left' : 'right';
     for (const extra of pattern.extras) this.place(extra, best, atMs);
@@ -297,6 +306,8 @@ export class Director {
 }
 
 const CRATE_DECK: readonly PatternId[] = ['crateBesideGate', 'crateBeforeRed'];
+const FILLER_DECK: readonly PatternId[] = ['charge', 'guardedAdd', 'headOn'];
+const WORTH_FILLING_MS = 4000;
 /** More would fill the road from side to side. */
 const BIGGEST_PACK = 75;
 const MAX_LEAD_MS = 2600;

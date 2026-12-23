@@ -7,7 +7,7 @@ import { unlockedBefore } from './campaign';
  * measured with the `average` bot, `npm run balance -- 1 career`. The last entry is for a finished
  * campaign.
  */
-export const TYPICAL_SCRAP = [0, 95, 210, 350, 510, 710, 990, 1320, 1770, 2250, 2800] as const;
+export const TYPICAL_SCRAP = [0, 95, 210, 355, 515, 710, 1000, 1350, 1790, 2230, 2800] as const;
 
 /** How keen a normal player is on each track: the car's gun and armor first, odds and ends later. */
 const WISHES: readonly (readonly [TrackId, number])[] = [

@@ -189,7 +189,7 @@ const CARS: Record<CarId, CarDefinition> = {
     displayName: 'Nomad',
     weaponName: 'Rail Rifle',
     motto: 'No squad: gates load the gun',
-    maxHealth: 150,
+    maxHealth: 160,
     steerSpeed: 1800,
     halfWidth: 28,
     gun: {

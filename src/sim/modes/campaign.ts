@@ -89,8 +89,8 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'shieldTruck', pattern: 'shieldAlone', words: 'Swerve: shoot it as it turns' }],
     difficulty: [1, 2],
     meetings: [meet('plow', 135, 2400)],
-    toughness: 1.55,
-    crowds: 1.65,
+    toughness: 1.5,
+    crowds: 1.62,
     harm: 1.45,
     unlocks: [car('mule')],
   },
@@ -116,7 +116,7 @@ export const STAGES: readonly StageDefinition[] = [
     difficulty: [2, 3],
     meetings: [meet('plow', 75, 1500, 1.05), meet('hive', 165, 2300, 1.1)],
     toughness: 1.6,
-    crowds: 1.6,
+    crowds: 1.65,
     harm: 1.6,
     unlocks: [car('longhorn'), power('oil_fire')],
   },
@@ -129,7 +129,7 @@ export const STAGES: readonly StageDefinition[] = [
     difficulty: [2, 3],
     meetings: [meet('fangs', 85, 1900, 1.1), meet('plow', 180, 2200, 1.15)],
     toughness: 1.65,
-    crowds: 1.48,
+    crowds: 1.52,
     harm: 1.6,
     unlocks: [power('executioner'), power('nitro_lance')],
   },
@@ -156,9 +156,9 @@ export const STAGES: readonly StageDefinition[] = [
       { threat: 'weaver', pattern: 'weaversAlone', words: 'They weave: wait for them' },
     ],
     difficulty: [2, 4],
-    meetings: [meet('plow', 95, 2500, 1.15), meet('hive', 210, 3200, 1.2)],
-    toughness: 1.7,
-    crowds: 1.38,
+    meetings: [meet('plow', 95, 2100, 1.15), meet('hive', 210, 3400, 1.2)],
+    toughness: 1.65,
+    crowds: 1.36,
     harm: 1.6,
     unlocks: [power('sharpshooters'), power('volatile_cargo')],
   },
@@ -169,9 +169,9 @@ export const STAGES: readonly StageDefinition[] = [
     look: 'night',
     introduces: [],
     difficulty: [3, 4],
-    meetings: [meet('fangs', 85, 2200, 1.2), meet('hive', 180, 3000, 1.2), meet('overlord', 235, 11_500)],
-    toughness: 1.7,
-    crowds: 1.25,
+    meetings: [meet('fangs', 85, 2200, 1.2), meet('hive', 180, 3000, 1.2), meet('overlord', 235, 12_500)],
+    toughness: 1.65,
+    crowds: 1.16,
     harm: 1.6,
     unlocks: [power('emp_pulse')],
   },
@@ -279,11 +279,11 @@ const OPENING_LESSONS: readonly Lesson[] = [
   { atMs: 23_000, words: 'Shoot raiders before they reach you', until: 'pack' },
 ];
 
-const FIRST_GATE_MS = 5_000;
+const FIRST_GATE_MS = 4_500;
 const GATE_EVERY_MS = 6_400;
 /** The new thing gets a moment to itself, and a second look before it is mixed in. */
-const INTRODUCE_AT_MS = 17_000;
-const INTRODUCE_EVERY_MS = 9_000;
+const INTRODUCE_AT_MS = 15_500;
+const INTRODUCE_EVERY_MS = 7_600;
 const WORDS_BEFORE_MS = 4_200;
 
 /** The settings of one campaign stage. */
@@ -302,7 +302,7 @@ export function stageMode(number: number): ModeConfig {
   });
   const beats: readonly Beat[] = first
     ? OPENING_BEATS
-    : [{ atMs: FIRST_GATE_MS, deck: ['opening'] }, { atMs: FIRST_GATE_MS + 5_500, deck: ['charge', 'guardedAdd'] }, ...meetNew];
+    : [{ atMs: FIRST_GATE_MS, deck: ['opening'] }, { atMs: FIRST_GATE_MS + 5_200, deck: ['charge', 'guardedAdd'] }, ...meetNew];
   const streamFrom = beats[beats.length - 1]!.atMs + GATE_EVERY_MS;
 
   return {
