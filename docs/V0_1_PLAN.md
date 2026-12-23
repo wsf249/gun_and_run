@@ -134,7 +134,7 @@ Simulating every soldier with their own health, steering and gun is where mobs u
 | G2 | Four kinds of math | +N, −N, ×2, ÷2. Multiply gates are rare and usually sit beside a safe add | v0.1 |
 | G3 | Shoot to charge | Each hit raises an add or subtract gate, up to a cap. Red gates can turn green | v0.1 |
 | G4 | Gate director | Picks pairs from a budget based on run time and squad size, so a run can’t be ruined by luck alone *(built: pack sizes lean the same way)* | v0.1 |
-| G5 | Moving gates | Gates slide sideways later in a run *(not in phase 1)* | v0.1 |
+| G5 | Moving gates | Gates slide sideways later in a run *(built: the line between the two gates slides, so a pair always spans the road)* | v0.1 |
 | G6 | Guarded gates | A pack sits in front of the best option | v0.1 |
 | G7 | Today’s stat gates | Damage, fire rate and crit become powers or car upgrades. Repair comes from beating elites | Cut |
 | G8 | Three-way or mystery gates | Test pairs first | Later |
@@ -270,10 +270,10 @@ Each enemy should ask a different question: dodge, focus, switch lanes or spend 
 | --- | --- | --- | --- | --- |
 | M1 | Raider pack | A counted mob of raiders on foot, 5 to 60 strong | Do I have the numbers? | v0.1 |
 | M2 | Rammer | Marks a lane, then charges down it | Can you move in time? | v0.1 |
-| M3 | Shield truck | Armored front; weak from the side or to splash | Do you have the right weapon? | v0.1 |
+| M3 | Shield truck | Armored front; weak from the side or to splash *(built: it turns to follow you, which shows its side)* | Do you have the right weapon? | v0.1 |
 | M4 | Chain pair | Two cars with a chain across two lanes | Kill one, or take the open lane? | v0.1 |
 | M5 | Bomber | Lobs marked bombs at the squad | Will you give up your firing line? | v0.1 |
-| M6 | Drum truck | Speeds up nearby raiders | Who do you shoot first? | v0.1 |
+| M6 | Drum truck | Speeds up nearby raiders *(built: all raiders, and it keeps calling small packs)* | Who do you shoot first? | v0.1 |
 | M7 | Road hazards | Wrecks, mines and narrow gaps | How wide is your squad? | v0.1 |
 | M8 | Harpooner | Drags soldiers out of the squad until killed | Can you break off to save them? | Later |
 | M9 | Today’s jumper and sidewinder | Fold their sidestep and weave into raider pack variants | None | v0.1 |
@@ -286,8 +286,8 @@ Every attack gets a clear warning and a safe spot. Aim for elites that last 15 t
 | --- | --- | --- | --- |
 | X1 | The Plow, elite | Pushes wrecks into two lanes, exposes its engine after each push | v0.1 |
 | X2 | Twin Fangs, elite | Two cars that swap lanes and fire in turns; the survivor speeds up | v0.1 |
-| X3 | The Hive, elite | A carrier that releases raider packs until its doors are destroyed | v0.1 |
-| X4 | The Overlord, final | A three-section armored road train: turrets, then the bomb rack, then the cab. Gates offer soldiers mid-fight *(drawn driving away from you, so the turret section is nearest)* | v0.1 |
+| X3 | The Hive, elite | A carrier that releases raider packs until its doors are destroyed *(built: then its hull lies open and it charges)* | v0.1 |
+| X4 | The Overlord, final | A three-section armored road train: turrets, then the bomb rack, then the cab. Gates offer soldiers mid-fight *(drawn driving away from you, so the turret section is nearest; built: it overtakes you to arrive, and lost sections roll back past you while a gate pair comes by)* | v0.1 |
 | X5 | More final bosses | One for each new biome | Later |
 
 Campaign stages end in one of these, and stage 10 ends with The Overlord. Endless rotates through all four, tougher each time. Beating an elite repairs the car and gives a power pick.

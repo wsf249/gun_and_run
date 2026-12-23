@@ -299,16 +299,16 @@ Persisted meta: [`save.ts`](src/game/meta/save.ts) — schema **v2**; migrates l
 | Car | Health | Steering | Gun | Damage/s | Special rule |
 |-----|--------|----------|-----|----------|--------------|
 | Rustbucket | 100 | 1500 | 2 × 5.44, 8/s | 87 | +2 on add gates |
-| Skitter | 75 | 2100 | 7 pellets × 7.4 in a cone of ±0.24 rad, 2.6/s, range 620, 35% damage at full range, 20% crits ×2 | 135 (162 with crits) if all hit up close | Close calls: something passes within 95 of the squad, or dies within 330: +14% damage each, up to 5. Any hit takes them all |
+| Skitter | 90 | 2100 | 7 pellets × 7.4 in a cone of ±0.24 rad, 2.6/s, range 620, 35% damage at full range, 20% crits ×2 | 135 (162 with crits) if all hit up close | Close calls: something passes within 95 of the squad, or dies within 330: +14% damage each, up to 5. Any hit takes them all |
 | Mule | 150 | 640, wide | 2 rockets × 27, blast radius 95, 1.35/s | 73, up to ×2 on big packs | Cap +20; runs over packs of 10 or fewer; raiders hurt it 20% less |
 | Longhorn | 110 | 1200 | 6.4, 20/s spun up | 38 → 128 | 30% fire rate until spun up: 2.2 s in place, lost in 0.42 s of leaving. Within 62 of a spot that follows the car at 70/s counts as in place |
-| Nomad | 130 | 1800 | 42, 1.5/s, pierces everything | 63 → 184 at 60 cells | Gates give cells: +3.2% gun damage each. Raiders knock out 0.4 cells each and do 11% of the usual damage. Each cell over the cap repairs 0.7 |
+| Nomad | 130 | 1800 | 42, 1.5/s, pierces everything | 63 → 184 at 60 cells | Gates give cells: +3.2% gun damage each. Raiders knock out 0.5 cells each and do 20% of the usual damage. Each cell over the cap repairs 0.7 |
 
 ### Enemies and crates
 
 | What | Value |
 |------|-------|
-| Raider | 22 health (22 → 50 over five minutes of practice); runs 45/s faster than the road, chases sideways at 130/s within 600 |
+| Raider | 22 health (campaign and endless: 22 → 58 over 4:00); runs 45/s faster than the road, chases sideways at 130/s within 600 |
 | Clash | One for one over 0.5 s (at least 14 trades/s); an unblocked raider costs the car 3 health |
 | Pack size | 10 at 0:00, 20 at 0:16, 30 at 0:24, 36 at 0:35, 30 at 0:39, 34 at 0:48, 60 at 0:51, 40 at 0:55; × pattern size (0.45–1.4) × ±10% × lean 0.5–1.45 (square root of squad / intended squad) |
 | Blasts | Hit a pack for up to twice their damage, at 40 raiders or more |
@@ -358,12 +358,63 @@ A power alone never does more than about 40% of a run's damage. With nothing lef
 
 Starters and unlocks: `STARTER_POWERS` (12) and `UNLOCKED_POWERS` (11) in [`powers.ts`](src/sim/content/powers.ts).
 
-### Practice (debug link only)
+### Raider vehicles, hazards and variants
 
-Five minutes from [`practice.ts`](src/sim/modes/practice.ts): a gate pair every 5.6 s, a crate about every 35 s (320 → 1000 health), packs 8 → 48, rammers 230 → 1100, then the same charge with 70 damage per point of cost.
+Numbers in [`enemies.ts`](src/sim/content/enemies.ts). Health is a multiple of the mode's `vehicleHealth` at that time (campaign: 200 at 0:00, 330 at 1:00, 660 at 4:00, × the stage's toughness).
+
+| What | Health | Does |
+|------|--------|------|
+| Shield truck | Plate 1.9, body 1.15 | Holds 520 ahead for 5.6 s, following the car at 150/s; the plate stops shots from ahead unless it is turning. Then 1.25 s warning and a charge: up to 8 soldiers, 22 car |
+| Chain pair | 0.95 each | Chain over two lanes: up to 12 soldiers, 24 car. Either car's death drops it |
+| Bomber | 1.15 | 5 bombs, one every 2.5 s, 1.35 s in the air, radius 98: up to 7 soldiers, 16 car. A bomb has 24 health |
+| Drum truck | 1.35 | 11 s: raiders run 95/s faster and chase 1.6× as well; calls a pack of 32% size every 3.4 s |
+| Wreck / mine / wall | 0.8 / 0.12 / – | Up to 8 soldiers, 18 car / 5 soldiers, 12 car / everyone outside the gap, 20 car |
+| Leapers | As raiders | Jump 175 aside every 1.5 s; bullets miss them for 0.42 s |
+| Weavers | As raiders | Sway 165 to either side in 2.6 s |
+| Sliding gates | – | The line moves 165 to either side in 4.2 s |
+
+Destroying a vehicle repairs 10 (rammer 20). At most 3 vehicles hold in front of you at once.
+
+### Bosses
+
+Fights speed up (3% a second, up to 2×) and take 7% more damage a second after 28 s (The Overlord: 62 s). Beating one repairs half the car and offers a power; the next gate arrives about 7 s later.
+
+| Boss | Attacks | Weak point |
+|------|---------|------------|
+| The Plow | Wrecks down two of three lanes, 1.3 s warning, up to 8 soldiers and 18 car each; twice below half health | Engine open for 3.5 s after each push; otherwise 30% damage |
+| Twin Fangs | 10 bullets down your lane, 1.05 s warning; both cars every third turn. The survivor is 30% faster and charges: 9 soldiers, 22 car | None; two separate cars |
+| The Hive | A pack of 42% size from each door in turn. Without doors it slams half the road, 1.3 s warning: 12 soldiers, 24 car | Doors 19% of its health each, 45% damage while closed; hull 20% until all are gone |
+| The Overlord | Turrets (30% of its health): bullets along marked lines. Bomb rack (32%): salvos on two of three lanes, then mines. Cab (38%): slams like The Hive, 12 soldiers, 26 car | Rack and engine 35% damage while closed |
+
+### Campaign
+
+Stage table in [`campaign.ts`](src/sim/modes/campaign.ts); time is road time, boss fights come on top. `crowds` multiplies packs, `toughness` health, `harm` what blows cost.
+
+| Stage | Look | New | Elites (health) | crowds / toughness / harm | Unlocks |
+|---|---|---|---|---|---|
+| 1 Last Exit | day | – | Plow 1:20 (2,000) | 1.1 / 1 / 1 | sprint, last_stand |
+| 2 Rust Flats | day | rammer | Fangs 1:40 (2,300) | 1.1 / 1.1 / 1.05 | skitter, riot_shields |
+| 3 Boneyard Mile | day | hazards | Hive 2:00 (1,700) | 1.25 / 1.15 / 1.15 | drone_wingman, molotovs |
+| 4 Red Canyon | dusk | shieldTruck | Plow 2:15 (2,400) | 1.65 / 1.45 / 1.6 | mule |
+| 5 Falling Sky | dusk | bomber | Fangs 2:30 (2,100) | 1.7 / 1.5 / 1.6 | endless, ram_plate |
+| 6 Ambush Ridge | dusk | leaper | Plow 1:15 (1,500), Hive 2:45 (2,300) | 1.6 / 1.5 / 1.55 | longhorn, oil_fire |
+| 7 Chainlink Pass | night | chainPair | Fangs 1:25 (1,900), Plow 3:00 (2,400) | 1.4 / 1.5 / 1.5 | executioner, nitro_lance |
+| 8 Drumfire Valley | night | drumTruck | Hive 1:30 (1,500), Fangs 3:15 (3,200) | 1.3 / 1.45 / 1.45 | nomad |
+| 9 Storm Front | night | slidingGates, weaver | Plow 1:35 (2,800), Hive 3:30 (3,100) | 1.18 / 1.45 / 1.42 | sharpshooters, volatile_cargo |
+| 10 Kingbreaker | night | – | Fangs 1:25 (2,200), Hive 3:00 (3,000), Overlord 3:55 (11,500) | 1.05 / 1.4 / 1.35 | emp_pulse |
+
+Start 5 soldiers, cap 60, 5 slots, a gate pair about every 6 s, a crate about every 22 s.
+
+### Endless
+
+Start 8. An elite every 60 s of road: Plow 2000, Fangs 1500, Hive 1300, Overlord 3000 health, × 1.42 per elite met, tempo +5% each up to 1.7. From 0:30 all health rises 24% a minute and blows cost 18% more a minute, compounding. The score is metres (20 road units each).
+
+### Scrap
+
+0.1 a raider, 3 a vehicle, 4 a crate, 15 a boss, 6 a minute, 3 a barricade line; winning stage n adds 40 + 12 × (n − 1). Losing keeps everything but the win.
 
 ### Charge and score
 
 15 lines, 250 units apart, costing 3, 5, 7 … 31 soldiers. 30 damage takes one off a line, down to half its cost. Without soldiers the car pays 12 health per point.
 
-Score = 10 per second (up to 1:00) + 5 per raider + 100 per rammer + 100 per crate + 300 per line, counting the paid share of the line that held.
+Score = 10 per second (up to 1:00) + 5 per raider + 100 per vehicle + 100 per crate + 300 per line, counting the paid share of the line that held.
