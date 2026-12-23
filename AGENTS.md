@@ -2,7 +2,7 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-23. v0.1 plays from first launch to the end of the campaign. It has sound effects; the owner will pick music later. Missing: the installable web app. What to build is in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-23. v0.1 plays from first launch to the end of the campaign and has been balanced with bots; no real player has been measured yet. It has sound effects; the owner will pick music later. Missing: the installable web app. What to build is in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
 ## The game
 
@@ -35,7 +35,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/run/Projection.ts) stretches it to the screen.
 - **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
 - **Gains, losses and blows** go through [`Soldiers`](src/sim/run/Soldiers.ts): `smash` for anything that hits the squad (plates, the drone and riot shields get their say there), `lose` and `gain` for the count.
-- **All damage** goes through `Combat.hit` or `Combat.blast` ([`Combat`](src/sim/run/Combat.ts)), tagged with the gun or power it counts for (`stats.damage`).
+- **All damage** goes through `Combat.hit` or `Combat.blast` ([`Combat`](src/sim/run/Combat.ts)), tagged with the gun or power it counts for (`stats.damage`). A hit can empty a whole list at once (a boss dies with all its parts), so check that an entry is still there when looping over one that you are hurting.
 - **Enemies** are in [`run/enemies/`](src/sim/run/enemies/): vehicles extend `Vehicles` (box, damage, death, clean-up) and only write `move`; also hazards, bombs and enemy bullets. A new one implements `TargetGroup` ([`Targets.ts`](src/sim/run/Targets.ts)) and joins `traffic` in `Run`. Its `rank` says what it is (`vehicle`, `elite`, `boss`, or `missile` for bombs and shells that can be shot down). Read `status` when moving it (`slowFactor`, `stunnedMs`, `disarmedMs`); `Combat` counts those down and applies burning. Report deaths with `ctx.felled`. Smallest example: [`TestTargets`](tests/helpers/TestTargets.ts).
 - **Bosses** are in [`run/bosses/`](src/sim/run/bosses/): each extends `BossFight`, a loop of acts with parts that can be hit, armour, and health bar sections. A fight that drags on speeds up and takes more damage, so none can stall. While one blows up `ctx.safe` keeps the player from harm.
 - **Warnings:** whoever is about to strike calls `warnings.lane` or `slant` on every step; the view draws whatever is in the list. Nothing yellow can outlive its attacker. Tests check that every boss attack can be dodged by the slowest car.
@@ -53,14 +53,16 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **Radio:** [`Radio`](src/view/run/Radio.ts) decides when to say one of the [`radioLines`](src/view/run/radioLines.ts): short, original, never needed to play, never during lessons. It lies under everything yellow.
 - **Vibration:** the table in [`haptics.ts`](src/view/haptics.ts). Freezes are in `RunView` and `EnemyFlashes`; short ones need a rest in between.
 - **Few words:** [`Lessons`](src/view/run/Lessons.ts) shows a mode's `lessons` in the thumb zone until the player has done them; stages already beaten show none.
+- **Picture quality:** [`quality.ts`](src/view/quality.ts) has four levels: canvas size (540, 720 or up to 1080 wide), particles, runner shadows, weather. It starts as sharp as the screen, steps down when over a third of the frames are late, and remembers. Ask `picture()` where something cosmetic could be left out; rules never read it. Everything is still placed in logical pixels: the camera is zoomed (`fitCamera`), so use `fingerX(pointer)`, never `pointer.x`.
+- **Cheap frames:** `setDepth` makes the engine sort everything, so give each depth its own pool; change frames with `showFrame`. In the sim, bullets ask `Combat.firstHit`, which relies on `sightTargets` once a step.
 - **Drawing:** [`RunView`](src/view/run/RunView.ts) reads state and plays events; [`Crowd`](src/view/run/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/run/PowerViews.ts), its moments in [`PowerFlashes`](src/view/run/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/art/digits.ts).
 - **Real seconds:** `RunScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
 - **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
-- **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/). `sensible` is flawless and only compares cars and powers; `average` and `newcomer` have a reaction delay, a slower thumb, aim error and lapses, and stand for people.
+- **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/). `sensible` is flawless and only compares cars and powers; everyone else has a reaction delay, a slower thumb, aim error and lapses ([`people.ts`](tools/balance/people.ts): `skill` 0 is a newcomer, 1 average, 2 an expert), and careers model someone who learns. Every rate comes with its ±: 100 runs give ±10 points, 400 give ±5. Don't tune on less than the difference you are after. What the bots assume is in [`STATS.md`](STATS.md#what-the-bots-assume).
 
 ## Sound
 
-Everything is made in code at the start, a few ms at a time, into 4.3 MB of buffers. There are no audio files.
+Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/forge.ts); a few ms at a time where there is none), into 4.3 MB of buffers. There are no audio files.
 
 - [`patches.ts`](src/sound/patches.ts) says how each sound is made ([`synth.ts`](src/sound/synth.ts) has the layers), [`sounds.ts`](src/sound/sounds.ts) how loud it is, its priority, how many may play and what it ducks, and [`cues.ts`](src/sound/cues.ts) which event plays what, with a line for every event. Guns and the low-health alarm are read off the run in [`RunSounds`](src/sound/RunSounds.ts).
 - **A new sound:** a patch, a row in `SOUNDS`, a cue. Levels are loudness, and rendering sets it, so gains inside a patch are only relative. Tunes stay in C major. Outside a run call `playSound(id)`; a `Button` clicks by itself unless `silent`.
@@ -75,8 +77,9 @@ Everything is made in code at the start, a few ms at a time, into 4.3 MB of buff
 |---|---|
 | `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
 | `npm test` | Vitest, no browser |
-| `npm run smoke` | Plays the built game in headless Chromium with real taps (about 50 s): first launch to an upgrade and stage 2, a sprint, a boss, endless, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
-| `npm run balance` | Bots play all modes and print tables (about 50 s). `-- 5` plays five times as many; `-- 1 campaign`, `career`, `cars`, `endless`, `bots` or `powers` prints only sections with that word in the title |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about 50 s): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run career` | Bots play whole campaigns through the real screens, by touch: upgrades, new cars, sprints, endless; checks every save, unlock and best (about 7 minutes; `-- 2 1.3` is two players of skill 1.3). Needs a build and Playwright like the smoke test |
+| `npm run balance` | Bots play all modes and print tables with error bars (about 45 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `people`, `pick`, `pacing` prints only sections with that word in the title |
 | `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
 | `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
 
@@ -100,6 +103,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 | `god=1` | Hits cost no health (soldiers still fall) |
 | `seed=7` | Seed for every run on this page. Still saves |
 | `look=dusk` | Road look `day`, `dusk` or `night`. Still saves |
+| `quality=1` | Picture quality 0–3, fixed instead of following the device. Still saves |
 | `gallery=1`, `gallery=sound` | Every sprite at game size instead of the game; a button for every sound |
 | `debug=1` | FPS, object count and last seed; sets `window.__game`. Still saves |
 
@@ -116,7 +120,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 | [`src/view/`](src/view/) | `layout` and `viewport` (720 wide, 1280–1600 high, safe areas), `leaving`, `haptics`, `input/DragSteering` |
 | [`src/scenes/`](src/scenes/) | One file per screen, wiring only |
 | [`art/`](art/), [`scripts/art.mjs`](scripts/art.mjs) | Drawings as code, and what packs them |
-| [`tools/balance/`](tools/balance/) | Bots and tables; also used by the soak tests |
+| [`tools/balance/`](tools/balance/) | Bots and tables; also used by the soak tests and, through [`scripts/lib/`](scripts/lib/), to play the real game |
 
 ## Conventions
 

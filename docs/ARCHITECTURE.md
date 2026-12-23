@@ -28,7 +28,7 @@ This is what lets tests play thousands of runs without a browser, and lets art a
 | Counts | Squad and packs are integers. Sprites are drawn to match and carry no health |
 | Content | Cars, powers, gates, enemies, patterns and modes are data tables with string ids. Adding one is a new row, plus behavior code only when it does something new |
 | Modes | Campaign, endless and sprint are config objects given to the same sim: length, pattern deck, difficulty curve, slots, scoring |
-| Coordinates | Logical width is always 720. Height varies from 1280 up to 1600 to fill tall phones. Positions come from layout helpers, never a hard-coded 1280 |
+| Coordinates | Logical width is always 720, whatever the canvas has: cameras are zoomed to it. Height varies from 1280 up to 1600 to fill tall phones. Positions come from layout helpers, never a hard-coded 1280 |
 | Objects | Anything created often (bullets, soldiers, numbers, sparks) comes from a pool |
 | Saves | Written at run end and on menu changes, never per kill. Versioned, and loading a damaged save never crashes |
 | Naming | No terms from existing films or games: no Kamehameha, Time Stone, War Rig, War Boys, V8 Interceptor or similar |

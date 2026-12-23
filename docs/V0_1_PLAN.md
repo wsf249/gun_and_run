@@ -196,8 +196,8 @@ Picking a car is picking a build. Its weapon, stats and special rule all push th
 
 | ID | Car | Weapon | Stats lean | Special rule | Wants powers that | Unlock | Call |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 | Rustbucket, muscle car | **Twin guns:** steady and accurate, charges gates well | Balanced | Add gates give +2 extra soldiers | Grow the squad | Start | v0.1 |
-| V2 | Skitter, dune buggy | **Scattergun:** shreds packs up close, weak at range | Fast, high crit, fragile | Near misses build bonus damage; a hit resets it *(built: beating something close by counts too)* | Reward closeness | Stage 2 | v0.1 |
+| V1 | Rustbucket, muscle car | **Twin guns:** steady and accurate, charges gates well | Balanced | Add gates give +2 extra soldiers *(built: +3)* | Grow the squad | Start | v0.1 |
+| V2 | Skitter, dune buggy | **Scattergun:** shreds packs up close, weak at range | Fast, high crit, fragile | Near misses build bonus damage; a hit resets it *(built: beating something close by counts too; soldiers fighting raiders is no hit)* | Reward closeness | Stage 2 | v0.1 |
 | V3 | Mule, armored hauler | **Rocket pod:** splash damage, slow to fire | Tough, slow, wide | Squad cap 80; rams small packs for free | Add blasts and armor | Stage 4 | v0.1 |
 | V4 | Longhorn, gun truck | **Minigun:** huge damage once spun up | High fire rate, average armor | Spin builds while you hold a lane and drops when you leave it | Defend a position | Stage 6 | v0.1 |
 | V5 | Nomad, solo racer | **Rail rifle:** pierces the whole lane, few shots | High damage, no squad | Squad gates add or remove stacks of car damage *(built: shown as cells; raiders knock some out, barricades cost them, spare ones repair the car)* | Boost the gun | Stage 8 | v0.1 |
@@ -242,7 +242,7 @@ The pool grows from 9 powers to 23: the nine existing ones reworked, plus 14 new
 | ID | Power | Effect | Level 3 twist | Boosts | Call |
 | --- | --- | --- | --- | --- | --- |
 | N1 | Recruiter | Every 15 kills adds a soldier | Elites add 10 *(built: vehicles add 4)* | Squad | v0.1 |
-| N2 | War drums | Squad fires faster the larger it is | Overdrive lasts twice as long | Squad | v0.1 |
+| N2 | War drums | Squad fires faster the larger it is *(built: the car a little too, or it is worth nothing once the squad is small)* | Overdrive lasts twice as long | Squad | v0.1 |
 | N3 | Last stand | Fallen soldiers explode | Bigger blast that also slows | Squad | v0.1 |
 | N4 | Field medic | Some fallen soldiers get back up | Subtract gates take fewer | Squad | v0.1 |
 | N5 | Riot shields | The front row absorbs the first few losses from each pack | Shields also stop bullets | Squad | v0.1 |
