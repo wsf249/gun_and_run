@@ -77,9 +77,9 @@ Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/for
 |---|---|
 | `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
 | `npm test` | Vitest, no browser |
-| `npm run smoke` | Plays the built game in headless Chromium with real taps (about 50 s): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
 | `npm run career` | Bots play whole campaigns through the real screens, by touch: upgrades, new cars, sprints, endless; checks every save, unlock and best (about 7 minutes; `-- 2 1.3` is two players of skill 1.3). Needs a build and Playwright like the smoke test |
-| `npm run balance` | Bots play all modes and print tables with error bars (about 45 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `people`, `pick`, `pacing` prints only sections with that word in the title |
+| `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `people`, `pick`, `pacing` prints only sections with that word in the title |
 | `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
 | `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
 
