@@ -121,7 +121,7 @@ Stage table in [`campaign.ts`](src/sim/modes/campaign.ts); time is road time, bo
 | 6 Ambush Ridge | dusk | leaper | Plow 1:15 (1,500), Hive 2:45 (2,300) | 1.45 / 2.1 / 2.0 | longhorn, oil_fire |
 | 7 Chainlink Pass | night | chainPair | Fangs 1:25 (1,900), Plow 3:00 (2,500) | 1.48 / 2.0 / 1.8 | executioner, nitro_lance |
 | 8 Drumfire Valley | night | drumTruck | Hive 1:30 (1,500), Fangs 3:15 (3,200) | 1.4 / 2.05 / 1.85 | nomad |
-| 9 Storm Front | night | slidingGates, weaver | Plow 1:35 (2,100), Hive 3:30 (3,400) | 1.35 / 2.35 / 2.0 | sharpshooters, volatile_cargo |
+| 9 Storm Front | night | slidingGates, weaver | Plow 1:35 (1,850), Hive 3:30 (3,400) | 1.35 / 2.35 / 1.9 | sharpshooters, volatile_cargo |
 | 10 Kingbreaker | night | – | Fangs 1:25 (2,200), Hive 3:00 (3,000), Overlord 3:55 (12,800) | 1.12 / 2.12 / 1.88 | emp_pulse |
 
 These knobs are steep: a tenth more on all three turns a stage that is won four times in five into one that is won every other time. Stage 2 opens with a ×2 beside an add, and says what it does.
@@ -165,8 +165,8 @@ With `npm run balance`, December 2026, after the first playtest; ± is a 95% int
 
 | Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Learner | 1.0 | 1.0 | 1.1 | 1.5 | 1.7 | 1.6 | 2.0 | 2.1 | 2.3 | 2.4 ±0.3 |
-| Average | 1.0 | 1.0 | 1.0 | 1.1 | 1.1 | 1.3 | 1.5 | 1.9 | 2.5 | 2.5 ±0.3 |
+| Learner | 1.0 | 1.0 | 1.1 | 1.5 | 1.7 | 1.6 | 1.9 | 2.1 | 1.9 | 2.4 ±0.3 |
+| Average | 1.0 | 1.0 | 1.0 | 1.1 | 1.1 | 1.3 | 1.4 | 1.8 | 2.0 | 2.3 ±0.3 |
 
 What the average player makes of the road (96 runs each, ±2 points for gates). The Longhorn stands in for the Nomad, who has no squad:
 
@@ -197,9 +197,9 @@ Runs won by the average player with the upgrades of the time, 144 seeds, ±8 poi
 | 5 | 92% | 80% | 92% | | |
 | 6 | 53% | 61% | 86% | | |
 | 7 | 69% | 69% | 79% | 67% | |
-| 8 | 57% | 59% | 69% | 50% | |
-| 9 | 34% | 42% | 66% | 27% | 47% |
-| 10 | 20% | 28% | 24% | 27% | 40% |
+| 8 | 56% | 61% | 68% | 50% | |
+| 9 | 32% | 45% | 72% | 33% | 58% |
+| 10 | 21% | 26% | 26% | 28% | 43% |
 | Sprint, mean score | 5,200 | 5,540 | 5,480 | 5,160 | 5,450 |
 | Endless, median | 4.8 min | 4.8 min | 5.4 min | 5.0 min | 5.1 min |
 

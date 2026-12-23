@@ -156,10 +156,10 @@ export const STAGES: readonly StageDefinition[] = [
       { threat: 'weaver', pattern: 'weaversAlone', words: 'They weave: wait for them' },
     ],
     difficulty: [2, 4],
-    meetings: [meet('plow', 95, 2100, 1.15), meet('hive', 210, 3400, 1.2)],
+    meetings: [meet('plow', 95, 1850, 1.15), meet('hive', 210, 3400, 1.2)],
     toughness: 2.35,
     crowds: 1.35,
-    harm: 2.0,
+    harm: 1.9,
     unlocks: [power('sharpshooters'), power('volatile_cargo')],
   },
   {
