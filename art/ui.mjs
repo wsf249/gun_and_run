@@ -68,6 +68,14 @@ const symbols = {
     solid('M-28 -20 L-10 -26 L10 -18 L28 -25 L28 19 L10 26 L-10 18 L-28 25 Z', WHITE, INKED, 'M-10 -30 L10 -22 L10 30 L-10 24 Z') +
       line('M-10 -24 L-10 17 M10 -17 L10 25', INK, 2) + path('M-20 14 Q-14 -4 -2 2 Q8 8 18 -10', 'none', 0, { stroke: TEAL[1], strokeWidth: 5, strokeLinecap: 'round', strokeDasharray: '7 7' }) + oval(19, -12, 4.6, 4.6, RED[0], 2.2),
   ),
+  /** The first thing anyone is told: put a finger here and drag. */
+  ui_finger: [120, 144,
+    group(0, 6,
+      solid('M-13 -50 Q-13 -61 -3 -61 Q7 -61 7 -50 L7 -14 Q9 -21 16 -20 Q23 -19 23 -11 Q25 -17 31 -15 Q38 -13 37 -5 Q40 -9 45 -6 Q50 -3 49 6 Q48 32 36 44 L36 54 L-10 54 L-10 45 Q-24 32 -38 9 Q-42 1 -36 -3 Q-29 -7 -22 1 L-13 12 Z', WHITE, 4.4, 'M14 -30 L60 -30 L60 60 L10 60 Q30 30 14 -30 Z') +
+        line('M7 -14 L7 4 M23 -10 L23 6 M37 -4 L37 8', INK, 3.2)) +
+      group(3, 58, slab(-27, -7, 54, 15, 4, TEAL, 4)),
+  ],
+  ui_arrow: [70, 70, solid('M-22 -11 L2 -11 L2 -27 L29 0 L2 27 L2 11 L-22 11 Z', TEAL, 4.4, 'M-26 3 L30 3 L30 30 L-26 30 Z')],
   ui_wrench: icon(group(0, 0, solid('M-6.5 -4 L-6.5 24 Q0 32 6.5 24 L6.5 -4 Q18 -9 16 -23 L7 -14 L-1.5 -16 L-3.5 -25 L4 -31 Q-13 -33 -15 -18 Q-15 -8 -6.5 -4 Z', WHITE, INKED, 'M1 -34 L24 -34 L24 34 L1 34 Z'), 38)),
   mode_campaign: icon(
     solid('M-24 27 L-9 -27 L9 -27 L24 27 Z', SLATE, INKED, 'M2 -30 L30 -30 L30 30 L4 30 Z') + line('M0 -20 L0 -12 M0 -4 L0 6 M0 14 L0 24', WHITE[0], 4) +

@@ -6,6 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { appIcons } from '../art/app-icon.mjs';
 import { fangs } from '../art/bosses/fangs.mjs';
 import { hive } from '../art/bosses/hive.mjs';
 import { overlord } from '../art/bosses/overlord.mjs';
@@ -28,6 +29,7 @@ import { shots } from '../art/shots.mjs';
 import { ui } from '../art/ui.mjs';
 
 const OUT = fileURLToPath(new URL('../public/assets/art/', import.meta.url));
+const ICONS = fileURLToPath(new URL('../public/icons/', import.meta.url));
 const FRAMES_TS = fileURLToPath(new URL('../src/view/art/frames.ts', import.meta.url));
 /** Sprites are stored at twice their size on the road, so they stay clean when turned or shrunk. */
 const DENSITY = 2;
@@ -123,6 +125,11 @@ for (const look of ROAD_LOOKS) {
   await writeSheet(`props-${look}`, props[look]);
   const size = await save(sharp(svg(ROAD_TILE.width, ROAD_TILE.height, roadTile(look), 1, 'corner')), `road-${look}`);
   console.log(`road-${look}: ${size} KB`);
+}
+
+mkdirSync(ICONS, { recursive: true });
+for (const [name, [size, inner]] of Object.entries(appIcons)) {
+  await sharp(svg(100, 100, inner, size / 100)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}${name}.png`);
 }
 
 const list = (names) => `[\n${names.map((n) => `    '${n}',\n`).join('')}  ]`;

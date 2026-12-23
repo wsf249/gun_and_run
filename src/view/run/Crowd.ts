@@ -40,6 +40,8 @@ export interface CrowdStyle {
   /** Stretches the crowd lengthwise; only the picture, the sim's crowd stays round. */
   readonly stretch?: number;
   readonly coreSlots: number;
+  /** Where each of them stands, in place of the usual spiral; ask for `lineUp` when it changes. */
+  readonly placeOf?: (slot: number) => Point;
   /** Shown while the crowd is in the air. */
   readonly airborne?: RunFrame;
   /** Half-width of the road, so nobody runs off it. */
@@ -78,7 +80,7 @@ export class Crowd {
   /** `from` says where newcomers start, relative to the crowd; without it they are simply there. */
   grow(total: number, centerX: number, from: ((index: number) => Point) | null): void {
     for (let slot = this.runners.length; slot < total; slot++) {
-      const place = from?.(slot) ?? slotOffset(slot, this.style.coreSlots);
+      const place = from?.(slot) ?? this.placeOf(slot);
       const sprite = this.pool.acquire();
       const shadow = this.shadows.acquire().setVisible(true);
       const { cycles } = this.style;
@@ -124,9 +126,19 @@ export class Crowd {
     }
   }
 
+  /** Sends everyone to where they stand now. */
+  lineUp(): void {
+    for (const runner of this.runners) this.layer(runner);
+  }
+
+  private placeOf(slot: number): Point {
+    const { placeOf, coreSlots } = this.style;
+    return placeOf?.(slot) ?? slotOffset(slot, coreSlots);
+  }
+
   /** Whoever stands nearer covers whoever is further up the road. */
   private layer(r: Runner): void {
-    const { x, z } = slotOffset(r.slot, this.style.coreSlots);
+    const { x, z } = this.placeOf(r.slot);
     r.slotX = x;
     r.slotZ = z;
     const { depth, depthAhead = depth } = this.style;

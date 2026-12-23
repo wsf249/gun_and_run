@@ -256,9 +256,10 @@ export class GalleryScene extends Phaser.Scene {
   }
 
   private hive(x: number, y: number, states: readonly ('closed' | 'open' | 'wrecked')[]): void {
-    const { body, doors, door, shadow } = ELITE_RIGS.hive;
+    const { body, doors, door, furnace, shadow } = ELITE_RIGS.hive;
     this.shadow(x, y, shadow);
     this.art(body, x, y);
+    if (states.every((state) => state === 'wrecked')) this.art(furnace.frame, x, y + furnace.y, DEPTH.vehicle + 0.1);
     doors.forEach((at, i) => this.art(door[states[i]!], x + at.x, y + at.y, DEPTH.vehicle + 0.1));
   }
 
@@ -267,7 +268,7 @@ export class GalleryScene extends Phaser.Scene {
     this.art(plow.wreck.frame, 230 + plow.wreck.x, TOP + 190 + plow.wreck.y);
     this.art(fangs.wreck.frame, 550, TOP + 190);
     this.art(hive.wreck.frame, 360, TOP + 500);
-    this.hive(360, TOP + 830, ['open', 'open', 'open']);
+    this.hive(360, TOP + 830, ['wrecked', 'wrecked', 'wrecked']);
   }
 
   private showOverlord(broken: boolean): void {

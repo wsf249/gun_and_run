@@ -232,6 +232,7 @@ class HiveView extends BossView<Hive> {
   protected readonly halfSize = [150, 120] as const;
   private readonly ground = this.shadow();
   private readonly body = this.art('hiveBody');
+  private readonly furnace = this.art('hiveFurnace', 0.06);
   private readonly glow = this.art('glow', 0.05);
   private readonly doors = ELITE_RIGS.hive.doors.map(() => this.art('hiveDoorClosed', 0.1));
   private readonly flames = ELITE_RIGS.hive.doors.map(() => this.art('fire0', 0.2));
@@ -246,7 +247,11 @@ class HiveView extends BossView<Hive> {
     this.cast(this.ground, at, rig.shadow);
     this.put(this.swap(this.body, dead ? rig.wreck.frame : rig.body), at, shake, 0, chilled);
     const open = boss.open && !dead;
-    this.warm(this.glow, at, 0, -20, 3.4);
+    // Beats like a heart, so nobody has to be told where to shoot now.
+    const beat = Math.max(0, Math.sin(timeMs * 0.009));
+    this.put(this.furnace, at, shake, rig.furnace.y).setVisible(open);
+    this.furnace.setScale(this.furnace.scale * (1 + 0.07 * beat));
+    this.warm(this.glow, at, shake, rig.furnace.y, 3.6 + 0.6 * beat);
     this.glow.setVisible(open);
     this.doors.forEach((door, i) => {
       const place = rig.doors[i]!;

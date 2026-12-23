@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { getCar, hasSoldiers, type CarId } from '../../sim/content/cars';
-import { ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS } from '../../sim/geometry';
+import { ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS, slotOffset, type Point } from '../../sim/geometry';
 import type { LookId } from '../../sim/modes/types';
 import { LOOKS, type RoadLook } from '../art/looks';
 import { DEPTH } from '../art/palette';
@@ -26,11 +26,26 @@ const IN_MS = 230;
 const GIVE = 0.6;
 const SWIPE = 70;
 
+/** Between the side of a car and the middle of whoever runs next to it. */
+const SHOULDER = 9;
+
 export interface CarStageOptions {
   readonly look: LookId;
   /** Where the car drives, down the screen. */
   readonly y: number;
   readonly soldiers: number;
+}
+
+/** The spots of the usual spiral that are not on the car. */
+function placesAround(id: CarId, count: number): readonly Point[] {
+  const { nose, dust } = CAR_RIGS[id];
+  const reach = getCar(id).halfWidth + SHOULDER;
+  const places: Point[] = [];
+  for (let slot = 0; places.length < count; slot++) {
+    const spot = slotOffset(slot, SQUAD_CORE_SLOTS);
+    if (Math.abs(spot.x) > reach || spot.z > nose + SHOULDER || spot.z < -dust.y - SHOULDER) places.push(spot);
+  }
+  return places;
 }
 
 /** A hero car on the move with its squad around it, for menus. Nothing here follows any rules. */
@@ -40,6 +55,8 @@ export class CarStage {
   private readonly effects: Effects;
   private readonly crowd: Crowd;
   private readonly look: RoadLook;
+  /** Round the car on show, however long it is: up close nobody may stand on the roof. */
+  private places: readonly Point[] = [];
   private car: CarView | null = null;
   private id: CarId | null = null;
   /** Sideways, while cars change places or a thumb pulls at it. */
@@ -67,6 +84,7 @@ export class CarStage {
         depth: DEPTH.squad,
         depthAhead: DEPTH.squadAhead,
         coreSlots: SQUAD_CORE_SLOTS,
+        placeOf: (slot) => this.places[slot] ?? { x: 0, z: 0 },
         roadLimit: ROAD_HALF_WIDTH,
       },
     );
@@ -83,6 +101,8 @@ export class CarStage {
       if (locked) this.car.hide();
       this.lock.setVisible(locked);
       this.id = id;
+      this.places = placesAround(id, this.options.soldiers);
+      this.crowd.lineUp();
       this.gather(hasSoldiers(getCar(id)) && !locked ? this.options.soldiers : 0, first);
       this.offset.x = from * LOGICAL_WIDTH;
       tweens.add({ targets: this.offset, x: 0, duration: IN_MS, ease: 'Back.easeOut', easeParams: [1.1] });

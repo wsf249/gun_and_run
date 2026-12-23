@@ -1,4 +1,4 @@
-import { INK, MAT, group, line, mirror, oval, path, rect, rivet, row, slab, solid } from '../style.mjs';
+import { INK, MAT, group, inside, limb, line, mirror, oval, path, rect, rivet, row, slab, solid } from '../style.mjs';
 import { ALIVE, BURNT, bigTyre, cracks, holes, stack } from './parts.mjs';
 
 /** The Hive: a six-sided carrier with a comb for a roof and three doors along the edge facing you. */
@@ -50,7 +50,15 @@ const wrecked = () =>
   solid('M36 -31 L14 -31 L20 -16 L27 -10 L22 8 L28 30 L36 30 Z', MAT.char, 2.4, 'M28 -34 L40 -34 L40 34 L28 34 Z') +
   group(-4, 35, solid('M-26 -6 L20 -8 L28 4 L-18 8 Z', MAT.red, 2.4, 'M4 -10 L30 -10 L30 10 L4 10 Z'), 5);
 
+/** Once the doors are gone: the deck has burst open and the furnace under it is there to be shot at. */
+const furnace = () =>
+  hex(0, 0, 66, MAT.char[1], 4) + hex(0, 0, 56, '#160d13', 3) + inside(hex(0, 0, 55, '#000', 0), oval(0, 4, 52, 46, MAT.fire[1], 0) + oval(0, 6, 42, 36, MAT.fire[0], 0) + oval(0, 7, 30, 25, MAT.fire[2], 0) + oval(0, 8, 16, 13, '#fffbe0', 0)) +
+  row(3, (i) => limb(`M${-22 + i * 22} -50 L${-22 + i * 22} 54`, MAT.char[0], 5, 2.2)) +
+  // Plates bent outwards all round it.
+  row(6, (i) => group(0, 0, solid('M-19 -50 L19 -50 L13 -74 L-4 -68 L-14 -77 Z', MAT.rust, 2.8, 'M4 -80 L24 -80 L24 -46 L6 -46 Z', 'M-21 -53 L21 -53 L21 -49 L-21 -49 Z'), 30 + i * 60));
+
 export const hive = {
+  hiveFurnace: [176, 176, furnace()],
   hiveBody: [348, 332, body(ALIVE)],
   hiveDoorClosed: [84, 72, closed()],
   hiveDoorOpen: [90, 96, open()],

@@ -1,6 +1,6 @@
-import { INK, MAT, dice, group, line, oval, path, rect, row, solid } from './style.mjs';
+import { INK, MAT, dice, group, inside, line, oval, path, rect, row, solid } from './style.mjs';
 
-const { fire: FIRE, teal: TEAL, steel: STEEL, slate: SLATE, rust: RUST, leather: LEATHER, purple: PURPLE, yellow: YELLOW } = MAT;
+const { fire: FIRE, teal: TEAL, white: WHITE, steel: STEEL, slate: SLATE, rust: RUST, leather: LEATHER, purple: PURPLE, yellow: YELLOW } = MAT;
 const f = (n) => n.toFixed(1);
 
 /** A cloud of round lumps, as one flat shape. */
@@ -73,6 +73,8 @@ export const effects = {
   debrisPlate: [28, 24, solid('M-10 -7 L6 -9 L11 1 L3 9 L-9 5 Z', RUST, 2, 'M2 -10 L14 -10 L14 10 L0 10 Z')],
   debrisBar: [30, 16, group(0, 0, solid('M-12 -3 L11 -4 L12 2 L-11 4 Z', STEEL, 1.8, 'M-14 1 L14 0 L14 6 L-14 6 Z'))],
   debrisGear: [24, 24, row(6, (i) => group(0, 0, rect(-2.4, -10, 4.8, 6, 1, SLATE[2], 1.6), i * 60)) + oval(0, 0, 6.6, 6.4, SLATE[2], 2) + oval(0, 0, 2.6, 2.6, INK, 0)],
+  /** Bright, where the debris is dull: this one is worth something. */
+  salvageGear: [40, 40, row(8, (i) => group(0, 0, rect(-3.6, -17, 7.2, 9, 1.6, WHITE[0], 2.4), i * 45)) + oval(0, 0, 11.6, 11.6, WHITE[0], 2.6) + inside(oval(0, 0, 10.4, 10.4, '#000', 0), path('M4 -14 L16 -14 L16 14 L0 14 Q9 2 4 -14 Z', WHITE[1], 0)) + oval(0, 0, 5, 5, TEAL[0], 2.4)],
   debrisPlank: [32, 14, solid('M-14 -4 L12 -4 L14 0 L10 4 L-13 4 Z', LEATHER, 1.8, '', 'M-16 -5 L16 -5 L16 -2 L-16 -2 Z')],
   debrisTyre: [30, 28, oval(0, 0, 12, 11, MAT.rubber[0], 2) + oval(-1, -1.4, 9, 7.6, MAT.rubber[2], 0) + oval(0, 0, 5, 4.4, INK, 0)],
   shardLarge: [34, 30, solid('M-13 -6 L4 -11 L13 -1 L6 10 L-9 8 Z', PURPLE, 2.2, 'M2 -14 L16 -14 L16 14 L0 14 Z', 'M-16 -8 L4 -13 L4 -8 L-14 -3 Z')],

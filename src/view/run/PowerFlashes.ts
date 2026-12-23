@@ -108,7 +108,7 @@ export class PowerFlashes {
         effects.ring(car[0], car[1], 90, COLORS.player, 260);
         return true;
       case 'salvaged':
-        if (this.now('gear')) effects.fetch('debrisGear', ...this.at(event), ...car);
+        if (this.now('gear')) effects.fetch('salvageGear', ...this.at(event), ...car);
         return true;
       case 'ramHit': {
         const [x, y] = this.at(event);

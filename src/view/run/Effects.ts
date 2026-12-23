@@ -269,15 +269,16 @@ export class Effects {
 
   /** Something picked up on the road that flies to the car. */
   fetch(frame: RunFrame, fromX: number, fromY: number, toX: number, toY: number): void {
-    const lifeMs = 380;
+    const lifeMs = 460;
     this.emit(frame, fromX, fromY, {
       color: 0xffffff,
       vx: ((toX - fromX) * 1000) / lifeMs,
       vy: ((toY - fromY) * 1000) / lifeMs,
-      spin: 0.02,
+      spin: 0.012,
       lifeMs,
-      fromScale: 1.35,
-      toScale: 0.9,
+      fromScale: 1.1,
+      toScale: 0.85,
+      must: true,
     });
   }
 

@@ -162,6 +162,8 @@ export const ELITE_RIGS = {
     body: 'hiveBody',
     wreck: { frame: 'hiveWreck', x: 0, y: 0 },
     doors: [{ x: -88, y: 70 }, { x: 0, y: 70 }, { x: 88, y: 70 }],
+    /** Lies open once all doors are gone. */
+    furnace: { frame: 'hiveFurnace', x: 0, y: -46 },
     door: { closed: 'hiveDoorClosed', open: 'hiveDoorOpen', wrecked: 'hiveDoorWrecked' },
     shadow: { x: 2.9, y: 1.7 },
   },

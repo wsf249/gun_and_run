@@ -61,9 +61,9 @@ export class PowerViews {
     this.plates = new Stamps(scene, 'plate', DEPTH.gear);
     this.shields = new Stamps(scene, 'riotShield', DEPTH.gear);
     this.rotors = new Stamps(scene, 'droneRotor', DEPTH.drone + 0.1);
-    this.turretFlashes = new Stamps(scene, 'muzzle', DEPTH.car + 0.5);
+    this.turretFlashes = new Stamps(scene, 'muzzle', DEPTH.gear + 0.2);
     const hidden = (frame: RunFrame, depth: number): Sprite => addArt(scene, frame, depth).setVisible(false);
-    this.turrets = [hidden('sideTurret', DEPTH.car + 0.4), hidden('sideTurret', DEPTH.car + 0.4)];
+    this.turrets = [hidden('sideTurret', DEPTH.gear + 0.1), hidden('sideTurret', DEPTH.gear + 0.1)];
     this.lance = hidden('lance0', DEPTH.lance).setOrigin(0.5, 0.98);
     this.drone = hidden('drone', DEPTH.drone);
     this.droneShadow = hidden('runnerShadow', DEPTH.shadows);
@@ -260,7 +260,7 @@ export class PowerViews {
       const turret = this.turrets[i]!.setVisible(hasGuns);
       if (!hasGuns) return;
       const aim = effects.sideGuns.aim[side];
-      car.mount(turret, side * (hero.halfWidth + 2), 4).setRotation(aim).setScale(ART_SCALE * 1.2);
+      car.mount(turret, side * (hero.halfWidth + TURRET.out), 4).setRotation(aim).setScale(ART_SCALE * TURRET.size);
       if (effects.sideGuns.shots[side] === this.lastShots[i]) return;
       this.turretFlashes.next().setPosition(turret.x + Math.sin(aim) * 30, turret.y - Math.cos(aim) * 30).setRotation(aim);
     });
@@ -278,5 +278,7 @@ export class PowerViews {
   }
 }
 
+/** Held out over the soldiers beside the car, or a full squad would hide them. */
+const TURRET = { out: 9, size: 1.55 } as const;
 const DRONE_SIZE = 1.35;
 const ROTORS = [[-22, -19], [22, -19], [-22, 19], [22, 19]] as const;
