@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SQUAD_CORE_SLOTS, crowdRadius, packHalfWidth } from '../../sim/geometry';
+import { SQUAD_CORE_SLOTS, SQUAD_STRETCH, crowdRadius, packHalfWidth } from '../../sim/geometry';
 import type { Run } from '../../sim/run/Run';
 import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { CarView } from './CarView';
@@ -13,8 +13,6 @@ const FLAMES: readonly RunFrame[] = ['fire0', 'fire1', 'fire2', 'fire3'];
 const flameAt = (timeMs: number, offset: number): RunFrame => FLAMES[(Math.floor(timeMs / 85) + offset) % FLAMES.length]!;
 const PLATE_ANGLES = [0, -1.25, 1.25] as const;
 const PLATE_RADIUS = 72;
-/** The squad is drawn a little longer than it is wide. */
-const SQUAD_STRETCH = 1.18;
 const SHIELD_ARC = 1.7;
 const BEAT_MS = 520;
 /** No more flames than this on everything burning together. */

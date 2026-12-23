@@ -22,7 +22,7 @@ export const PACK = {
   /** Sideways chase from far off; wait too long in one place and they are in front of you. */
   chaseSpeed: 225,
   chaseWithin: 800,
-  /** The last stretch is a sprint, for plain raiders only: this much faster still, and quicker to the side. Swerve before it or late in it. */
+  /** The last stretch is a sprint, for plain raiders only: this much faster still, and quicker to the side. Swerve as it begins. */
   rushWithin: 390,
   rushSpeed: 85,
   rushChase: 325,
