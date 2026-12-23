@@ -5,7 +5,7 @@
 function parts(): { readonly cover: HTMLElement; readonly bar: HTMLElement; readonly words: HTMLElement; readonly again: HTMLButtonElement } | null {
   const cover = document.getElementById('cover');
   const bar = cover?.querySelector<HTMLElement>('.bar');
-  const words = cover?.querySelector('p');
+  const words = cover?.querySelector<HTMLElement>('[role=alert]');
   const again = cover?.querySelector('button');
   return cover && bar && words && again ? { cover, bar, words, again } : null;
 }

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { isReplaced } from '../../offline';
 import { playSound } from '../../sound';
 import { COLORS } from '../art/palette';
 import { isArtMissing } from '../art/sheets';
@@ -49,7 +50,8 @@ export function goTo(scene: Phaser.Scene, key: string, data: object = {}): void 
   const [top, bottom] = addDoors(scene);
   top.y = -height / 2;
   bottom.y = height;
-  const go = (): void => void scene.scene.start(key, data);
+  // The files of this version are gone, so what comes next is the garage of the new one.
+  const go = (): void => (isReplaced() ? window.location.reload() : void scene.scene.start(key, data));
   scene.tweens.add({ targets: top, y: 0, duration: CLOSE_MS, ease: 'Quad.easeIn' });
   scene.tweens.add({ targets: bottom, y: height / 2, duration: CLOSE_MS, ease: 'Quad.easeIn', onComplete: go });
 }
@@ -78,7 +80,7 @@ export function behindDoors(scene: Phaser.Scene, opens = true): void {
     // Without this the engine goes on to `create`.
     scene.load.off('complete');
     scene.events.off('create', open);
-    offerRetry(() => scene.scene.restart());
+    offerRetry(() => (isReplaced() ? window.location.reload() : void scene.scene.restart()));
   });
   const open = (): void => {
     scene.load.off('progress', progress);
