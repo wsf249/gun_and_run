@@ -17,6 +17,7 @@ import { rustbucket } from '../art/cars/rustbucket.mjs';
 import { skitter } from '../art/cars/skitter.mjs';
 import { effects } from '../art/effects.mjs';
 import { vehicles } from '../art/enemies/vehicles.mjs';
+import { gear } from '../art/gear.mjs';
 import { icons } from '../art/icons.mjs';
 import { branding } from '../art/logo.mjs';
 import { props } from '../art/props.mjs';
@@ -41,7 +42,7 @@ async function save(image, file) {
 
 const SHEETS = {
   /** Everything a run can need at any moment. */
-  run: { ...runners, ...rustbucket, ...skitter, ...mule, ...longhorn, ...nomad, ...vehicles, ...roadObjects, ...shots, ...effects },
+  run: { ...runners, ...rustbucket, ...skitter, ...mule, ...longhorn, ...nomad, ...vehicles, ...roadObjects, ...shots, ...gear, ...effects },
   elites: { ...plow, ...fangs, ...hive },
   overlord,
   menu: { ...icons, ...branding },
