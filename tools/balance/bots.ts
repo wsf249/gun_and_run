@@ -1,5 +1,5 @@
 import { CRATE, CRIT_DAMAGE, RAMMER, SQUAD } from '../../src/sim/content/combat';
-import { ROAD_HALF_WIDTH, clamp } from '../../src/sim/geometry';
+import { CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SIGHT, clamp } from '../../src/sim/geometry';
 import { Rng } from '../../src/sim/rng';
 import { bossSpot, dangersIn, safest, vehicleSpot } from './senses';
 import type { GatePair, GateSide } from '../../src/sim/run/Gates';
@@ -228,6 +228,15 @@ function sensibleBot(rng: Rng, habits: Habits = FLAWLESS): Bot {
     return { x, urgent: run.rammers.list.length > 0 };
   };
 
+  /** The gap in the next line there is still time to aim for. */
+  const chargeSpot = (run: Run): number | null => {
+    const { finale } = run.mode;
+    if (finale === null || nextGates(run) !== undefined) return null;
+    const blind = CAR_HALF_LENGTH + (run.roadSpeed * habits.limits.delayMs) / 1000;
+    const line = run.barricades.list.find((l) => l.z > blind && l.z < SIGHT);
+    return line !== undefined && sees(line.id) ? line.weakX : null;
+  };
+
   let held = { x: 0, sinceMs: 0 };
   let last = 0;
   const attentive = (look: () => number): number => {
@@ -237,6 +246,8 @@ function sensibleBot(rng: Rng, habits: Habits = FLAWLESS): Bot {
   return {
     limits: habits.limits,
     steer: (run) => attentive(() => {
+      const gap = chargeSpot(run);
+      if (gap !== null) return gap;
       const spot = bossSpot(run, habits.knowsBosses, leftOver);
       const next = spot === null ? plan(run) : { x: spot, urgent: false };
       const { rule } = run.car.definition;

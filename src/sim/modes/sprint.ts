@@ -36,6 +36,7 @@ export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly scor
   lessons: [
     { atMs: 0, words: 'Drag to steer', until: 'steer' },
     { atMs: 4_500, words: 'Shots raise gates', until: 'time' },
+    { atMs: 58_000, words: 'Hit the green gaps!', until: 'time' },
   ],
   packSize: [
     [0, 10],
@@ -90,8 +91,9 @@ export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly scor
     lines: 15,
     spacing: 250,
     chargeSpeed: 420,
-    firstCost: 3,
-    costStep: 2,
+    firstCost: 4,
+    costStep: 3,
+    weakSpot: { halfWidth: 72, reach: 215, step: [70, 175], share: 0.5 },
     healthPerCost: 30,
     unshootableShare: 0.5,
     ramHealthPerCost: 12,

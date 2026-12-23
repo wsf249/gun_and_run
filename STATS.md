@@ -151,6 +151,6 @@ Start 8. An elite every 60 s of road: Plow 2000, Fangs 1500, Hive 1300, Overlord
 
 ## Charge and score
 
-15 lines, 250 units apart, costing 3, 5, 7 … 31 soldiers. 30 damage takes one off a line, down to half its cost. Without soldiers the car pays 12 health per point.
+15 lines, 250 units apart, costing 4, 7, 10 … 46 soldiers. 30 damage takes one off a line, down to half its cost. Each line has a cracked gap, 144 wide: with the middle of the car in it the line costs half of what is left. The next gap is 70 to 175 to either side, 0.6 s away. Luck hits a quarter of them, the average bot nine in ten, which is worth about 2.5 lines. Without soldiers the car pays 12 health per point.
 
 Score = 10 per second (up to 1:00) + 5 per raider + 100 per vehicle + 100 per crate + 300 per line, counting the paid share of the line that held.

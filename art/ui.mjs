@@ -78,6 +78,17 @@ const symbols = {
     slab(-6, -32, 12, 11, 2.5, STEEL, 2.8) + group(0, 0, slab(-4, -31, 8, 9, 2, STEEL, 2.6), 42) + oval(0, 5, 23, 23, SLATE[0], INKED) + oval(0, 5, 17, 17, WHITE[0], 2.6) +
       path('M0 5 L0 -11 A16 16 0 0 1 13.8 13 Z', TEAL[0], 0) + limb('M0 5 L0 -8', INK, 1, 1.6) + oval(0, 5, 3.4, 3.4, INK, 0),
   ),
+  /** Whoever is on the other end of the radio: helmet, goggles pushed up, headset and a grin. */
+  radio: icon(
+    group(0, -3,
+    solid('M-27 36 Q-25 19 -11 16 L11 16 Q25 19 27 36 Z', TEAL, INKED, 'M6 12 L30 12 L30 38 L4 38 Z') +
+        solid('M-17 -6 Q-18 21 0 22 Q18 21 17 -6 Z', MAT.skin, INKED, 'M7 -8 L22 -8 L22 24 L2 24 Q9 8 7 -8 Z') +
+        solid('M-21 -5 Q-22 -31 0 -31.5 Q22 -31 21 -5 Q0 -11 -21 -5 Z', WHITE, INKED, 'M8 -34 L26 -34 L26 0 L6 0 Z', '', rect(-5, -34, 10, 34, 0, TEAL[0], 0)) +
+        oval(-7, 2, 2.7, 3.2, INK, 0) + oval(7, 2, 2.7, 3.2, INK, 0) + path('M-8 10 Q0 17 9 9', 'none', 0, { stroke: INK, strokeWidth: 3, strokeLinecap: 'round' }) +
+        path('M-22 6 Q-22 18 -8 17', 'none', 0, { stroke: INK, strokeWidth: 6, strokeLinecap: 'round' }) + path('M-22 6 Q-22 18 -8 17', 'none', 0, { stroke: STEEL[2], strokeWidth: 2.4, strokeLinecap: 'round' }) +
+        mirror(slab(17, -8, 10, 18, 4, SLATE, 2.8)),
+    ),
+  ),
   stat_damage: icon(solid('M0 -29 L7 -12 L25 -18 L15 -2 L29 9 L11 11 L10 29 L-2 16 L-17 27 L-14 10 L-30 4 L-14 -5 L-21 -21 L-6 -13 Z', MAT.fire.map((c, i) => (i === 1 ? '#d9601a' : c)), INKED) + oval(0, 1, 6, 6, '#fff6d6', 0)),
   ui_gain: icon(solid('M-9 26 L-9 2 L-22 2 L0 -26 L22 2 L9 2 L9 26 Z', GREEN, INKED, 'M0 -30 L26 -30 L26 30 L0 30 Z')),
 };

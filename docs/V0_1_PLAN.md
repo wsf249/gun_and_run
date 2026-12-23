@@ -173,7 +173,7 @@ This mode should be the purest version of the ad game: all growth, no waiting, a
 1. **0:00** Start with 10 soldiers. A gate pair arrives about every 4 seconds.
 2. **0:10, 0:25, 0:40** Three quick crates. You get 3 slots, and powers start at level 2 so they matter at once.
 3. **0:50** A last ×2 gate, guarded by a large pack. *(Built: one more pair at 0:55, so the last ten seconds aren't empty.)*
-4. **1:00** Your squad charges a line of barricades. Each one costs soldiers, and the further you break through, the higher your score. *(Built: shooting can halve a line's cost, and a car with no soldiers left rams on with its health.)*
+4. **1:00** Your squad charges a line of barricades. Each one costs soldiers, and the further you break through, the higher your score. *(Built: shooting can halve a line's cost, and a car with no soldiers left rams on with its health. Every line has a green gap that costs half, so steering decides how far you get.)*
 
 Restart is one tap with no menus in between. Car upgrades are switched off, so a personal best is always about play.
 

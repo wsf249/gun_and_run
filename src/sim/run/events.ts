@@ -92,6 +92,6 @@ export type RunEvent =
   | { type: 'lobbed'; what: 'shell' | 'split' | 'molotov'; from: Point; to: Point; flightMs: number }
   | { type: 'explosion'; x: number; z: number; radius: number; source: DamageSource }
   | { type: 'chargeStarted' }
-  | { type: 'barricadeBroken'; index: number; cost: number; x: number }
+  | { type: 'barricadeBroken'; index: number; cost: number; x: number; /** Through the weak spot. */ weak: boolean }
   | { type: 'barricadeHeld'; index: number; costLeft: number; x: number }
   | { type: 'runEnded'; reason: EndReason };

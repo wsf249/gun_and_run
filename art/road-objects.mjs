@@ -64,6 +64,14 @@ const barricadeTyres = () =>
   [[-13, -9], [13, -9]].map(([x, y]) => oval(x, y + 5, 16, 13, MAT.rubber[1], 2.4) + oval(x, y, 16, 13, RED[1], 2.4) + oval(x - 1, y - 1.4, 11.6, 9, RED[0], 0) + oval(x, y, 7, 5.4, INK, 0)).join('') +
   limb('M-36 -24 L-30 20', LEATHER[2], 5, 2) + path('M-37 -26 L-20 -22 L-36 -13 Z', RUST[0], 2);
 
+/** The weak spot of a line: a sagging, split plank between two green lamps, 144 wide. The middle is all but open. */
+const weakPlank = (x, d, turn) => group(x, -2, solid(d, LEATHER, 2.4, 'M-40 2 L40 2 L40 14 L-40 14 Z', 'M-40 -12 L40 -12 L40 -7 L-40 -7 Z'), turn);
+const barricadeWeak = () =>
+  rect(-64, -24, 128, 48, 4, '#22c55e', 0, { opacity: 0.5 }) + rect(-64, 16, 128, 8, 0, '#86efac', 0, { opacity: 0.85 }) +
+  row(3, (i) => path(`M${-52 + i * 36} 10 l16 -20 l16 20 l0 -11 l-16 -20 l-16 20 Z`, '#86efac', 0, { opacity: 0.8 })) +
+  weakPlank(-46, 'M-24 -8 L14 -8 L8 -2 L20 1 L9 8 L-24 8 Z', 13) + weakPlank(46, 'M24 -8 L-10 -8 L-18 -3 L-7 0 L-15 8 L24 8 Z', -13) +
+  mirror(slab(60, -28, 13, 52, 3, SLATE, 2.6) + oval(66.5, -29, 8.5, 8.5, MAT.green[0], 2.6) + oval(64.5, -31.5, 3.2, 2.6, MAT.green[2], 0));
+
 /** A car that lost, slewed across a lane. */
 const wreck = () => {
   const hull = 'M-24 -56 L10 -60 L27 -50 L31 -14 L27 22 L33 48 L18 60 L-12 57 L-28 60 L-33 30 L-28 0 L-34 -28 Z';
@@ -100,6 +108,7 @@ export const roadObjects = {
   crateShadow: [124, 104, rect(-59, -49, 118, 98, 8, '#120d1a', 0, { opacity: 0.36 })],
   barricadeSpikes: [90, 66, barricadeSpikes()],
   barricadeTyres: [90, 66, barricadeTyres()],
+  barricadeWeak: [160, 84, barricadeWeak()],
   roadWreck: [140, 144, wreck()],
   mine: [56, 56, mine(false)],
   mineLit: [56, 56, mine(true)],

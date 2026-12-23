@@ -26,7 +26,7 @@ import { VehicleViews } from './VehicleViews';
 import { Weather } from './Weather';
 
 /** Freezes are only for big moments, and short enough not to feel like stutter. */
-const FREEZE_MS = { multiply: 90, bigPack: 60, crate: 110, barricade: 40, end: 160 } as const;
+const FREEZE_MS = { multiply: 90, bigPack: 60, crate: 110, barricade: 60, end: 160 } as const;
 const BIG_PACK = 25;
 /** Bullets whose hits spark. */
 const SPARKS: ReadonlySet<DamageSource> = new Set(['car', 'squad', 'extra_barrel', 'war_drums', 'side_guns', 'drone_wingman']);
@@ -109,7 +109,7 @@ export class RunView {
     this.gates.update(dtMs, alpha, run.car.x);
     const frame = { dtMs, timeMs: this.timeMs, alpha };
     this.threats.update(frame, run);
-    this.obstacles.update(frame, run.crates.list);
+    this.obstacles.update(frame, run.crates.list, run.car.x);
     this.hazards.update(frame, run.hazards);
     this.vehicles.update(frame, run);
     this.bosses.update(frame, run.bosses.fight);
@@ -199,10 +199,16 @@ export class RunView {
         const y = this.projection.y(40);
         const x = this.projection.x(event.x, 0);
         effects.scatter(DEBRIS.barricade, x, y, 12, 700);
-        effects.number(x + 110, y - 60, `-${event.cost}`, COLORS.enemyLight, 60, 480, 90);
         this.hud.announce(`LINE ${event.index + 1}`, 1500);
-        effects.jolt(Math.min(1, 0.45 + event.index * 0.05));
-        this.hold(FREEZE_MS.barricade);
+        // Clean through the gap keeps its flow; a whole wall is felt.
+        if (event.weak) {
+          effects.ring(x, y, 170, COLORS.good, 260);
+          effects.burst(x, y, 12, COLORS.goodLight, 700, 0.7);
+          effects.jolt(0.4);
+        } else {
+          effects.jolt(1);
+          this.hold(FREEZE_MS.barricade);
+        }
         return;
       }
       case 'barricadeHeld':

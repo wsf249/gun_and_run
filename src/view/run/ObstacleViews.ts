@@ -22,20 +22,24 @@ class CrateView extends Parts {
 class BarricadeView extends Parts {
   constructor(
     readonly pieces: readonly Sprite[],
+    readonly weak: Sprite,
     readonly label: Digits,
   ) {
-    super([...pieces, label]);
+    super([...pieces, weak, label]);
   }
 }
 
 const CRATE_FRAMES: readonly RunFrame[] = ['crate0', 'crate1', 'crate2', 'crate3'];
 const PIECES = 8;
+/** How near the middle of the weak spot a whole piece may still stand. */
+const WEAK_CLEARANCE = 62;
 
 /** Crates and the finale's barricades. */
 export class ObstacleViews {
   private readonly crates: KeyedViews<Crate, CrateView>;
   private readonly lines: KeyedViews<Barricade, BarricadeView>;
   private frame: Frame = { dtMs: 0, timeMs: 0, alpha: 0 };
+  private carX = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -58,7 +62,8 @@ export class ObstacleViews {
           Array.from({ length: PIECES }, (_, i) =>
             addArt(scene, i % 3 === 1 ? 'barricadeTyres' : 'barricadeSpikes', DEPTH.barricade),
           ),
-          addDigits(scene, 60, DEPTH.labels).setTint(COLORS.enemyLight),
+          addArt(scene, 'barricadeWeak', DEPTH.barricade + 0.1),
+          addDigits(scene, 60, DEPTH.labels),
         ),
       (view, line) => this.drawLine(view, line),
     );
@@ -69,8 +74,9 @@ export class ObstacleViews {
     if (view !== undefined) view.flashMs = FLASH_MS;
   }
 
-  update(frame: Frame, crates: readonly Crate[]): void {
+  update(frame: Frame, crates: readonly Crate[], carX: number): void {
     this.frame = frame;
+    this.carX = carX;
     this.crates.sync(crates);
     this.lines.sync(this.barricades.list.filter((line) => line.z < SIGHT + 120));
   }
@@ -100,10 +106,15 @@ export class ObstacleViews {
     view.pieces.forEach((piece, i) => {
       piece
         .setPosition(this.projection.x(-ROAD_HALF_WIDTH + step * (i + 0.5), z), y + (i % 2) * 5)
-        .setScale(ART_SCALE * scale);
+        .setScale(ART_SCALE * scale)
+        .setVisible(Math.abs(-ROAD_HALF_WIDTH + step * (i + 0.5) - line.weakX) > WEAK_CLEARANCE);
       view.tint(i === 0 ? dtMs : 0, line.status, piece);
     });
-    setDigits(view.label, String(this.barricades.costOf(line)));
-    view.label.setPosition(this.projection.x(0, z), y).setScale(scale);
+    // The number is what it costs from where the car is now, and it waits at the weak spot.
+    const aimed = this.barricades.isWeakAt(line, this.carX);
+    const weakX = this.projection.x(line.weakX, z);
+    view.weak.setPosition(weakX, y).setScale(ART_SCALE * scale * (aimed ? 1.08 : 1));
+    setDigits(view.label, String(this.barricades.costOf(line, this.carX)));
+    view.label.setPosition(weakX, y).setScale(scale * (aimed ? 1.12 : 1)).setTint(aimed ? COLORS.goodLight : COLORS.enemyLight);
   }
 }

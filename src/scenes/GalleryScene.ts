@@ -303,6 +303,7 @@ export class GalleryScene extends Phaser.Scene {
       setDigits(addDigits(this, 38, DEPTH.labels).setPosition(x, y), String(460 - i * 130));
     });
     for (let i = 0; i < 8; i++) this.art(i % 3 === 1 ? 'barricadeTyres' : 'barricadeSpikes', 71 + i * 82.5, TOP + 540 + (i % 2) * 5);
+    this.art('barricadeWeak', 236, TOP + 540, DEPTH.barricade + 8);
     [0, 1, 4, 5].forEach((i) => this.loop(this.art('barrier', 90 + i * 102, TOP + 640), ['barrier', 'barrierLit'], 400));
     this.art('roadWreck', 130, TOP + 780);
     this.loop(this.art('mine', 300, TOP + 780), ['mine', 'mineLit'], 300);

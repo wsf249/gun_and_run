@@ -1,5 +1,6 @@
-import { CAR_HALF_LENGTH, type Point } from '../geometry';
+import { CAR_HALF_LENGTH, clamp, type Point } from '../geometry';
 import type { FinaleTuning } from '../modes/types';
+import type { Rng } from '../rng';
 import type { Car } from './Car';
 import type { DamageSource } from './events';
 import type { Guard } from './Guard';
@@ -12,6 +13,8 @@ export interface Barricade extends Target {
   readonly index: number;
   /** Soldiers it takes to break through, before shooting weakens it. */
   readonly startCost: number;
+  /** Middle of the cracked stretch that a well-aimed car goes through for less. */
+  readonly weakX: number;
 }
 
 const HALF_DEPTH = 12;
@@ -20,7 +23,8 @@ export type ChargeResult = 'charging' | 'held' | 'allBroken';
 
 /**
  * The finale. Each line takes soldiers equal to the number on it; once they run out the car rams
- * on with its remaining health, and the run stops at the first line neither can pay for.
+ * on with its remaining health, and the run stops at the first line neither can pay for. Every line
+ * has a weak spot, one steer away from the last, so the thumb still decides how far the charge gets.
  */
 export class Barricades implements TargetGroup<Barricade> {
   readonly kind = 'barricade';
@@ -37,11 +41,14 @@ export class Barricades implements TargetGroup<Barricade> {
     private readonly powers: PowerBook,
     private readonly guard: Guard,
     private readonly tuning: FinaleTuning,
+    private readonly rng: Rng,
   ) {}
 
   spawn(firstZ: number): void {
-    const { lines, spacing, firstCost, costStep, healthPerCost } = this.tuning;
+    const { lines, spacing, firstCost, costStep, healthPerCost, weakSpot } = this.tuning;
+    let weakX = this.rng.float(-weakSpot.reach, weakSpot.reach);
     for (let index = 0; index < lines; index++) {
+      if (index > 0) weakX = this.nextWeakSpot(weakX);
       const startCost = firstCost + index * costStep;
       const z = firstZ + index * spacing;
       const health = startCost * healthPerCost;
@@ -56,8 +63,17 @@ export class Barricades implements TargetGroup<Barricade> {
         maxHealth: health,
         status: newStatus(),
         startCost,
+        weakX,
       });
     }
+  }
+
+  /** Always to the side, never further than there is time for, and back again at the edge. */
+  private nextWeakSpot(from: number): number {
+    const { reach, step } = this.tuning.weakSpot;
+    const move = this.rng.float(step[0], step[1]) * (this.rng.chance(0.5) ? 1 : -1);
+    const next = from + move;
+    return clamp(Math.abs(next) > reach ? from - move : next, -reach, reach);
   }
 
   rankOf(): TargetRank {
@@ -72,8 +88,15 @@ export class Barricades implements TargetGroup<Barricade> {
     return Math.abs(from.z - line.z) - HALF_DEPTH;
   }
 
-  costOf(line: Barricade): number {
-    return Math.ceil(line.health / this.tuning.healthPerCost - 1e-9);
+  /** What breaking through costs from here. This is the number on the line. */
+  costOf(line: Barricade, x = this.car.x): number {
+    const full = Math.ceil(line.health / this.tuning.healthPerCost - 1e-9);
+    return this.isWeakAt(line, x) ? Math.ceil(full * this.tuning.weakSpot.share) : full;
+  }
+
+  /** Like at a gate, only the middle of the car counts. */
+  isWeakAt(line: Barricade, x = this.car.x): boolean {
+    return Math.abs(x - line.weakX) <= this.tuning.weakSpot.halfWidth;
   }
 
   damage(line: Barricade, amount: number, source: DamageSource, x = 0, z = line.z): void {
@@ -124,7 +147,7 @@ export class Barricades implements TargetGroup<Barricade> {
       return false;
     }
     this.soldiers.damageCar(ramHealth);
-    this.ctx.emit({ type: 'barricadeBroken', index: line.index, cost, x: this.car.x });
+    this.ctx.emit({ type: 'barricadeBroken', index: line.index, cost, x: this.car.x, weak: this.isWeakAt(line) });
     return true;
   }
 }

@@ -173,7 +173,7 @@ export class Run {
     const formation = new Formation(this.car, this.squad);
     this.soldiers = new Soldiers(ctx, this.squad, this.car, this.powers, this.guard, formation);
     this.gates = new Gates(ctx, this.car, this.squad, this.soldiers, this.powers);
-    this.barricades = new Barricades(ctx, this.car, this.soldiers, this.powers, this.guard, mode.finale ?? NO_CHARGE);
+    this.barricades = new Barricades(ctx, this.car, this.soldiers, this.powers, this.guard, mode.finale ?? NO_CHARGE, new Rng(options.seed ^ 0x2c1b3c6d));
     this.combat = new Combat(ctx, this.gates, this.barricades, this.powers);
     const { combat, squad, car, powers, soldiers } = this;
     const ramming = new Ramming(ctx, powers, combat);
@@ -421,6 +421,7 @@ const NO_CHARGE: FinaleTuning = {
   chargeSpeed: 0,
   firstCost: 0,
   costStep: 0,
+  weakSpot: { halfWidth: 0, reach: 0, step: [0, 0], share: 1 },
   healthPerCost: 1,
   unshootableShare: 0,
   ramHealthPerCost: 0,

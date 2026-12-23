@@ -94,6 +94,16 @@ export interface FinaleTuning {
   readonly chargeSpeed: number;
   readonly firstCost: number;
   readonly costStep: number;
+  /** The cracked stretch of each line; positions and widths in road units. */
+  readonly weakSpot: {
+    readonly halfWidth: number;
+    /** How far from the middle of the road it can be. */
+    readonly reach: number;
+    /** Least and most distance across the road from one line's to the next's. */
+    readonly step: readonly [number, number];
+    /** Of the line's cost, for a car that hits it. */
+    readonly share: number;
+  };
   /** Damage that takes one off a barricade's cost. */
   readonly healthPerCost: number;
   /** Shooting can't lower a line's cost below this share: the squad has to pay the rest. */
