@@ -6,6 +6,7 @@ import type { Hive } from '../../../src/sim/run/bosses/Hive';
 import type { Overlord } from '../../../src/sim/run/bosses/Overlord';
 import type { Plow } from '../../../src/sim/run/bosses/Plow';
 import type { TwinFangs } from '../../../src/sim/run/bosses/TwinFangs';
+import { ignite } from '../../../src/sim/run/Targets';
 import { Run, type RunOptions } from '../../../src/sim/run/Run';
 import { playRun } from '../../../tools/balance/play';
 import { EMPTY_ROAD, eventsOf, play } from '../../helpers/runHelpers';
@@ -36,6 +37,16 @@ const smite = (run: Run, damage = 1e9): void => {
 };
 
 describe('every boss', () => {
+  it('may burn to death with other parts still standing', () => {
+    const run = meet('hive');
+    until(run, () => run.bosses.fight?.phase === 'fighting');
+    const hull = run.bosses.list.at(-1)!;
+    hull.health = 1;
+    ignite(hull.status, 'oil_fire', 1e6, 1000, false);
+    until(run, () => run.bosses.fight?.phase === 'dying');
+    expect(run.bosses.list).toHaveLength(0);
+  });
+
   it.each(ALL_BOSS_IDS)('%s arrives, cannot be hurt on its way in, and holds the road back', (id) => {
     const run = meet(id);
     until(run, () => run.bosses.fight !== null, -200);

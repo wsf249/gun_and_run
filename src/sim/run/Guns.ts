@@ -142,7 +142,8 @@ export class Guns {
 
   private fireSquad(dtMs: number): void {
     const { soldiers, radius } = this.squad;
-    const drums = 1 + (this.powers.tier('war_drums')?.fireRatePerSoldier ?? 0) * soldiers;
+    const tier = this.powers.tier('war_drums');
+    const drums = tier === null ? 1 : 1 + tier.fireRate + tier.perSoldier * soldiers;
     this.squadWaitMs -= dtMs * this.squad.fireRate * drums;
     if (this.squadWaitMs > 0) return;
     this.squadWaitMs += 1000 / SQUAD.volleysPerSecond;
@@ -169,6 +170,7 @@ export class Guns {
   private fly(dtMs: number): void {
     const dt = dtMs / 1000;
     let kept = 0;
+    this.combat.sightTargets();
     for (const bullet of this.bullets) {
       bullet.prevX = bullet.x;
       bullet.prevZ = bullet.z;
