@@ -5,6 +5,7 @@ import type { GainCause } from '../../sim/run/events';
 import type { Run } from '../../sim/run/Run';
 import type { Squad } from '../../sim/run/Squad';
 import { ART_SCALE } from './art';
+import { CarGauge } from './CarGauge';
 import { CarView } from './CarView';
 import { Crowd } from './Crowd';
 import type { Effects } from './Effects';
@@ -19,15 +20,23 @@ const COUNT_SIZE = 112;
 const COUNT_BELOW_CAR = 186;
 const BAR_WIDTH = 150;
 const POP_MS = 260;
+const CELL_SIZE = 1.75;
+const CELL_WIDTH = 60;
+/** The number is as teal as the cells, where a squad's is white. */
+const CELL_COUNT = 0x6fe9d8;
 
 /** The hero car, the crowd around it and the big number that says how many they are. */
 export class SquadView {
   private readonly crowd: Crowd;
-  private readonly carView: CarView;
+  readonly carView: CarView;
+  private readonly gauge: CarGauge;
   private readonly aura: Sprite;
   private readonly count: Digits;
   private readonly healthBack: Sprite;
   private readonly health: Sprite;
+  private readonly shield: Sprite;
+  /** Stands beside the number when it counts cells rather than soldiers. */
+  private readonly cell: Sprite | null;
   private popMs = 0;
   private popColor: number = COLORS.white;
   private blow: Point = { x: 0, z: 80 };
@@ -37,10 +46,10 @@ export class SquadView {
     scene: Phaser.Scene,
     private readonly projection: Projection,
     private readonly effects: Effects,
-    squad: Squad,
-    car: Car,
+    run: Run,
     light: Light,
   ) {
+    const { squad, car } = run;
     const soldiers = hiddenPool(() => addArt(scene, 'soldier0', DEPTH.squad));
     const shadows = hiddenPool(() => addArt(scene, 'runnerShadow', DEPTH.shadows));
     this.crowd = new Crowd(soldiers, shadows, projection, {
@@ -52,12 +61,15 @@ export class SquadView {
       coreSlots: SQUAD_CORE_SLOTS,
       roadLimit: ROAD_HALF_WIDTH - 8,
     });
-    this.crowd.grow(squad.count, car.x, null);
+    this.crowd.grow(squad.soldiers, car.x, null);
     this.aura = addArt(scene, 'glow', DEPTH.marks).setTint(COLORS.playerLight).setVisible(false);
     this.carView = new CarView(scene, CAR_RIGS[car.definition.id], effects, light);
+    this.gauge = new CarGauge(scene, run);
+    this.cell = squad.onFoot ? null : addArt(scene, 'cell', DEPTH.labels).setScale(ART_SCALE * CELL_SIZE);
     this.count = addDigits(scene, COUNT_SIZE, DEPTH.labels);
     this.healthBack = addFill(scene, COLORS.ink, DEPTH.labels);
     this.health = addFill(scene, COLORS.player, DEPTH.labels);
+    this.shield = addFill(scene, COLORS.white, DEPTH.labels);
   }
 
   /** `turned` is what the gate did, so doubling looks like splitting and adds run in. */
@@ -78,20 +90,22 @@ export class SquadView {
   update(dtMs: number, timeMs: number, alpha: number, run: Run): void {
     const { car, squad } = run;
     const x = lerp(car.prevX, car.x, alpha);
-    this.matchCount(squad.count, x);
+    this.matchCount(squad.soldiers, x);
     this.crowd.update(dtMs, timeMs, x, 0, true);
-    const { barrels, barrelSpacing } = car.definition.gun;
+    const { barrelSpacing } = car.definition.gun;
     this.carView.update(dtMs, timeMs, {
       x: this.projection.x(x, 0),
       y: this.projection.carY,
-      barrels: barrels + (run.powers.tier('extra_barrel')?.barrels ?? 0),
+      barrels: run.guns.shotsPerVolley,
       barrelSpacing,
       volleys: run.guns.carVolleys,
+      gunSpeed: run.rule.fireRate,
       health: car.health / car.maxHealth,
       // Nothing fires or drives while cards are up or the run is over.
       driving: run.phase !== 'ended' && run.cards === null,
       roadPxPerSecond: (run.phase === 'charging' ? run.mode.finale.chargeSpeed : run.mode.roadSpeed) * this.projection.lengthScale,
     });
+    this.gauge.update(dtMs, timeMs, this.projection.x(x, 0), this.projection.carY, run);
     this.drawAura(timeMs, x, squad);
     this.drawNumbers(dtMs, x, car, squad);
   }
@@ -143,12 +157,23 @@ export class SquadView {
     this.count
       .setPosition(labelX, y)
       .setScale(1 + 0.35 * pop)
-      .setTint(pop > 0.15 ? this.popColor : COLORS.white);
+      .setTint(pop > 0.15 ? this.popColor : this.cell === null ? COLORS.white : CELL_COUNT);
+    if (this.cell !== null) {
+      // The icon and the number are centred together.
+      const half = CELL_WIDTH / 2;
+      this.count.x += half;
+      this.cell.setPosition(labelX - this.count.width / 2 - 4, y).setScale(ART_SCALE * CELL_SIZE * (1 + 0.2 * pop));
+    }
     const share = car.health / car.maxHealth;
     this.healthBack.setPosition(labelX, y + 62).setDisplaySize(BAR_WIDTH + 8, 20);
     this.health
       .setPosition(labelX - (BAR_WIDTH * (1 - share)) / 2, y + 62)
       .setDisplaySize(Math.max(1, BAR_WIDTH * share), 12)
       .setTint(share > 0.35 ? COLORS.player : COLORS.bad);
+    const shielded = Math.min(1, car.shield / car.maxHealth);
+    this.shield
+      .setVisible(shielded > 0)
+      .setPosition(labelX - (BAR_WIDTH * (1 - shielded)) / 2, y + 58)
+      .setDisplaySize(Math.max(1, BAR_WIDTH * shielded), 5);
   }
 }

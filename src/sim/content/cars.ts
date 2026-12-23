@@ -1,23 +1,71 @@
-export type CarId = 'rustbucket';
+export type CarId = 'rustbucket' | 'skitter' | 'mule' | 'longhorn' | 'nomad';
 
 export interface GunDefinition {
+  /** Shots side by side in one volley. */
   readonly barrels: number;
   readonly barrelSpacing: number;
   readonly volleysPerSecond: number;
-  /** Per bullet. */
+  /** Per shot. */
   readonly damage: number;
   readonly bulletSpeed: number;
+  readonly range: number;
+  /** Half-angle of the cone in radians; 0 fires straight up the road. */
+  readonly spread: number;
+  /** Share of the damage left at full range. */
+  readonly farDamage: number;
+  /** Blast radius; 0 hits only what it touches. */
+  readonly splash: number;
+  /** Goes through everything in its lane, hitting each thing once. */
+  readonly pierces: boolean;
+  readonly critChance: number;
+  /** Shots the Extra Barrel power adds at each level. Its damage doesn't depend on this. */
+  readonly extraShots: readonly [number, number, number];
 }
+
+/** What makes a car play differently. Each kind is one small class in `run/CarRules.ts`. */
+export type CarRuleDefinition =
+  | { readonly kind: 'none' }
+  /**
+   * Close calls: something dangerous slips past within `gap` of you, or dies within `killRange`.
+   * Each adds `step` damage up to `max` of them; anything that touches you takes them all.
+   */
+  | { readonly kind: 'closeCalls'; readonly gap: number; readonly killRange: number; readonly step: number; readonly max: number }
+  /**
+   * The gun spins up while the car stays within `lane` of a spot that slowly follows it, so a
+   * drifting thumb costs nothing. Fire rate goes from `idleRate` to 1.
+   */
+  | {
+      readonly kind: 'spin';
+      readonly lane: number;
+      readonly followSpeed: number;
+      readonly upMs: number;
+      readonly downMs: number;
+      readonly idleRate: number;
+    }
+  /**
+   * Gates load the gun instead of adding soldiers: each cell adds `perCell` of its damage. What
+   * would have cost others a soldier knocks out `knockedOut` of a cell, and still hurts the car.
+   * Cells a full gun has no room for repair the car by `spareRepair` each.
+   */
+  | { readonly kind: 'cells'; readonly perCell: number; readonly knockedOut: number; readonly spareRepair: number };
 
 export interface CarDefinition {
   readonly id: CarId;
   readonly displayName: string;
   readonly maxHealth: number;
-  /** Units per second sideways; high enough to feel glued to the thumb. */
+  /** Units per second sideways; high enough to feel glued to the thumb, except for the Mule. */
   readonly steerSpeed: number;
+  readonly halfWidth: number;
   readonly gun: GunDefinition;
   /** Extra soldiers from every add gate; already included in the number the gate shows. */
   readonly addGateBonus: number;
+  /** On top of the mode's cap. */
+  readonly squadCapBonus: number;
+  /** Packs no bigger than this are run over for free. */
+  readonly crushes: number;
+  /** Share of the usual car damage from raiders nobody stops. */
+  readonly raiderDamage: number;
+  readonly rule: CarRuleDefinition;
 }
 
 const CARS: Record<CarId, CarDefinition> = {
@@ -26,11 +74,143 @@ const CARS: Record<CarId, CarDefinition> = {
     displayName: 'Rustbucket',
     maxHealth: 100,
     steerSpeed: 1500,
-    gun: { barrels: 2, barrelSpacing: 26, volleysPerSecond: 8, damage: 5.44, bulletSpeed: 1300 },
+    halfWidth: 30,
+    gun: {
+      barrels: 2,
+      barrelSpacing: 26,
+      volleysPerSecond: 8,
+      damage: 5.44,
+      bulletSpeed: 1300,
+      range: 940,
+      spread: 0,
+      farDamage: 1,
+      splash: 0,
+      pierces: false,
+      critChance: 0,
+      extraShots: [1, 2, 3],
+    },
     addGateBonus: 2,
+    squadCapBonus: 0,
+    crushes: 0,
+    raiderDamage: 1,
+    rule: { kind: 'none' },
+  },
+  skitter: {
+    id: 'skitter',
+    displayName: 'Skitter',
+    maxHealth: 75,
+    steerSpeed: 2100,
+    halfWidth: 28,
+    gun: {
+      barrels: 7,
+      barrelSpacing: 3,
+      volleysPerSecond: 2.6,
+      damage: 7.4,
+      bulletSpeed: 1150,
+      range: 620,
+      spread: 0.24,
+      farDamage: 0.35,
+      splash: 0,
+      pierces: false,
+      critChance: 0.2,
+      extraShots: [2, 4, 6],
+    },
+    addGateBonus: 0,
+    squadCapBonus: 0,
+    crushes: 0,
+    raiderDamage: 1,
+    rule: { kind: 'closeCalls', gap: 95, killRange: 330, step: 0.14, max: 5 },
+  },
+  mule: {
+    id: 'mule',
+    displayName: 'Mule',
+    maxHealth: 150,
+    steerSpeed: 640,
+    halfWidth: 44,
+    gun: {
+      barrels: 2,
+      barrelSpacing: 34,
+      volleysPerSecond: 1.35,
+      damage: 27,
+      bulletSpeed: 760,
+      range: 940,
+      spread: 0,
+      farDamage: 1,
+      splash: 95,
+      pierces: false,
+      critChance: 0,
+      extraShots: [1, 1, 2],
+    },
+    addGateBonus: 0,
+    squadCapBonus: 20,
+    crushes: 10,
+    raiderDamage: 0.8,
+    rule: { kind: 'none' },
+  },
+  longhorn: {
+    id: 'longhorn',
+    displayName: 'Longhorn',
+    maxHealth: 110,
+    steerSpeed: 1200,
+    halfWidth: 32,
+    gun: {
+      barrels: 1,
+      barrelSpacing: 9,
+      volleysPerSecond: 20,
+      damage: 6.4,
+      bulletSpeed: 1500,
+      range: 940,
+      spread: 0,
+      farDamage: 1,
+      splash: 0,
+      pierces: false,
+      critChance: 0,
+      extraShots: [1, 1, 2],
+    },
+    addGateBonus: 0,
+    squadCapBonus: 0,
+    crushes: 0,
+    raiderDamage: 1,
+    rule: { kind: 'spin', lane: 62, followSpeed: 70, upMs: 2200, downMs: 420, idleRate: 0.3 },
+  },
+  nomad: {
+    id: 'nomad',
+    displayName: 'Nomad',
+    maxHealth: 130,
+    steerSpeed: 1800,
+    halfWidth: 28,
+    gun: {
+      barrels: 1,
+      barrelSpacing: 24,
+      volleysPerSecond: 1.5,
+      damage: 42,
+      bulletSpeed: 2600,
+      range: 940,
+      spread: 0,
+      farDamage: 1,
+      splash: 0,
+      pierces: true,
+      critChance: 0,
+      extraShots: [1, 2, 2],
+    },
+    addGateBonus: 0,
+    squadCapBonus: 0,
+    crushes: 0,
+    raiderDamage: 0.11,
+    rule: { kind: 'cells', perCell: 0.032, knockedOut: 0.4, spareRepair: 0.7 },
   },
 };
 
+export const ALL_CAR_IDS = Object.keys(CARS) as readonly CarId[];
+
+export function isCarId(id: string): id is CarId {
+  return Object.prototype.hasOwnProperty.call(CARS, id);
+}
+
 export function getCar(id: CarId): CarDefinition {
   return CARS[id];
+}
+
+export function hasSoldiers(car: CarDefinition): boolean {
+  return car.rule.kind !== 'cells';
 }

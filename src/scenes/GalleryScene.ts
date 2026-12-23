@@ -3,6 +3,7 @@ import { getDebugParams } from '../debug/debugParams';
 import { UI_FONT, onTap } from '../game/ui/UiLayer';
 import type { LookId } from '../sim/modes/types';
 import { LOGICAL_WIDTH, getLayout } from '../view/layout';
+import { getCar } from '../sim/content/cars';
 import { ART_SCALE, loadLook, loadSheet, propsTexture, type ArtFrame, type RunFrame, type SheetName } from '../view/sprint/art';
 import { CarView } from '../view/sprint/CarView';
 import { ensureDigits } from '../view/sprint/digits';
@@ -133,15 +134,15 @@ export class GalleryScene extends Phaser.Scene {
   private car(name: CarName, x: number, y: number, health: number, scale = 1): void {
     const rig = CAR_RIGS[name];
     const view = new CarView(this, rig, this.effects, this.look.light, scale);
-    const barrels = name === 'rustbucket' ? 2 : 1;
-    const everyMs = { rustbucket: 125, skitter: 700, mule: 1100, longhorn: 55, nomad: 1500 }[name];
+    const { barrels, barrelSpacing, volleysPerSecond } = getCar(name).gun;
     this.animate.push((dt, t) =>
       view.update(dt, t, {
         x: x + Math.sin(t / 700) * 22,
         y,
         barrels,
-        barrelSpacing: 26,
-        volleys: Math.floor(t / everyMs),
+        barrelSpacing,
+        volleys: Math.floor((t * volleysPerSecond) / 1000),
+        gunSpeed: 1,
         health,
         driving: true,
         roadPxPerSecond: ROAD_SPEED * this.projection.lengthScale,

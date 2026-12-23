@@ -11,6 +11,8 @@ export interface SprintEndInfo {
   readonly isNewBest: boolean;
   /** Debug head starts are playable but don't count. */
   readonly assisted: boolean;
+  /** What the big number counted. */
+  readonly counts: 'soldiers' | 'cells';
 }
 
 export class SprintEnd {
@@ -40,7 +42,7 @@ export class SprintEnd {
 
     const rows: readonly (readonly [string, string])[] = [
       ['Barricades broken', `${result.linesBroken} of ${info.lines}`],
-      ['Biggest squad', String(result.squadPeak)],
+      [info.counts === 'cells' ? 'Most cells' : 'Biggest squad', String(result.squadPeak)],
       ['Raiders beaten', String(result.stats.kills)],
     ];
     rows.forEach(([label, value], i) => {

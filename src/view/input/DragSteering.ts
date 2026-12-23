@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { clampToRoad } from '../../sim/run/Car';
+import { ROAD_HALF_WIDTH, clamp } from '../../sim/geometry';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
 
@@ -17,7 +17,10 @@ export class DragSteering {
   private readonly left: readonly Phaser.Input.Keyboard.Key[];
   private readonly right: readonly Phaser.Input.Keyboard.Key[];
 
-  constructor(scene: Phaser.Scene) {
+  private readonly reach: number;
+
+  constructor(scene: Phaser.Scene, carHalfWidth: number) {
+    this.reach = ROAD_HALF_WIDTH - carHalfWidth;
     const key = (code: number): Phaser.Input.Keyboard.Key => scene.input.keyboard!.addKey(code);
     this.left = [key(KeyCodes.A), key(KeyCodes.LEFT)];
     this.right = [key(KeyCodes.D), key(KeyCodes.RIGHT)];
@@ -56,6 +59,6 @@ export class DragSteering {
   }
 
   private steerBy(distance: number): void {
-    this.target = clampToRoad(this.target + distance);
+    this.target = clamp(this.target + distance, -this.reach, this.reach);
   }
 }

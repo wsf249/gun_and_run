@@ -9,7 +9,6 @@ export const SIGHT = 1040;
 export const GUN_RANGE = 940;
 /** Things are removed once they are this far behind the car. */
 export const BEHIND = -420;
-export const CAR_HALF_WIDTH = 30;
 export const CAR_HALF_LENGTH = 48;
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));

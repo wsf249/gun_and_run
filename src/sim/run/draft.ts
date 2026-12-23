@@ -1,4 +1,4 @@
-import { ALL_POWER_IDS, BOOSTS, type BoostId, type PowerId } from '../content/powers';
+import { BOOSTS, type BoostId, type PowerId } from '../content/powers';
 import type { Rng } from '../rng';
 import type { PowerBook } from './PowerBook';
 
@@ -13,7 +13,7 @@ export const CARDS_PER_DRAFT = 3;
  * left to raise, boosts fill the gaps so a crate is never empty.
  */
 export function dealCards(book: PowerBook, rng: Rng, upgradeChance: number): Card[] {
-  const takeable = rng.shuffle(ALL_POWER_IDS.filter((id) => book.canTake(id)));
+  const takeable = rng.shuffle(book.pool.filter((id) => book.canTake(id)));
   const upgrades = takeable.filter((id) => book.level(id) > 0);
   const fresh = takeable.filter((id) => book.level(id) === 0);
   const wantsUpgrade = rng.chance(upgradeChance);
@@ -28,7 +28,7 @@ export function dealCards(book: PowerBook, rng: Rng, upgradeChance: number): Car
     fromLevel: book.level(id),
     toLevel: book.levelAfterPick(id),
   }));
-  for (const id of Object.keys(BOOSTS) as BoostId[]) {
+  for (const id of rng.shuffle(Object.keys(BOOSTS) as BoostId[])) {
     if (cards.length < CARDS_PER_DRAFT) cards.push({ kind: 'boost', id });
   }
   return rng.shuffle(cards);

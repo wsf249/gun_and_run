@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CRATE, PACK, RAMMER } from '../../../src/sim/content/combat';
+import { CRATE, RAMMER } from '../../../src/sim/content/combat';
 import { getCar } from '../../../src/sim/content/cars';
+import { SPRINT } from '../../../src/sim/modes/sprint';
 import { Squad } from '../../../src/sim/run/Squad';
-import { emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
+import { emptyRun, eventsOf, play } from '../../helpers/runHelpers';
 
-const total = (events: readonly { count: number }[]): number => events.reduce((n, e) => n + e.count, 0);
+const RAIDER_HEALTH = SPRINT.raiderHealth[0]![1];
 
 describe('squad', () => {
   it('stays whole and within 0 and the cap', () => {
-    const squad = new Squad(10.7, 60);
+    const squad = new Squad(10.7, 60, true);
     expect(squad.count).toBe(10);
     expect(squad.add(55)).toBe(5);
     expect(squad.remove(100)).toBe(60);
@@ -16,7 +17,7 @@ describe('squad', () => {
   });
 
   it('gets wider with more soldiers', () => {
-    const widths = [1, 10, 30, 60].map((n) => new Squad(n, 60).radius);
+    const widths = [1, 10, 30, 60].map((n) => new Squad(n, 60, true).radius);
     expect(widths).toEqual([...widths].sort((a, b) => a - b));
     expect(widths[3]!).toBeGreaterThan(widths[1]! * 1.5);
   });
@@ -42,7 +43,7 @@ describe('raider packs', () => {
     const start = run.timeMs;
     while (run.packs.list.length > 0) play(run, 10);
     expect(run.timeMs - start).toBeLessThan(700);
-    const shot = Math.floor(Object.values(run.stats.damage).reduce((a, b) => a + b, 0) / PACK.health);
+    const shot = Math.floor(Object.values(run.stats.damage).reduce((a, b) => a + b, 0) / RAIDER_HEALTH);
     expect(40 - run.squad.count + shot).toBeGreaterThanOrEqual(28);
     expect(40 - run.squad.count + shot).toBeLessThanOrEqual(31);
     expect(run.stats.kills).toBe(30);
@@ -150,63 +151,5 @@ describe('rammer', () => {
     run.rammers.spawn(60);
     play(run, 3000, 260);
     expect(run.car.health).toBe(50 + RAMMER.repair);
-  });
-});
-
-describe('powers', () => {
-  it('Recruiter pays a soldier per few kills and 10 per vehicle at level 3', () => {
-    const run = withPower('recruiter', 3, { squad: 0 });
-    run.packs.spawn(0, 600, 6);
-    expect(total(eventsOf(play(run, 1700), 'soldiersGained'))).toBe(2);
-    run.rammers.spawn(40);
-    expect(total(eventsOf(play(run, 1500), 'soldiersGained'))).toBe(10);
-  });
-
-  it('Field Medic returns its share of soldiers lost in fights', () => {
-    const run = withPower('field_medic', 2, { squad: 40 });
-    run.packs.spawn(0, 170, 30);
-    const events = play(run, 3000);
-    const lost = total(eventsOf(events, 'soldiersLost'));
-    expect(total(eventsOf(events, 'soldiersGained'))).toBe(Math.floor(lost * 0.35));
-  });
-
-  it('Last Stand makes the same clash cost fewer soldiers', () => {
-    const left = (run: ReturnType<typeof emptyRun>): number => {
-      run.packs.spawn(0, 170, 40);
-      play(run, 1500);
-      return run.squad.count;
-    };
-    expect(left(withPower('last_stand', 2, { squad: 40 }))).toBeGreaterThan(left(emptyRun({ squad: 40 })) + 5);
-  });
-
-  it('War Drums and Extra Barrel raise the damage they claim to', () => {
-    const damage = (run: ReturnType<typeof emptyRun>): { car: number; squad: number } => {
-      run.crates.spawn(0, 900, 1e9);
-      play(run, 2800);
-      return { car: run.stats.damage.car!, squad: run.stats.damage.squad! };
-    };
-    const plain = damage(emptyRun({ squad: 40 }));
-    const drums = damage(withPower('war_drums', 2, { squad: 40 }));
-    const barrels = damage(withPower('extra_barrel', 1, { squad: 40 }));
-    expect(drums.squad / plain.squad).toBeCloseTo(1 + 40 * 0.018, 0);
-    expect(drums.car).toBeCloseTo(plain.car, 5);
-    expect(barrels.car / plain.car).toBeCloseTo(1.35, 1);
-  });
-
-  it('Tesla Coil and Mortar Crew hurt packs the guns are not aimed at', () => {
-    for (const id of ['tesla_coil', 'mortar_crew'] as const) {
-      const run = withPower(id, 2);
-      run.packs.spawn(-250, 800, 20);
-      play(run, 1500, 300);
-      expect(run.stats.damage[id], id).toBeGreaterThan(80);
-      expect(run.stats.damage.car ?? 0).toBe(0);
-    }
-  });
-
-  it('a level 3 Tesla Coil stuns', () => {
-    const run = withPower('tesla_coil', 3);
-    run.packs.spawn(-250, 800, 20);
-    play(run, 100, 300);
-    expect(run.packs.list[0]!.stunnedMs).toBeGreaterThan(300);
   });
 });

@@ -4,11 +4,12 @@ import { getDebugParams, isAssistedRun } from '../debug/debugParams';
 import { loadMeta, recordSprintScore } from '../game/meta/save';
 import { resolveLoadout, type Loadout } from '../game/run/loadout';
 import { PauseOverlay } from '../game/ui/PauseOverlay';
-import { FixedStep, Run, SPRINT } from '../sim';
-import type { LookId } from '../sim/modes/types';
+import { FixedStep, PRACTICE, Run, SPRINT } from '../sim';
+import type { CarId } from '../sim/content/cars';
+import type { LookId, ModeConfig } from '../sim/modes/types';
 import { DragSteering } from '../view/input/DragSteering';
 import { whenPlayerLeaves } from '../view/leaving';
-import { loadLook } from '../view/sprint/art';
+import { loadLook, loadSheet } from '../view/sprint/art';
 import { DraftCards } from '../view/sprint/DraftCards';
 import { RunView } from '../view/sprint/RunView';
 import { SprintEnd } from '../view/sprint/SprintEnd';
@@ -16,6 +17,7 @@ import { SprintHud } from '../view/sprint/SprintHud';
 import { LAYOUT_CHANGED_EVENT, lockRunHeight } from '../view/viewport';
 
 const SCENE_KEY = 'Sprint';
+const DEFAULT_CAR: CarId = 'rustbucket';
 /** Let the crate burst, and the end sink in, before a panel covers them. */
 const DRAFT_DELAY_MS = 380;
 const END_DELAY_MS = 1300;
@@ -30,7 +32,7 @@ const HINT_MS = 3000;
 
 type Phase = 'playing' | 'paused' | 'draft' | 'over';
 
-/** Wires input, sim and view together for one sprint. Restarting the scene is a new run. */
+/** Wires input, sim and view together for one run. Restarting the scene is a new run. */
 export class SprintScene extends Phaser.Scene {
   private loadout!: Loadout;
   private phase: Phase = 'playing';
@@ -58,12 +60,18 @@ export class SprintScene extends Phaser.Scene {
     this.loadout = resolveLoadout(data);
   }
 
+  private get mode(): ModeConfig {
+    return getDebugParams().skipTo === 'practice' ? PRACTICE : SPRINT;
+  }
+
   private get look(): LookId {
-    return getDebugParams().look ?? SPRINT.look;
+    return getDebugParams().look ?? this.mode.look;
   }
 
   preload(): void {
     loadLook(this, this.look);
+    // Power icons.
+    loadSheet(this, 'menu');
   }
 
   create(): void {
@@ -71,11 +79,12 @@ export class SprintScene extends Phaser.Scene {
     const seed = debug.seed ?? Math.floor(Math.random() * 0x1_0000_0000);
     this.game.registry.set(RUN_SEED_KEY, seed);
     this.run = new Run({
-      mode: SPRINT,
-      car: 'rustbucket',
+      mode: this.mode,
+      car: debug.car ?? DEFAULT_CAR,
       seed,
       startMs: debug.startMs,
       ...(debug.squad === null ? {} : { squad: debug.squad }),
+      ...(debug.slots === null ? {} : { slots: debug.slots }),
       powers: debug.sprintPowers,
       godMode: debug.godMode,
     });
@@ -87,9 +96,9 @@ export class SprintScene extends Phaser.Scene {
     const unlockHeight = lockRunHeight(this.game);
     this.hud = new SprintHud(this, this.run, () => this.pauseRun());
     this.view = new RunView(this, this.run, this.look, (words, ms) => this.hud.announce(words, ms));
-    this.steering = new DragSteering(this);
+    this.steering = new DragSteering(this, this.run.car.halfWidth);
     this.pauseOverlay = new PauseOverlay(this);
-    this.draftCards = new DraftCards(this);
+    this.draftCards = new DraftCards(this, this.run.squad.onFoot);
     this.endScreen = new SprintEnd(this);
     const { ESC, ONE, TWO, THREE } = Phaser.Input.Keyboard.KeyCodes;
     this.pauseKey = this.input.keyboard!.addKey(ESC);
@@ -168,7 +177,7 @@ export class SprintScene extends Phaser.Scene {
     const assisted = isAssistedRun(getDebugParams());
     const record = assisted ? { best: 0, isNewBest: false } : recordSprintScore(result.score);
     this.endScreen.show(
-      { result, lines: SPRINT.finale.lines, assisted, ...record },
+      { result, lines: this.mode.finale.lines, assisted, counts: this.run.squad.onFoot ? 'soldiers' : 'cells', ...record },
       () => this.scene.restart(this.loadout),
       () => this.scene.start('Title', this.loadout),
     );

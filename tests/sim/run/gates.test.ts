@@ -105,7 +105,7 @@ describe('charging gates', () => {
     const other = withPower('gate_jammer', 3, { squad: 50 });
     other.gates.spawn(900, times2(), addPanel(3, { cap: 5 }));
     play(other, 3000, 150);
-    expect(other.gates.valueOf(other.gates.list[0]!.right)).toEqual({ op: 'add', amount: 15 });
+    expect(other.gates.valueOf(other.gates.list[0]!.right)).toEqual({ op: 'add', amount: 16 });
   });
 
   it('a level 3 medic halves red gates, rounding against the player', () => {

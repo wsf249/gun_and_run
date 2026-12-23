@@ -1,34 +1,42 @@
 import { RAMMER } from '../content/combat';
-import { BEHIND, CAR_HALF_LENGTH, CAR_HALF_WIDTH, SIGHT, type Body } from '../geometry';
+import { BEHIND, CAR_HALF_LENGTH, SIGHT, type Point } from '../geometry';
 import type { Car } from './Car';
 import type { DamageSource } from './events';
 import { removeWhere } from './Gates';
+import type { Ramming } from './Ramming';
 import type { RunContext } from './RunContext';
 import type { Soldiers } from './Soldiers';
 import type { Squad } from './Squad';
+import { box, newStatus, slowFactor, type Target, type TargetGroup, type TargetRank } from './Targets';
 
-export interface Rammer extends Body {
-  health: number;
-  readonly maxHealth: number;
+export interface Rammer extends Target {
   warnMs: number;
-  stunnedMs: number;
   hasHit: boolean;
 }
 
 /** Marks the car's lane, then charges down it. Shoot it, or be somewhere else. */
-export class Rammers {
+export class Rammers implements TargetGroup<Rammer> {
+  readonly kind = 'rammer';
   readonly list: Rammer[] = [];
-  private destroyedListener: () => void = () => {};
 
   constructor(
     private readonly ctx: RunContext,
     private readonly car: Car,
     private readonly squad: Squad,
     private readonly soldiers: Soldiers,
+    private readonly ramming: Ramming,
   ) {}
 
-  onDestroyed(listener: () => void): void {
-    this.destroyedListener = listener;
+  rankOf(): TargetRank {
+    return 'vehicle';
+  }
+
+  halfDepthAt(rammer: Rammer, x: number): number {
+    return box.halfDepthAt(rammer, x, RAMMER.halfWidth, RAMMER.halfLength);
+  }
+
+  gapTo(rammer: Rammer, from: Point): number {
+    return box.gapTo(rammer, from, RAMMER.halfWidth, RAMMER.halfLength);
   }
 
   /** Aims at wherever the car is now and never adjusts. */
@@ -44,7 +52,7 @@ export class Rammers {
       health,
       maxHealth: health,
       warnMs: RAMMER.warnMs,
-      stunnedMs: 0,
+      status: newStatus(),
       hasHit: false,
     });
     this.ctx.emit({ type: 'rammerWarning', id, x });
@@ -60,19 +68,17 @@ export class Rammers {
     this.ctx.stats.rammersDestroyed += 1;
     this.car.repair(RAMMER.repair);
     this.ctx.emit({ type: 'rammerDestroyed', id: rammer.id, x: rammer.x, z: rammer.z });
-    this.destroyedListener();
+    this.ctx.felled({ rank: 'vehicle', count: 1, x: rammer.x, z: rammer.z, last: true });
   }
 
-  stun(rammer: Rammer, ms: number): void {
-    rammer.stunnedMs = Math.max(rammer.stunnedMs, ms);
-  }
-
-  step(dtMs: number): void {
-    const dt = dtMs / 1000;
+  step(dtMs: number, roadSpeed: number): void {
     for (const rammer of this.list) {
       rammer.prevZ = rammer.z;
-      if (rammer.stunnedMs > 0) {
-        rammer.stunnedMs -= dtMs;
+      const dt = (dtMs / 1000) * slowFactor(rammer.status);
+      if (rammer.status.disarmedMs > 0) {
+        rammer.z -= roadSpeed * dt;
+      } else if (rammer.status.stunnedMs > 0) {
+        // Stands still ahead of you, engine stalled.
       } else if (rammer.warnMs > 0) {
         rammer.warnMs -= dtMs;
         rammer.z = Math.max(RAMMER.holdZ, rammer.z - RAMMER.chargeSpeed * 0.5 * dt);
@@ -89,12 +95,18 @@ export class Rammers {
     const front = Math.max(CAR_HALF_LENGTH, this.squad.radius * 0.7) + RAMMER.halfLength;
     if (Math.abs(rammer.z) > front) return;
     const dx = Math.abs(rammer.x - this.car.x);
-    const hitsCar = dx < RAMMER.halfWidth + CAR_HALF_WIDTH;
+    const hitsCar = dx < RAMMER.halfWidth + this.car.halfWidth;
     const hitsSquad = dx < RAMMER.halfWidth + this.squad.radius * 0.85;
     if (!hitsCar && !hitsSquad) return;
     rammer.hasHit = true;
-    this.soldiers.lose(RAMMER.soldiersCrushed, 'rammer', rammer.x, 0);
-    if (hitsCar) this.soldiers.hitCar(RAMMER.carDamage);
-    this.ctx.emit({ type: 'rammerHit', id: rammer.id, x: rammer.x, z: rammer.z });
+    if (this.ramming.hit({ group: this, body: rammer })) return;
+    const landed = this.soldiers.smash({
+      cause: 'rammer',
+      soldiers: RAMMER.soldiersCrushed,
+      carDamage: hitsCar ? RAMMER.carDamage : 0,
+      x: rammer.x,
+      z: 0,
+    });
+    if (landed) this.ctx.emit({ type: 'rammerHit', id: rammer.id, x: rammer.x, z: rammer.z });
   }
 }

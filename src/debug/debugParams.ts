@@ -4,6 +4,7 @@ import { MAX_POWER_LEVEL, isPowerId } from '../game/powers/definitions';
 import type { PowerId } from '../game/powers/types';
 import { isWeaponId } from '../game/weapons/definitions';
 import type { WeaponId } from '../game/weapons/types';
+import { isCarId, type CarId } from '../sim/content/cars';
 import {
   MAX_POWER_LEVEL as MAX_SPRINT_POWER_LEVEL,
   isPowerId as isSprintPowerId,
@@ -13,14 +14,17 @@ import type { LookId } from '../sim/modes/types';
 
 const MAX_START_MS = 5 * 60_000;
 
-const MAX_SQUAD = 60;
+/** The Mule's cap; other cars cut it down to their own. */
+const MAX_SQUAD = 80;
+const MAX_SLOTS = 5;
 
+const NEW_MODES = ['sprint', 'practice'] as const;
 const LOOK_IDS: readonly LookId[] = ['day', 'dusk', 'night'];
 
 /** Debug links such as `?play=sprint&t=45&squad=40&powers=tesla_coil:3&god=1&seed=7&debug=1`. */
 export interface DebugParams {
-  /** `play=1` or `play=sprint`: skip the title and start that kind of run. */
-  readonly skipTo: 'legacy' | 'sprint' | null;
+  /** `play=1`, `play=sprint` or `play=practice`: skip the title and start that kind of run. */
+  readonly skipTo: 'legacy' | 'sprint' | 'practice' | null;
   /** `debug=1`: FPS and object counter, and `window.__game` for scripts. */
   readonly overlay: boolean;
   /** `seed=123`: seed used for every run on this page. */
@@ -35,7 +39,11 @@ export interface DebugParams {
   readonly powers: ReadonlyMap<PowerId, number>;
   /** The same parameter, read as sprint powers: `powers=tesla_coil:3` */
   readonly sprintPowers: ReadonlyMap<SprintPowerId, number>;
-  /** `squad=40`: sprint only, 0–60. */
+  /** `car=longhorn`: sprint and practice. */
+  readonly car: CarId | null;
+  /** `slots=5`: how many powers fit, 1–5, in place of the mode's own number. */
+  readonly slots: number | null;
+  /** `squad=40`: sprint and practice, 0–80. */
   readonly squad: number | null;
   /** `god=1`: hits cost no health. */
   readonly godMode: boolean;
@@ -67,6 +75,11 @@ function parseSquad(raw: string | null): number | null {
   return squad <= MAX_SQUAD ? squad : null;
 }
 
+function parseSlots(raw: string | null): number | null {
+  const slots = Number(raw ?? NaN);
+  return Number.isInteger(slots) && slots >= 1 && slots <= MAX_SLOTS ? slots : null;
+}
+
 function parsePowers<Id extends string>(
   raw: string | null,
   isId: (id: string) => id is Id,
@@ -90,8 +103,9 @@ export function parseDebugParams(search: string): DebugParams {
   const flag = (name: string): boolean => query.get(name) === '1';
   const characterId = query.get('char') ?? '';
   const weaponId = query.get('weapon') ?? '';
+  const car = query.get('car') ?? '';
   return {
-    skipTo: flag('play') ? 'legacy' : query.get('play') === 'sprint' ? 'sprint' : null,
+    skipTo: flag('play') ? 'legacy' : (NEW_MODES.find((mode) => mode === query.get('play')) ?? null),
     overlay: flag('debug'),
     seed: parseSeed(query.get('seed')),
     startMs: parseStartMs(query.get('t')),
@@ -99,6 +113,8 @@ export function parseDebugParams(search: string): DebugParams {
     ...(isWeaponId(weaponId) ? { weaponId } : {}),
     powers: parsePowers(query.get('powers'), isPowerId, MAX_POWER_LEVEL),
     sprintPowers: parsePowers(query.get('powers'), isSprintPowerId, MAX_SPRINT_POWER_LEVEL),
+    car: isCarId(car) ? car : null,
+    slots: parseSlots(query.get('slots')),
     squad: parseSquad(query.get('squad')),
     godMode: flag('god'),
     look: LOOK_IDS.find((id) => id === query.get('look')) ?? null,
@@ -106,10 +122,17 @@ export function parseDebugParams(search: string): DebugParams {
   };
 }
 
-/** Runs with a head start, free powers, a set squad or no damage must not touch the save. */
+/** Practice, and runs with a head start or anything else picked by hand, must not touch the save. */
 export function isAssistedRun(p: DebugParams): boolean {
   return (
-    p.startMs > 0 || p.powers.size > 0 || p.sprintPowers.size > 0 || p.squad !== null || p.godMode
+    p.skipTo === 'practice' ||
+    p.startMs > 0 ||
+    p.powers.size > 0 ||
+    p.sprintPowers.size > 0 ||
+    p.car !== null ||
+    p.slots !== null ||
+    p.squad !== null ||
+    p.godMode
   );
 }
 

@@ -1,8 +1,9 @@
-import { PACK, RAMMER } from '../../src/sim/content/combat';
-import { ROAD_HALF_WIDTH } from '../../src/sim/geometry';
+import { CRATE, CRIT_DAMAGE, RAMMER, SQUAD } from '../../src/sim/content/combat';
+import { ROAD_HALF_WIDTH, clamp } from '../../src/sim/geometry';
 import { Rng } from '../../src/sim/rng';
 import type { GatePair, GateSide } from '../../src/sim/run/Gates';
 import { applyGate } from '../../src/sim/run/gateMath';
+import type { Pack } from '../../src/sim/run/Packs';
 import type { Run } from '../../src/sim/run/Run';
 
 /**
@@ -18,7 +19,6 @@ export interface Bot {
 export type BotName = 'random' | 'greedy' | 'sensible' | 'pacifist';
 
 const GATE_X = 150;
-const CAR_DPS = 87;
 
 const sideX = (side: GateSide): number => (side === 'left' ? -GATE_X : GATE_X);
 const nextGates = (run: Run): GatePair | undefined => run.gates.list.find((g) => g.taken === null);
@@ -27,8 +27,24 @@ function secondsAway(run: Run, z: number): number {
   return z / run.mode.roadSpeed;
 }
 
+/** For the Nomad this is cells, which are worth as much to it as soldiers are to the others. */
 function squadAfter(run: Run, pair: GatePair, side: GateSide): number {
   return applyGate(run.gates.valueOf(pair[side]), run.squad.count);
+}
+
+/** Damage a second into one target straight ahead. */
+function gunDps(run: Run): number {
+  const { gun } = run.car.definition;
+  const extra = run.powers.tier('extra_barrel')?.damageShare ?? 0;
+  const shots = gun.barrels * gun.volleysPerSecond * gun.damage * (1 + extra);
+  const crits = 1 + gun.critChance * (CRIT_DAMAGE - 1);
+  const car = shots * crits * ((1 + gun.farDamage) / 2) * run.rule.damage * Math.max(0.6, run.rule.fireRate);
+  return car + run.squad.soldiers * SQUAD.damagePerSecondEach;
+}
+
+/** How far from a target's middle the car must stay so that nothing touches. */
+function clearance(run: Run, halfWidth: number): number {
+  return halfWidth + Math.max(run.car.halfWidth, run.squad.radius * 0.85) + 14;
 }
 
 /** Picks a side per gate pair and a card, both by coin toss. */
@@ -79,12 +95,19 @@ function pacifistBot(rng: Rng): Bot {
 }
 
 const COMMIT_SECONDS = 0.75;
+/** The Mule needs longer to get anywhere. */
+const commitSeconds = (run: Run): number => Math.max(COMMIT_SECONDS, 700 / run.car.definition.steerSpeed);
+/** How long the Longhorn stays put before a merely better idea moves it. */
+const HOLD_MS = 1300;
 
 /** Weighs what its shots are worth on the pack, the crate and the gate, then commits in time. */
 function sensibleBot(rng: Rng): Bot {
-  const gunDps = (run: Run): number => {
-    const barrels = run.powers.tier('extra_barrel')?.barrels ?? 0;
-    return CAR_DPS * (1 + barrels / 2) + run.squad.count * 2.2;
+  /** Raiders still standing once a pack gets here. */
+  const leftOver = (run: Run, pack: Pack): number => {
+    const reach = Math.min(pack.z, run.car.definition.gun.range);
+    const shotDown = (gunDps(run) * Math.max(0, secondsAway(run, reach) - 0.6)) / pack.raiderHealth;
+    const left = Math.max(0, pack.count - shotDown);
+    return left <= run.car.definition.crushes ? 0 : left;
   };
 
   /** Soldiers gained by going for this gate, including what shots can still add. */
@@ -92,17 +115,25 @@ function sensibleBot(rng: Rng): Bot {
     const panel = pair[side];
     let worth = squadAfter(run, pair, side) - run.squad.count;
     if (panel.base.op === 'add' && run.gates.stopsBullets(panel)) {
-      const seconds = Math.max(0, secondsAway(run, pair.z) - 0.4) * 0.6;
+      const reach = Math.min(pair.z, run.car.definition.gun.range);
+      const seconds = Math.max(0, secondsAway(run, reach) - 0.4) * 0.6;
       const rate = run.powers.tier('gate_jammer')?.rate ?? 1;
       const points = (gunDps(run) * rate * seconds) / panel.costPerPoint;
       worth += Math.min(points, panel.cap - panel.base.amount);
     }
     const guard = run.packs.list.find((p) => p.z > 0 && Math.sign(p.x) === Math.sign(sideX(side)));
-    if (guard !== undefined && guard.z < pair.z + 100) {
-      const shotDown = (gunDps(run) * Math.max(0, secondsAway(run, guard.z) - 0.6)) / PACK.health;
-      worth -= Math.max(0, guard.count - shotDown) * 0.6;
-    }
+    if (guard !== undefined && guard.z < pair.z + 100) worth -= leftOver(run, guard) * 0.6;
     return worth;
+  };
+
+  const reach = ROAD_HALF_WIDTH - 40;
+  /** The nearer way round something, if there is room. */
+  const around = (x: number, from: number, clear: number): number => {
+    if (Math.abs(x - from) >= clear) return x;
+    const [left, right] = [from - clear, from + clear];
+    if (left < -reach) return right;
+    if (right > reach) return left;
+    return Math.abs(left - x) < Math.abs(right - x) ? left : right;
   };
 
   const dodge = (run: Run, x: number): number => {
@@ -110,43 +141,50 @@ function sensibleBot(rng: Rng): Bot {
     if (rammer === undefined) return x;
     const killable = rammer.health < gunDps(run) * (rammer.warnMs / 1000 + 0.5);
     if (killable && rammer.warnMs > 0) return rammer.x;
-    const clear = RAMMER.halfWidth + run.squad.radius;
-    if (Math.abs(x - rammer.x) >= clear) return x;
-    const left = rammer.x - clear;
-    const right = rammer.x + clear;
-    const reach = ROAD_HALF_WIDTH - 40;
-    if (left < -reach) return right;
-    if (right > reach) return left;
-    return Math.abs(left - x) < Math.abs(right - x) ? left : right;
+    return around(x, rammer.x, clearance(run, RAMMER.halfWidth));
   };
 
+  /** Where it wants to be, and whether waiting would cost something. */
+  const plan = (run: Run): { x: number; urgent: boolean } => {
+    const pair = nextGates(run);
+    const side: GateSide =
+      pair === undefined || gateWorth(run, pair, 'left') >= gateWorth(run, pair, 'right') ? 'left' : 'right';
+    if (pair !== undefined && secondsAway(run, pair.z) < commitSeconds(run)) return { x: sideX(side), urgent: true };
+
+    const dps = gunDps(run);
+    const crate = run.crates.list.find((c) => c.z > 60);
+    if (crate !== undefined) {
+      const left = secondsAway(run, crate.z) - 0.4;
+      const gateFirst = pair !== undefined && pair.z < crate.z;
+      if (!gateFirst && crate.health / dps < left + 0.3) return { x: crate.x, urgent: false };
+      // Can't finish it: get out of its way, but only once it is close.
+      if (left < 0.9 && !gateFirst) return { x: around(run.car.x, crate.x, clearance(run, CRATE.halfWidth)), urgent: true };
+    }
+    const threat = run.packs.list.find((p) => p.z > 60 && p.z < 800);
+    if (threat !== undefined && !run.squad.onFoot && threat.z < 420 && leftOver(run, threat) > 14) {
+      // Nobody stands between these raiders and the car.
+      return { x: around(run.car.x, threat.x, clearance(run, 110)), urgent: true };
+    }
+    const threatRate = threat !== undefined ? 1 / threat.raiderHealth : 0;
+    const gateRate =
+      pair !== undefined && run.gates.stopsBullets(pair[side])
+        ? (run.powers.tier('gate_jammer')?.rate ?? 1) / pair[side].costPerPoint
+        : 0;
+    if (threat !== undefined && threatRate > gateRate) return { x: dodge(run, threat.x), urgent: false };
+    const x = dodge(run, pair !== undefined ? sideX(side) : run.car.x);
+    return { x, urgent: run.rammers.list.length > 0 };
+  };
+
+  let held = { x: 0, sinceMs: 0 };
   return {
     steer(run) {
-      const pair = nextGates(run);
-      const side: GateSide =
-        pair === undefined || gateWorth(run, pair, 'left') >= gateWorth(run, pair, 'right')
-          ? 'left'
-          : 'right';
-      if (pair !== undefined && secondsAway(run, pair.z) < COMMIT_SECONDS) return sideX(side);
-
-      const dps = gunDps(run);
-      const crate = run.crates.list.find((c) => c.z > 60);
-      if (crate !== undefined) {
-        const left = secondsAway(run, crate.z) - 0.4;
-        const gateFirst = pair !== undefined && pair.z < crate.z;
-        if (!gateFirst && crate.health / dps < left + 0.3) return crate.x;
-        // Can't finish it: get out of its way, but only once it is close.
-        if (left < 0.9 && !gateFirst) return -crate.x;
-      }
-      const threat = run.packs.list.find((p) => p.z > 60 && p.z < 800);
-      const threatRate = threat !== undefined ? 1 / PACK.health : 0;
-      const gateRate =
-        pair !== undefined && run.gates.stopsBullets(pair[side])
-          ? (run.powers.tier('gate_jammer')?.rate ?? 1) / pair[side].costPerPoint
-          : 0;
-      if (threat !== undefined && threatRate > gateRate) return dodge(run, threat.x);
-      if (pair !== undefined) return dodge(run, sideX(side));
-      return dodge(run, run.car.x);
+      const next = plan(run);
+      const { rule } = run.car.definition;
+      if (rule.kind !== 'spin') return next.x;
+      const small = Math.abs(next.x - held.x) < rule.lane;
+      const early = run.timeMs - held.sinceMs < HOLD_MS;
+      if (!small && (next.urgent || !early)) held = { x: next.x, sinceMs: run.timeMs };
+      return clamp(held.x, -reach, reach);
     },
     pickCard(run) {
       const cards = run.cards!;

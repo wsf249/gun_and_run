@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { RunEvent } from '../../sim/run/events';
+import type { DamageSource, RunEvent } from '../../sim/run/events';
 import type { LookId } from '../../sim/modes/types';
 import type { Run } from '../../sim/run/Run';
 import { gateLabel, isGoodGate } from '../../sim/run/gateMath';
@@ -10,6 +10,8 @@ import { GateViews } from './GateViews';
 import { LOOKS } from './looks';
 import { ObstacleViews } from './ObstacleViews';
 import { PackViews } from './PackViews';
+import { PowerFlashes } from './PowerFlashes';
+import { PowerViews } from './PowerViews';
 import { COLORS } from './palette';
 import { Projection, lerp } from './Projection';
 import { RoadView } from './RoadView';
@@ -20,6 +22,10 @@ import { Weather } from './Weather';
 /** Freezes are only for big moments, and short enough not to feel like stutter. */
 const FREEZE_MS = { multiply: 90, bigPack: 60, vehicle: 80, crate: 110, barricade: 40, end: 160 } as const;
 const BIG_PACK = 25;
+/** Bullets whose hits spark. */
+const SPARKS: ReadonlySet<DamageSource> = new Set(['car', 'squad', 'extra_barrel', 'war_drums', 'side_guns', 'drone_wingman']);
+/** How much of a car rule's extra damage shows as bigger shots. */
+const SHOT_GROWTH = 0.45;
 
 type EventOf<T extends RunEvent['type']> = Extract<RunEvent, { type: T }>;
 
@@ -34,6 +40,8 @@ export class RunView {
   private readonly obstacles: ObstacleViews;
   private readonly bullets: BulletViews;
   private readonly squad: SquadView;
+  private readonly powers: PowerViews;
+  private readonly flashes: PowerFlashes;
   private timeMs = 0;
   private freezeMs = 0;
   /** Doubled soldiers split off the squad; added ones run in from the roadside. */
@@ -54,8 +62,11 @@ export class RunView {
     this.gates = new GateViews(scene, projection, run.gates);
     this.packs = new PackViews(scene, projection, this.effects, look.light);
     this.obstacles = new ObstacleViews(scene, projection, run.barricades, look.light);
-    this.bullets = new BulletViews(scene, projection, CAR_RIGS[run.car.definition.id].gun.shot);
-    this.squad = new SquadView(scene, projection, this.effects, run.squad, run.car, look.light);
+    const rig = CAR_RIGS[run.car.definition.id];
+    this.bullets = new BulletViews(scene, projection, this.effects, rig.gun.shot);
+    this.squad = new SquadView(scene, projection, this.effects, run, look.light);
+    this.powers = new PowerViews(scene, projection, run, rig, look.light);
+    this.flashes = new PowerFlashes(run, projection, this.effects, this.powers);
     this.update(0, 1);
   }
 
@@ -74,9 +85,11 @@ export class RunView {
     this.weather.update(dtMs, this.timeMs);
     this.gates.update(dtMs, alpha, run.car.x);
     this.obstacles.update(dtMs, this.timeMs, alpha, run.crates.list, run.rammers.list);
-    this.packs.update(dtMs, this.timeMs, alpha, run.packs.list);
-    this.bullets.update(run.guns.bullets, alpha);
+    this.packs.update(dtMs, alpha, run.packs.list);
+    this.bullets.update(run.guns.bullets, dtMs, alpha, 1 + (run.rule.damage - 1) * SHOT_GROWTH);
     this.squad.update(dtMs, this.timeMs, alpha, run);
+    this.powers.update(dtMs, this.timeMs, alpha, this.squad.carView);
+    this.flashes.update(dtMs);
     this.effects.update(dtMs);
   }
 
@@ -86,6 +99,7 @@ export class RunView {
 
   private play(event: RunEvent): void {
     const { effects } = this;
+    if (this.flashes.play(event)) return;
     switch (event.type) {
       case 'damage':
         return this.hit(event);
@@ -94,7 +108,8 @@ export class RunView {
       case 'gatePassed':
         return this.passGate(event);
       case 'soldiersGained':
-        return this.squad.joined(event.cause, this.passedMultiply);
+        this.squad.joined(event.cause, this.passedMultiply);
+        return this.flashes.brought(event);
       case 'soldiersLost':
         this.squad.lost(event.x, event.z);
         if (event.cause === 'rammer') effects.jolt(0.8);
@@ -141,23 +156,21 @@ export class RunView {
         this.squad.hurt();
         effects.jolt(0.55);
         return;
-      case 'teslaStrike': {
-        for (const point of event.points) {
-          const [x, y] = this.at(point.x, point.z);
-          effects.bolt(this.projection.x(this.run.car.x, 0), this.projection.carY - 40, x, y);
-          effects.glow(x, y, 70, 0xa5f3fc);
-        }
+      case 'packCrushed': {
+        const [x, y] = this.at(event.x, event.z);
+        effects.ring(x, y, 130, COLORS.playerLight, 240);
+        effects.burst(x, y, 10, COLORS.playerLight, 520, 0.6);
+        effects.jolt(0.6);
         return;
       }
-      case 'mortarFired': {
-        const [x, y] = this.at(event.x, event.z);
-        effects.lob(this.projection.x(this.run.car.x, 0), this.projection.carY, x, y, event.flightMs);
+      case 'closeCall': {
+        const [x, y] = this.at(this.run.car.x, 0);
+        effects.ring(x, y, 84 + event.level * 10, COLORS.player, 260);
         return;
       }
-      case 'explosion': {
-        const [x, y] = this.at(event.x, event.z);
-        effects.ring(x, y, event.radius, COLORS.playerLight, 260);
-        effects.explode(x, y, event.radius * (event.source === 'mortar_crew' ? 0.7 : 0.5));
+      case 'closeCallsLost': {
+        const [x, y] = this.at(this.run.car.x, 0);
+        effects.ring(x, y, 120, COLORS.bad, 320);
         return;
       }
       case 'chargeStarted':
@@ -186,6 +199,9 @@ export class RunView {
       case 'draftOpened':
       case 'cardPicked':
         return;
+      default:
+        // The rest belong to powers and were played above.
+        return;
     }
   }
 
@@ -201,8 +217,8 @@ export class RunView {
 
   private hit(event: EventOf<'damage'>): void {
     const [x, y] = this.at(event.x, event.z);
-    const bullet = event.source === 'car' || event.source === 'squad';
-    if (bullet) this.effects.spark(x, y, event.source === 'car');
+    this.flashes.hit(event);
+    if (SPARKS.has(event.source)) this.effects.spark(x, y, event.source === 'car');
     if (event.target === 'pack') {
       this.packs.hit(event.id, event.x);
     } else if (event.target !== 'gate') {

@@ -21,6 +21,8 @@ export interface CarRig {
     readonly recoil: number;
     /** One copy per barrel side by side, or a single weapon whose barrels only add flashes. */
     readonly perBarrel: boolean;
+    /** One flash for every shot, or a single one for the whole volley. */
+    readonly flashPerShot: boolean;
     readonly muzzleY: number;
     readonly flash: RunFrame;
     readonly shot: RunFrame;
@@ -45,7 +47,7 @@ export const CAR_RIGS = {
     body: 'rustbucketBody',
     shadow: 'rustbucketShadow',
     wheels: [...pair('rustbucketWheel', 33, -36, true), ...pair('rustbucketWheel', 34, 38, false)],
-    gun: { frames: ['rustbucketGun'], y: -44, recoil: 7, perBarrel: true, muzzleY: -78, flash: 'muzzle', shot: 'shotTwin' },
+    gun: { frames: ['rustbucketGun'], y: -44, recoil: 7, perBarrel: true, flashPerShot: true, muzzleY: -78, flash: 'muzzle', shot: 'shotTwin' },
     dust: { x: 34, y: 58 },
     engine: { x: 0, y: -34 },
     nose: 70,
@@ -55,7 +57,7 @@ export const CAR_RIGS = {
     body: 'skitterBody',
     shadow: 'skitterShadow',
     wheels: [...pair('skitterWheelFront', 36, -35, true), ...pair('skitterWheelRear', 40, 30, false)],
-    gun: { frames: ['skitterGun'], y: -39, recoil: 10, perBarrel: false, muzzleY: -73, flash: 'muzzleBlast', shot: 'shotPellet' },
+    gun: { frames: ['skitterGun'], y: -39, recoil: 10, perBarrel: false, flashPerShot: false, muzzleY: -73, flash: 'muzzleBlast', shot: 'shotPellet' },
     dust: { x: 40, y: 50 },
     engine: { x: 0, y: 42 },
     nose: 56,
@@ -69,7 +71,7 @@ export const CAR_RIGS = {
       ...pair('muleWheel', 45, 12, false),
       ...pair('muleWheel', 45, 50, false),
     ],
-    gun: { frames: ['mulePod'], y: 24, recoil: 6, perBarrel: false, muzzleY: -16, flash: 'muzzle', shot: 'rocket' },
+    gun: { frames: ['mulePod'], y: 24, recoil: 6, perBarrel: false, flashPerShot: true, muzzleY: -16, flash: 'muzzle', shot: 'rocket' },
     dust: { x: 45, y: 72 },
     engine: { x: 0, y: -56 },
     nose: 80,
@@ -79,7 +81,7 @@ export const CAR_RIGS = {
     body: 'longhornBody',
     shadow: 'longhornShadow',
     wheels: [...pair('longhornWheel', 35, -34, true), ...pair('longhornWheel', 35, 42, false)],
-    gun: { frames: ['longhornGun0', 'longhornGun1', 'longhornGun2'], y: 16, recoil: 3, perBarrel: false, muzzleY: -40, flash: 'muzzle', shot: 'shotMinigun' },
+    gun: { frames: ['longhornGun0', 'longhornGun1', 'longhornGun2'], y: 16, recoil: 3, perBarrel: false, flashPerShot: true, muzzleY: -40, flash: 'muzzle', shot: 'shotMinigun' },
     dust: { x: 35, y: 64 },
     engine: { x: 0, y: -42 },
     nose: 70,
@@ -89,7 +91,7 @@ export const CAR_RIGS = {
     body: 'nomadBody',
     shadow: 'nomadShadow',
     wheels: [...pair('nomadWheelFront', 28, -47, true), ...pair('nomadWheelRear', 34, 52, false)],
-    gun: { frames: ['nomadRail'], y: -44, recoil: 14, perBarrel: false, muzzleY: -98, flash: 'muzzleRail', shot: 'shotRail' },
+    gun: { frames: ['nomadRail'], y: -44, recoil: 14, perBarrel: false, flashPerShot: true, muzzleY: -98, flash: 'muzzleRail', shot: 'shotRail' },
     dust: { x: 34, y: 72 },
     engine: { x: 0, y: 66 },
     nose: 90,

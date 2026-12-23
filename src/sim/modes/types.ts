@@ -83,6 +83,8 @@ export interface ModeConfig {
   readonly packSize: Curve;
   /** Packs shrink for a squad that has fallen behind and grow a little for one far ahead. */
   readonly packLean: readonly [number, number];
+  /** Health of one raider. */
+  readonly raiderHealth: Curve;
   readonly crateHealth: Curve;
   readonly rammerHealth: Curve;
   readonly gates: GateTuning;

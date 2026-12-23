@@ -33,7 +33,7 @@ interface Look {
   readonly drag?: number;
   /** Extra scale half way through its life. */
   readonly arc?: number;
-  /** For bolts: a thin strip of this length at this angle. */
+  /** For lines: a thin strip of this length. */
   readonly length?: number;
   readonly angle?: number;
   readonly alpha?: number;
@@ -44,7 +44,10 @@ interface Look {
   readonly must?: boolean;
 }
 
-const BOLT_WIDTH = 7;
+/** A place on the screen. */
+export type Spot = readonly [x: number, y: number];
+
+const BOLT_WIDTH = 9;
 const EXPLOSION: readonly RunFrame[] = ['explosion0', 'explosion1', 'explosion2', 'explosion3', 'explosion4', 'explosion5'];
 /** Radius of the fireball as drawn. */
 const EXPLOSION_RADIUS = 58;
@@ -53,6 +56,7 @@ const SMOKE: readonly RunFrame[] = ['smoke0', 'smoke1', 'smoke2'];
 export const DEBRIS = {
   vehicle: ['debrisPlate', 'debrisBar', 'debrisGear', 'debrisTyre', 'debrisPlate'],
   crate: ['shardLarge', 'shardSmall', 'shardSmall', 'debrisBar'],
+  plate: ['debrisBar', 'plate', 'debrisGear'],
   barricade: ['debrisPlank', 'debrisPlate', 'debrisTyre', 'debrisPlank'],
 } as const satisfies Record<string, readonly RunFrame[]>;
 
@@ -199,16 +203,75 @@ export class Effects {
     }
   }
 
-  /** A shell that swells at the top of its arc and shrinks as it comes down. */
-  lob(fromX: number, fromY: number, toX: number, toY: number, flightMs: number): void {
-    this.emit('shell', fromX, fromY, {
+  /** One straight thin line: a shot too quick to follow. */
+  streak(fromX: number, fromY: number, toX: number, toY: number, color: number, lifeMs = 130): void {
+    this.emit('fill', (fromX + toX) / 2, (fromY + toY) / 2, {
+      color,
+      lifeMs,
+      fromScale: 1,
+      toScale: 1,
+      length: Math.hypot(toX - fromX, toY - fromY),
+      angle: Math.atan2(toY - fromY, toX - fromX),
+    });
+  }
+
+  /** A bar across the whole road that runs up it. */
+  wave(x: number, fromY: number, toY: number, width: number, color: number, lifeMs: number): void {
+    for (const lag of [0, 26, 60]) {
+      this.emit('fill', x, fromY + lag, {
+        color,
+        vy: ((toY - fromY) * 1000) / lifeMs,
+        lifeMs,
+        fromScale: 1,
+        toScale: 1,
+        length: width,
+        alpha: 0.75 - lag / 100,
+        must: true,
+      });
+    }
+  }
+
+  /** A small sign that pops up and rises: a skull, a cross, a crosshair. */
+  mark(frame: RunFrame, x: number, y: number, size: number, lifeMs: number, risePx = 0, color = 0xffffff, angle = 0): void {
+    this.emit(frame, x, y, {
+      color,
+      vy: (-risePx * 1000) / lifeMs,
+      lifeMs,
+      fromScale: size,
+      toScale: size * 0.8,
+      angle,
+      must: true,
+    });
+  }
+
+  /** Something picked up on the road that flies to the car. */
+  fetch(frame: RunFrame, fromX: number, fromY: number, toX: number, toY: number): void {
+    const lifeMs = 380;
+    this.emit(frame, fromX, fromY, {
+      color: 0xffffff,
+      vx: ((toX - fromX) * 1000) / lifeMs,
+      vy: ((toY - fromY) * 1000) / lifeMs,
+      spin: 0.02,
+      lifeMs,
+      fromScale: 1.35,
+      toScale: 0.9,
+    });
+  }
+
+  /** Something thrown: it swells at the top of its arc, shrinks as it comes down, and tumbles if it spins. */
+  lob(frame: RunFrame, size: number, spin: number, from: Spot, to: Spot, flightMs: number): void {
+    const [fromX, fromY] = from;
+    const [toX, toY] = to;
+    this.emit(frame, fromX, fromY, {
       color: 0xffffff,
       vx: ((toX - fromX) * 1000) / flightMs,
       vy: ((toY - fromY) * 1000) / flightMs,
       lifeMs: flightMs,
-      fromScale: 0.75,
-      toScale: 0.75,
-      arc: 0.9,
+      spin,
+      fromScale: size,
+      toScale: size,
+      arc: size * 1.2,
+      must: true,
     });
   }
 

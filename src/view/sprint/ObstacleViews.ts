@@ -4,6 +4,7 @@ import { ROAD_HALF_WIDTH, SIGHT } from '../../sim/geometry';
 import type { Barricade, Barricades } from '../../sim/run/Barricades';
 import type { Crate } from '../../sim/run/Crates';
 import type { Rammer } from '../../sim/run/Rammers';
+import type { Status } from '../../sim/run/Targets';
 import { ART_SCALE, type RunFrame } from './art';
 import type { Light } from './looks';
 import { COLORS, DEPTH } from './palette';
@@ -17,6 +18,7 @@ import {
   castShadow,
   hiddenPool,
   setDigits,
+  tintBy,
   type Digits,
   type Sprite,
 } from './sprites';
@@ -34,9 +36,11 @@ class Parts {
   destroy(): void {
     for (const part of this.parts) part.destroy();
   }
-  tint(dtMs: number): number {
+  /** Flashes `body` when hit and chills it while stunned or slowed. */
+  tint(dtMs: number, body: Sprite, { stunnedMs, slowMs }: Status): void {
     this.flashMs = Math.max(0, this.flashMs - dtMs);
-    return this.flashMs > 0 ? 0xffd9d0 : COLORS.white;
+    const hit = this.flashMs > 0;
+    tintBy(body, !hit && (stunnedMs > 0 || slowMs > 0), hit ? 0xffd9d0 : COLORS.white);
   }
 }
 
@@ -174,8 +178,8 @@ export class ObstacleViews {
     view.body
       .setFrame(CRATE_FRAMES[crate.stage]!)
       .setPosition(x, y)
-      .setScale(ART_SCALE * scale * (hit ? 1.05 : 1))
-      .setTint(view.tint(dtMs));
+      .setScale(ART_SCALE * scale * (hit ? 1.05 : 1));
+    view.tint(dtMs, view.body, crate.status);
     setDigits(view.label, String(Math.ceil(crate.health)));
     view.label.setPosition(x, y).setScale(scale);
   }
@@ -184,7 +188,7 @@ export class ObstacleViews {
     const { dtMs, timeMs, alpha } = this.frame;
     const z = lerp(rammer.prevZ, rammer.z, alpha);
     const scale = this.projection.scale(z);
-    const warning = !rammer.hasHit && z > 0;
+    const warning = !rammer.hasHit && z > 0 && rammer.status.disarmedMs <= 0;
     const pulse = 0.5 + 0.5 * Math.sin(timeMs * 0.018);
 
     const near = this.projection.nearestZ;
@@ -208,7 +212,8 @@ export class ObstacleViews {
     const rig = ENEMY_RIGS.rammer;
     castShadow(view.shadow, x, y, this.light, scale * rig.shadow.x, scale * rig.shadow.y);
     view.beams.setVisible(this.light.headlights).setPosition(x, y + rig.nose * scale).setScale(BEAM_SCALE * scale);
-    view.body.setPosition(x, y).setScale(ART_SCALE * scale).setTint(view.tint(dtMs));
+    view.body.setPosition(x, y).setScale(ART_SCALE * scale);
+    view.tint(dtMs, view.body, rammer.status);
     const left = rammer.health / rammer.maxHealth;
     view.barBack.setPosition(x, y - 84 * scale).setDisplaySize(BAR_WIDTH + 6, 14);
     view.bar
@@ -221,13 +226,12 @@ export class ObstacleViews {
     const z = lerp(line.prevZ, line.z, alpha);
     const scale = this.projection.scale(z);
     const y = this.projection.y(z);
-    const tint = view.tint(dtMs);
     const step = (ROAD_HALF_WIDTH * 2) / PIECES;
     view.pieces.forEach((piece, i) => {
       piece
         .setPosition(this.projection.x(-ROAD_HALF_WIDTH + step * (i + 0.5), z), y + (i % 2) * 5)
-        .setScale(ART_SCALE * scale)
-        .setTint(tint);
+        .setScale(ART_SCALE * scale);
+      view.tint(i === 0 ? dtMs : 0, piece, line.status);
     });
     setDigits(view.label, String(this.barricades.costOf(line)));
     view.label.setPosition(this.projection.x(0, z), y).setScale(scale);

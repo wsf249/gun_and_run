@@ -3,7 +3,7 @@ import { slotOffset, type Point } from '../../sim/geometry';
 import { ART_SCALE, type RunFrame } from './art';
 import type { Light } from './looks';
 import type { Projection } from './Projection';
-import { castShadow, type Sprite } from './sprites';
+import { castShadow, tintBy, type Sprite } from './sprites';
 
 /** Everything here is cosmetic: the sim only knows how many runners there are and where. */
 interface Runner {
@@ -56,6 +56,7 @@ export type FallListener = (x: number, z: number, frame: RunFrame) => void;
 export class Crowd {
   private runners: Runner[] = [];
   private readonly spare: Runner[] = [];
+  private chilled = false;
 
   constructor(
     private readonly pool: ObjectPool<Sprite>,
@@ -80,7 +81,7 @@ export class Crowd {
       runner.sprite = sprite;
       runner.shadow = shadow;
       runner.cycle = cycle;
-      sprite.setVisible(true).setAlpha(1).setTint(0xffffff);
+      tintBy(sprite.setVisible(true).setAlpha(1), this.chilled);
       runner.slot = slot;
       runner.x = centerX + place.x;
       runner.z = place.z;
@@ -135,6 +136,13 @@ export class Crowd {
     this.spare.push(runner);
   }
 
+  /** For a crowd that is stunned or slowed. */
+  setChilled(on: boolean): void {
+    if (on === this.chilled) return;
+    this.chilled = on;
+    for (const r of this.runners) tintBy(r.sprite, on);
+  }
+
   update(dtMs: number, timeMs: number, centerX: number, centerZ: number, running: boolean): void {
     const dt = Math.min(dtMs, 34) / 1000;
     const { projection, style } = this;
@@ -174,7 +182,7 @@ export class Crowd {
       .setFrame(r.cycle[Math.floor(stride * r.cycle.length)]!, false, false);
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
-      r.sprite.setTint(r.flashMs > 0 ? 0x86efac : 0xffffff);
+      tintBy(r.sprite, this.chilled, r.flashMs > 0 ? 0x86efac : 0xffffff);
     }
   }
 }

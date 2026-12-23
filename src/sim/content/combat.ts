@@ -15,7 +15,6 @@ export const SQUAD = {
 export const OVERDRIVE = { msPerSoldier: 130, maxMs: 6000, fireRate: 1.6 } as const;
 
 export const PACK = {
-  health: 22,
   /** How much faster than the road they close in. */
   runSpeed: 45,
   /** Sideways chase once they are close; steer hard and a pack can still be dodged. */
@@ -54,3 +53,11 @@ export const CRATE = {
 export const GATE = {
   chargeHalfLength: 12,
 } as const;
+
+/** A blast hits more of a big crowd: up to twice its damage on a pack of `fullCrowd`. */
+export const BLAST = { fullCrowd: 40 } as const;
+
+export const CRIT_DAMAGE = 2;
+
+/** Seconds of burning are counted in ticks, so fires don't report damage sixty times a second. */
+export const BURN_TICK_MS = 200;

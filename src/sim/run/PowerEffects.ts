@@ -1,120 +1,163 @@
-import { MORTAR_FLIGHT_MS } from '../content/powers';
-import { SIM_STEP_MS } from '../FixedStep';
-import { GUN_RANGE, type Point } from '../geometry';
-import type { Combat, Foe } from './Combat';
-import type { PowerBook } from './PowerBook';
-import type { RunContext } from './RunContext';
+import { SALVAGE, type PowerId } from '../content/powers';
+import type { Hit } from './Combat';
+import type { Guard } from './Guard';
+import type { Bullet } from './Guns';
+import type { ActivePower, PowerWorld } from './powers/ActivePower';
+import { FirePatches } from './powers/FirePatches';
+import { Molotovs, MortarCrew } from './powers/lobs';
+import { Mines } from './powers/Mines';
+import { NitroLance } from './powers/NitroLance';
+import { OilFire } from './powers/OilFire';
+import { SawBlades } from './powers/SawBlades';
+import { EmpPulse, Sharpshooters, TeslaCoil } from './powers/strikes';
+import { DroneWingman, SideGuns } from './powers/turrets';
+import type { Felled } from './RunContext';
 import type { Soldiers } from './Soldiers';
 
-const SPLIT_SHELL_SPREAD = 90;
-/** After finding nothing to aim at, look again this soon rather than waiting a full turn. */
-const RETRY_MS = 120;
-
-interface Shell extends Point {
-  landsAtMs: number;
-}
-
-/** Powers that act by themselves. Those that only change a number are read where it is used. */
+/**
+ * Everything powers do besides changing a number. Powers with a life of their own are classes in
+ * `powers/`; the ones that only answer a kill, a hit or a loss are the short methods here.
+ */
 export class PowerEffects {
+  readonly fires: FirePatches;
+  readonly mines: Mines;
+  readonly lance: NitroLance;
+  readonly blades: SawBlades;
+  readonly sideGuns: SideGuns;
+  readonly drone: DroneWingman;
+  private readonly oil: OilFire;
+  private readonly active: readonly ActivePower[];
   private killCarry = 0;
-  private teslaWaitMs = 0;
-  private mortarWaitMs = 0;
-  private readonly shells: Shell[] = [];
+  /** Health the salvage crew may still hand out right now. */
+  private salvageBudget = 0;
 
   constructor(
-    private readonly ctx: RunContext,
-    private readonly powers: PowerBook,
-    private readonly combat: Combat,
+    private readonly world: PowerWorld,
     private readonly soldiers: Soldiers,
-  ) {}
+    private readonly guard: Guard,
+  ) {
+    this.fires = new FirePatches(world);
+    this.mines = new Mines(world);
+    this.lance = new NitroLance(world);
+    this.blades = new SawBlades(world);
+    this.sideGuns = new SideGuns(world);
+    this.drone = new DroneWingman(world);
+    this.oil = new OilFire(world, this.fires);
+    this.active = [
+      this.mines,
+      this.lance,
+      this.blades,
+      this.sideGuns,
+      this.drone,
+      this.oil,
+      new TeslaCoil(world),
+      new EmpPulse(world),
+      new Sharpshooters(world),
+      new MortarCrew(world),
+      new Molotovs(world, this.fires),
+    ];
+    world.ctx.onFelled((felled) => {
+      this.recruit(felled);
+      this.salvage(felled);
+    });
+    world.guns.onCarHit((hit, bullet) => this.carHit(hit, bullet));
+    soldiers.onFallen((count, x, z) => this.lastStand(count, x, z));
+    guard.onPlateBroken(() => this.shrapnel());
+  }
 
-  onKills(count: number): void {
-    const recruiter = this.powers.tier('recruiter');
+  step(dtMs: number, roadSpeed: number): void {
+    const salvage = this.world.powers.tier('salvage_crew');
+    if (salvage !== null) {
+      const earned = this.salvageBudget + (salvage.perSecond * dtMs) / 1000;
+      this.salvageBudget = Math.min(salvage.perSecond, earned);
+    }
+    for (const power of this.active) power.step(dtMs, roadSpeed);
+    this.fires.step(dtMs, roadSpeed);
+  }
+
+  /** 0–1 for the ring round a power's icon; 1 is ready, or simply always on. */
+  chargeOf(id: PowerId): number {
+    const { powers } = this.world;
+    if (id === 'plating') {
+      const plating = powers.tier(id);
+      return plating === null || this.guard.plates > 0 ? 1 : 1 - this.guard.plateMs / plating.rechargeMs;
+    }
+    if (id === 'drone_wingman') {
+      const everyMs = powers.tier(id)?.blockEveryMs ?? 0;
+      return everyMs === 0 ? 1 : 1 - this.guard.droneMs / everyMs;
+    }
+    if (id === 'recruiter') return this.killCarry / (powers.tier(id)?.kills ?? 1);
+    return this.active.find((power) => power.id === id)?.charge ?? 1;
+  }
+
+  private recruit({ rank, count }: Felled): void {
+    const recruiter = this.world.powers.tier('recruiter');
     if (recruiter === null) return;
-    this.killCarry += count;
-    const recruits = Math.floor(this.killCarry / recruiter.kills);
-    this.killCarry -= recruits * recruiter.kills;
-    this.soldiers.gain(recruits, 'recruiter');
-  }
-
-  onVehicleDestroyed(): void {
-    this.soldiers.gain(this.powers.tier('recruiter')?.eliteBonus ?? 0, 'recruiter');
-  }
-
-  onFallen(count: number, x: number, z: number): void {
-    const stand = this.powers.tier('last_stand');
-    if (stand === null) return;
-    this.combat.blast({ x, z }, stand.radius, stand.damage * count, 'last_stand', stand.slowMs);
-    this.ctx.emit({ type: 'explosion', x, z, radius: stand.radius, source: 'last_stand' });
-  }
-
-  step(dtMs: number): void {
-    this.stepTesla(dtMs);
-    this.stepMortar(dtMs);
-    while (this.shells.length > 0 && this.shells[0]!.landsAtMs <= this.ctx.clock.nowMs) {
-      this.land(this.shells.shift()!);
+    if (rank === 'raiders') {
+      this.killCarry += count;
+      const recruits = Math.floor(this.killCarry / recruiter.kills);
+      this.killCarry -= recruits * recruiter.kills;
+      this.soldiers.gain(recruits, 'recruiter');
+    } else if (rank === 'vehicle') {
+      this.soldiers.gain(recruiter.vehicleBonus, 'recruiter');
+    } else if (rank === 'elite' || rank === 'boss') {
+      this.soldiers.gain(recruiter.eliteBonus, 'recruiter');
     }
   }
 
-  private stepTesla(dtMs: number): void {
-    const tesla = this.powers.tier('tesla_coil');
-    if (tesla === null) return;
-    this.teslaWaitMs -= dtMs;
-    if (this.teslaWaitMs > 0) return;
-    const foes = this.combat.foesWithin(GUN_RANGE);
-    const line = this.combat.barricades.list[0];
-    this.teslaWaitMs = tesla.everyMs;
-    if (foes.length > 0) {
-      const struck = foes.slice(0, tesla.targets);
-      // With fewer foes than bolts the rest strike the same ones again.
-      for (let i = 0; i < tesla.targets; i++) {
-        this.combat.strike(struck[i % struck.length]!, tesla.damage, 'tesla_coil', tesla.stunMs);
-      }
-      this.ctx.emit({ type: 'teslaStrike', points: struck.map(({ body }) => ({ x: body.x, z: body.z })) });
-    } else if (line !== undefined && line.z < GUN_RANGE) {
-      this.combat.barricades.damage(line, tesla.damage * tesla.targets, 'tesla_coil');
-      this.ctx.emit({ type: 'teslaStrike', points: [{ x: 0, z: line.z }] });
-    } else {
-      this.teslaWaitMs = RETRY_MS;
-    }
+  private salvage({ rank, count, x, z }: Felled): void {
+    const salvage = this.world.powers.tier('salvage_crew');
+    if (salvage === null || rank === 'object' || rank === 'missile') return;
+    const kills = rank === 'raiders' ? count : SALVAGE.killsPerVehicle;
+    const repair = Math.min(this.salvageBudget, kills * salvage.perKill);
+    this.salvageBudget -= repair;
+    const { car, ctx } = this.world;
+    const before = car.health + car.shield;
+    const spare = car.repair(repair);
+    car.shield = Math.max(car.shield, Math.min(salvage.shield, car.shield + spare));
+    const amount = car.health + car.shield - before;
+    if (amount > 0) ctx.emit({ type: 'salvaged', x, z, amount });
   }
 
-  private stepMortar(dtMs: number): void {
-    const mortar = this.powers.tier('mortar_crew');
-    if (mortar === null) return;
-    this.mortarWaitMs -= dtMs;
-    if (this.mortarWaitMs > 0) return;
-    const target = this.mortarTarget();
-    if (target === null) {
-      this.mortarWaitMs = RETRY_MS;
-      return;
-    }
-    this.mortarWaitMs = mortar.everyMs;
-    for (let i = 0; i < mortar.shells; i++) {
-      const x = target.x + (i - (mortar.shells - 1) / 2) * SPLIT_SHELL_SPREAD;
-      this.shells.push({ x, z: target.z, landsAtMs: this.ctx.clock.nowMs + MORTAR_FLIGHT_MS });
-      this.ctx.emit({ type: 'mortarFired', x, z: target.z, flightMs: MORTAR_FLIGHT_MS });
-    }
+  private lastStand(count: number, x: number, z: number): void {
+    const stand = this.world.powers.tier('last_stand');
+    if (stand !== null) this.world.combat.blast({ x, z }, stand.radius, stand.damage * count, 'last_stand', stand);
   }
 
-  /** The biggest crowd, led by how far it will have come when the shell lands. */
-  private mortarTarget(): Point | null {
-    const weight = (foe: Foe): number => (foe.kind === 'pack' ? foe.body.count : 6);
-    const foes = this.combat.foesWithin(GUN_RANGE);
-    const lead = (body: { z: number; prevZ: number }): number =>
-      Math.max(0, body.z + ((body.z - body.prevZ) * MORTAR_FLIGHT_MS) / SIM_STEP_MS);
-    if (foes.length > 0) {
-      const { body } = foes.reduce((a, b) => (weight(b) > weight(a) ? b : a));
-      return { x: body.x, z: lead(body) };
-    }
-    const line = this.combat.barricades.list[0];
-    return line !== undefined && line.z < GUN_RANGE ? { x: 0, z: lead(line) } : null;
+  private shrapnel(): void {
+    const plating = this.world.powers.tier('plating');
+    if (plating === null || plating.shrapnel === 0) return;
+    this.world.combat.blast({ x: this.world.car.x, z: 0 }, plating.radius, plating.shrapnel, 'plating');
   }
 
-  private land(shell: Shell): void {
-    const mortar = this.powers.tier('mortar_crew');
-    if (mortar === null) return;
-    this.combat.blast(shell, mortar.radius, mortar.damage, 'mortar_crew');
-    this.ctx.emit({ type: 'explosion', x: shell.x, z: shell.z, radius: mortar.radius, source: 'mortar_crew' });
+  private carHit(hit: Hit, bullet: Readonly<Bullet>): void {
+    if (!('foe' in hit)) return;
+    this.oil.onCarHit({ x: bullet.x, z: hit.z });
+    this.ricochet(hit, bullet);
+  }
+
+  /** Jumps to the nearest other enemy; within a pack, to the next raider. */
+  private ricochet(hit: Extract<Hit, { foe: unknown }>, bullet: Readonly<Bullet>): void {
+    const { powers, combat, ctx } = this.world;
+    const bounce = powers.tier('ricochet');
+    if (bounce === null) return;
+    let from = { x: bullet.x, z: hit.z };
+    const visited = [hit.foe.body];
+    for (let i = 0; i < bounce.bounces; i++) {
+      const others = combat.foesWithin(from.z + bounce.reach).filter(({ body }) => !visited.includes(body));
+      const next = others.find(({ body, group }) => group.gapTo(body, from) < bounce.reach);
+      const { foe } = hit;
+      const inPack = next === undefined && foe.group.rankOf(foe.body) === 'raiders' && foe.body.health > 0;
+      const target = next ?? (inPack ? foe : null);
+      if (target === null) return;
+      visited.push(target.body);
+      // Inside one pack, bounce from one edge of it to the other.
+      const aside = inPack ? (i % 2 === 0 ? -1 : 1) * Math.sign(from.x - foe.body.x || 1) * IN_PACK_HOP : 0;
+      const to = { x: target.body.x + aside, z: target.body.z };
+      ctx.emit({ type: 'streak', from, to, source: 'ricochet' });
+      combat.hit(target, bullet.damage * bounce.share, 'ricochet', to.x, to.z);
+      from = to;
+    }
   }
 }
+const IN_PACK_HOP = 34;

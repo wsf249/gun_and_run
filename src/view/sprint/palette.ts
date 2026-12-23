@@ -15,6 +15,10 @@ export const COLORS = {
   powerLight: 0xddd6fe,
   white: 0xffffff,
   ink: 0x14161a,
+  /** Lightning, pulses and whatever they slow: your side's teal at its brightest. */
+  spark: 0xa5f3fc,
+  /** Added to whatever is stunned or slowed. */
+  chill: 0x0c3a4e,
 } as const;
 
 /** The same ink as `COLORS.ink`, for canvas painting. */
@@ -30,14 +34,21 @@ export const DEPTH = {
   dust: 8,
   shadows: 9,
   barricade: 10,
+  fires: 11,
   gate: 12,
+  lance: 13,
   bullets: 14,
   crate: 16,
   vehicle: 17,
   raiders: 18,
+  /** Turning just outside the squad, over the raiders they cut. */
+  blades: 19,
   car: 20,
   squad: 21,
   squadAhead: 18.5,
+  /** Plates, shields and other gear that must show over the squad. */
+  gear: 22,
+  drone: 23,
   effects: 24,
   weather: 25,
   labels: 26,

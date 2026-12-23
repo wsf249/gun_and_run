@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
-import { POWERS } from '../../sim/content/powers';
 import type { Run } from '../../sim/run/Run';
 import { UI_FONT, onTap } from '../../game/ui/UiLayer';
 import { LOGICAL_WIDTH, getLayout } from '../layout';
 import { COLORS, DEPTH } from './palette';
+import { PowerIcons } from './PowerIcons';
 import { Projection } from './Projection';
 import { addFill, type Sprite } from './sprites';
 
@@ -15,7 +15,7 @@ const BAR_LENGTH = BAR_RIGHT - BAR_LEFT;
 export class SprintHud {
   private readonly fill: Sprite;
   private readonly clock: Phaser.GameObjects.Text;
-  private readonly slots: Phaser.GameObjects.Text;
+  private readonly icons: PowerIcons;
   private readonly banner: Phaser.GameObjects.Text;
   private readonly pauseParts: readonly Phaser.GameObjects.GameObject[];
   private readonly all: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform)[] = [];
@@ -23,7 +23,6 @@ export class SprintHud {
   private bannerMs = 0;
   private readonly hint: Phaser.GameObjects.Text;
   private hintMs = 0;
-  private shownSlots = '';
 
   constructor(
     scene: Phaser.Scene,
@@ -54,7 +53,7 @@ export class SprintHud {
       if (hasCrate) this.all.push(bar(this.barX(beat.atMs), 16, 16, COLORS.power).setAngle(45));
     }
     this.clock = text(BAR_LEFT - 56, 34, 30, '#ffffff');
-    this.slots = text(LOGICAL_WIDTH / 2, 70, 22, '#ddd6fe');
+    this.icons = new PowerIcons(scene, run);
     this.banner = text(LOGICAL_WIDTH / 2, new Projection().carY + 290, 60, '#ffffff').setVisible(false);
     this.hint = text(LOGICAL_WIDTH / 2, getLayout().height - getLayout().safe.bottom - 70, 38, '#ffffff');
 
@@ -68,7 +67,7 @@ export class SprintHud {
       addFill(scene, COLORS.white, DEPTH.hud).setPosition(LOGICAL_WIDTH - 50 + dx, 44).setDisplaySize(9, 34).setScrollFactor(0),
     );
     this.pauseParts = [button, ...stripes];
-    this.all.push(this.clock, this.slots, button, ...stripes);
+    this.all.push(this.clock, button, ...stripes);
     this.applyLayout();
   }
 
@@ -77,6 +76,7 @@ export class SprintHud {
     const { safe } = getLayout();
     for (const part of this.all) part.y += safe.top - this.placedAt;
     this.placedAt = safe.top;
+    this.icons.setTop(safe.top);
   }
 
   setPauseVisible(on: boolean): void {
@@ -102,17 +102,13 @@ export class SprintHud {
       this.hintMs -= dtMs;
       this.hint.setAlpha(Math.max(0, Math.min(1, this.hintMs / 400)));
     }
-    const { timeMs, mode, powers } = this.run;
+    const { timeMs, mode } = this.run;
     const total = mode.finale.atMs;
     const share = Math.min(1, timeMs / total);
     this.fill.setDisplaySize(Math.max(1, BAR_LENGTH * share), 10);
-    setText(this.clock, timeMs >= total ? '' : String(Math.ceil((total - timeMs) / 1000)));
+    setText(this.clock, timeMs >= total ? '' : clockText(Math.ceil((total - timeMs) / 1000)));
 
-    const slots = powers.owned.map((id) => `${POWERS[id].displayName} ${powers.level(id)}`).join('   ');
-    if (slots !== this.shownSlots) {
-      this.shownSlots = slots;
-      this.slots.setText(slots);
-    }
+    this.icons.update();
     if (this.bannerMs > 0) {
       this.bannerMs -= dtMs;
       this.banner.setAlpha(Math.min(1, this.bannerMs / 250)).setVisible(this.bannerMs > 0);
@@ -126,4 +122,9 @@ export class SprintHud {
 
 function setText(label: Phaser.GameObjects.Text, text: string): void {
   if (label.text !== text) label.setText(text);
+}
+
+/** Seconds alone when there is less than a minute to go. */
+function clockText(seconds: number): string {
+  return seconds < 100 ? String(seconds) : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }

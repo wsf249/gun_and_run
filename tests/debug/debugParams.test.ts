@@ -18,6 +18,8 @@ describe('debug links', () => {
         ['thorns', 1],
       ]),
       sprintPowers: new Map(),
+      car: null,
+      slots: null,
       squad: null,
       godMode: true,
       look: 'dusk',
@@ -36,6 +38,11 @@ describe('debug links', () => {
     expect(p.powers.size).toBe(0);
   });
 
+  it('reads practice links with a car and more slots', () => {
+    const p = parseDebugParams('?play=practice&car=nomad&slots=5&squad=80');
+    expect(p).toMatchObject({ skipTo: 'practice', car: 'nomad', slots: 5, squad: 80 });
+  });
+
   it('ignores anything invalid', () => {
     const none = parseDebugParams('');
     expect(
@@ -44,14 +51,14 @@ describe('debug links', () => {
           '&powers=lightning:9,lightning:x,lightning:0,thorns:1.5,constructor:1,:,thorns:1:2',
       ),
     ).toEqual(none);
-    for (const bad of ['t=301', 'squad=61', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x', 'look=noon', 'gallery=yes']) {
+    for (const bad of ['t=301', 'squad=81', 'car=tank', 'car=toString', 'slots=0', 'slots=6', 'slots=x', 'squad=-1', 'squad=x', 'play=other', 'powers=tesla_coil:4', 't=1e9', 't=-5', 't=NaN', 'seed=1.5', 'seed=99999999999', 'seed=x', 'look=noon', 'gallery=yes']) {
       expect(parseDebugParams(`?${bad}`)).toEqual(none);
     }
   });
 
   it('only a head start, powers or god mode count as assisted', () => {
     const assisted = (q: string): boolean => isAssistedRun(parseDebugParams(q));
-    expect(['?t=5', '?powers=thorns', '?powers=recruiter', '?squad=9', '?god=1'].every(assisted)).toBe(true);
+    expect(['?t=5', '?powers=thorns', '?powers=recruiter', '?squad=9', '?god=1', '?car=mule', '?slots=5', '?play=practice'].every(assisted)).toBe(true);
     expect(['', '?play=1&seed=3&char=ranger&debug=1', '?play=sprint&seed=3&look=night'].some(assisted)).toBe(false);
   });
 });

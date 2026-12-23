@@ -1,7 +1,11 @@
 import { OVERDRIVE } from '../content/combat';
 import { SQUAD_CORE_SLOTS, crowdRadius } from '../geometry';
 
-/** The squad is one whole number between 0 and the cap; everything else follows from it. */
+/**
+ * One whole number between 0 and the cap; everything else follows from it. For most cars it is
+ * soldiers. For a car that rides alone it counts the cells loaded in its gun: gates and barricades
+ * work the same, but nobody stands on the road to fire or to stop a raider.
+ */
 export class Squad {
   private size: number;
   private best: number;
@@ -10,6 +14,7 @@ export class Squad {
   constructor(
     start: number,
     readonly cap: number,
+    readonly onFoot: boolean,
   ) {
     this.size = Math.min(cap, Math.max(0, Math.floor(start)));
     this.best = this.size;
@@ -17,6 +22,11 @@ export class Squad {
 
   get count(): number {
     return this.size;
+  }
+
+  /** Those who can fire, block and fall. */
+  get soldiers(): number {
+    return this.onFoot ? this.size : 0;
   }
 
   get peak(): number {
@@ -33,7 +43,7 @@ export class Squad {
 
   /** Distance from the car to the edge of the crowd: more soldiers, wider squad. */
   get radius(): number {
-    return crowdRadius(this.size, SQUAD_CORE_SLOTS);
+    return crowdRadius(this.soldiers, SQUAD_CORE_SLOTS);
   }
 
   /** Returns how many did not fit under the cap. */

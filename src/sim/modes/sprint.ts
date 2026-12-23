@@ -37,10 +37,11 @@ export const SPRINT: ModeConfig = {
     [55_200, 40],
   ],
   packLean: [0.5, 1.45],
+  raiderHealth: [[0, 22]],
   crateHealth: [
     [12_000, 300],
-    [28_000, 460],
-    [43_000, 580],
+    [28_000, 400],
+    [43_000, 500],
   ],
   rammerHealth: [
     [15_000, 230],

@@ -1,8 +1,9 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { ObjectPool } from '../../util/ObjectPool';
-import { ART_SCALE, textureFor, type ArtFrame } from './art';
+import { ART_SCALE, textureFor, type ArtFrame, type RunFrame } from './art';
 import { DIGITS } from './digits';
 import type { Light } from './looks';
+import { COLORS } from './palette';
 
 export type Sprite = Phaser.GameObjects.Image;
 export type Digits = Phaser.GameObjects.BitmapText;
@@ -22,6 +23,12 @@ export function castShadow(shadow: Sprite, x: number, y: number, light: Light, s
     .setAlpha(light.alpha);
 }
 
+/** Colours a drawing as usual, or with a cold light while it is stunned or slowed. */
+export function tintBy(sprite: Sprite, chilled: boolean, tint: number = COLORS.white): void {
+  const { ADD, MULTIPLY } = Phaser.TintModes;
+  sprite.setTint(chilled ? COLORS.chill : tint).setTintMode(chilled ? ADD : MULTIPLY);
+}
+
 /** A plain rectangle cut from the run sheet, so it batches with everything else. */
 export function addFill(scene: Phaser.Scene, color: number, depth: number): Sprite {
   return addArt(scene, 'fill', depth).setTint(color);
@@ -34,6 +41,32 @@ export function addDigits(scene: Phaser.Scene, size: number, depth: number): Dig
 /** Changing a bitmap text rebuilds it, so skip that when nothing changed. */
 export function setDigits(label: Digits, text: string): void {
   if (label.text !== text) label.setText(text);
+}
+
+/** Any number of one kind of sprite, set out anew every frame: `start`, `next` for each, `finish`. */
+export class Stamps {
+  private readonly sprites: Sprite[] = [];
+  private used = 0;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly frame: RunFrame,
+    private readonly depth: number,
+  ) {}
+
+  start(): void {
+    this.used = 0;
+  }
+
+  next(): Sprite {
+    const sprite = (this.sprites[this.used] ??= addArt(this.scene, this.frame, this.depth));
+    this.used += 1;
+    return sprite.setVisible(true);
+  }
+
+  finish(): void {
+    for (let i = this.used; i < this.sprites.length; i++) this.sprites[i]!.setVisible(false);
+  }
 }
 
 /** Pool for anything that can be shown and hidden as a whole. */

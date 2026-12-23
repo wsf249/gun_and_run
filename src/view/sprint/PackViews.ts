@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { PACK_CORE_SLOTS, ROAD_HALF_WIDTH } from '../../sim/geometry';
 import type { Pack } from '../../sim/run/Packs';
+import { slowFactor } from '../../sim/run/Targets';
 import type { RunFrame } from './art';
 import { Crowd, type RunCycle } from './Crowd';
 import type { Effects } from './Effects';
@@ -22,6 +23,7 @@ interface PackView {
   readonly label: Digits;
   z: number;
   pulseMs: number;
+  strideMs: number;
   /** Where the last shot landed, so raiders fall at that side. */
   hitX: number;
   hitZ: number;
@@ -30,7 +32,7 @@ interface PackView {
 export class PackViews {
   private readonly views: KeyedViews<Pack, PackView>;
   private readonly idle: PackView[] = [];
-  private frame = { dtMs: 0, timeMs: 0, alpha: 0 };
+  private frame = { dtMs: 0, alpha: 0 };
 
   constructor(
     scene: Phaser.Scene,
@@ -51,6 +53,7 @@ export class PackViews {
       label: addDigits(scene, 58, DEPTH.labels).setTint(COLORS.enemyLight),
       z: 0,
       pulseMs: 0,
+      strideMs: 0,
       hitX: 0,
       hitZ: 0,
     });
@@ -78,13 +81,13 @@ export class PackViews {
     if (view !== undefined) view.hitX = x;
   }
 
-  update(dtMs: number, timeMs: number, alpha: number, packs: readonly Pack[]): void {
-    this.frame = { dtMs, timeMs, alpha };
+  update(dtMs: number, alpha: number, packs: readonly Pack[]): void {
+    this.frame = { dtMs, alpha };
     this.views.sync(packs);
   }
 
   private draw(view: PackView, pack: Pack): void {
-    const { dtMs, timeMs, alpha } = this.frame;
+    const { dtMs, alpha } = this.frame;
     const x = lerp(pack.prevX, pack.x, alpha);
     const z = lerp(pack.prevZ, pack.z, alpha);
     view.z = z;
@@ -92,7 +95,11 @@ export class PackViews {
       view.crowd.shrink(pack.count, view.hitX, view.hitZ, (fx, fz, frame) => this.fall(fx, z + fz, frame));
       view.pulseMs = PULSE_MS;
     }
-    view.crowd.update(dtMs, timeMs, x, z, pack.stunnedMs <= 0);
+    const { stunnedMs, slowMs } = pack.status;
+    view.crowd.setChilled(stunnedMs > 0 || slowMs > 0);
+    // Slowed runners also step slower.
+    view.strideMs += dtMs * slowFactor(pack.status);
+    view.crowd.update(dtMs, view.strideMs, x, z, stunnedMs <= 0);
     view.pulseMs = Math.max(0, view.pulseMs - dtMs);
     setDigits(view.label, String(pack.count));
     view.label

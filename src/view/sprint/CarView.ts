@@ -30,6 +30,8 @@ export interface CarPose {
   readonly barrelSpacing: number;
   /** Counts up with every shot. */
   readonly volleys: number;
+  /** 0 to 1: how fast a spinning gun turns while it fires. */
+  readonly gunSpeed: number;
   /** 0 to 1. */
   readonly health: number;
   /** Off while a panel is up: no dust, no flashes. */
@@ -76,6 +78,12 @@ export class CarView {
     );
   }
 
+  /** Bolts something onto the car as it is drawn right now; offsets are like those in the rig. */
+  mount(part: Sprite, x: number, y: number, turn = 0): Sprite {
+    const { body } = this;
+    return this.place(part, body.x, body.y, x, y, body.rotation).setRotation(body.rotation + turn);
+  }
+
   hurt(): void {
     this.hurtMs = HURT_MS;
   }
@@ -116,10 +124,11 @@ export class CarView {
     const { barrels } = pose;
     const guns = gun.perBarrel ? barrels : 1;
     while (this.guns.length < guns) this.guns.push(addArt(this.scene, gun.frames[0]!, DEPTH.car + 0.1));
-    while (this.flashes.length < barrels) this.flashes.push(addArt(this.scene, gun.flash, DEPTH.car + 0.2));
+    const flashes = gun.flashPerShot ? barrels : 1;
+    while (this.flashes.length < flashes) this.flashes.push(addArt(this.scene, gun.flash, DEPTH.car + 0.2));
     const kick = gun.recoil * (this.recoilMs / RECOIL_MS);
     const flashing = this.recoilMs > RECOIL_MS - FLASH_MS && pose.driving;
-    if (this.recoilMs > 0) this.spin += (dtMs * SPIN_FPS) / 1000;
+    if (this.recoilMs > 0) this.spin += (dtMs * SPIN_FPS * pose.gunSpeed) / 1000;
     const frame = gun.frames[Math.floor(this.spin) % gun.frames.length]!;
     const across = (i: number, count: number): number => (i - (count - 1) / 2) * pose.barrelSpacing;
     this.guns.forEach((sprite, i) => {
@@ -131,7 +140,7 @@ export class CarView {
     });
     this.flashes.forEach((flash, i) => {
       const size = ART_SCALE * this.scale;
-      this.place(flash, x, y, across(i, barrels), gun.muzzleY, yaw)
+      this.place(flash, x, y, across(i, flashes), gun.muzzleY, yaw)
         .setRotation(yaw)
         .setScale(size * (0.8 + Math.random() * 0.4), size)
         .setVisible(flashing);

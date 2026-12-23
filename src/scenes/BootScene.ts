@@ -10,7 +10,7 @@ import { resolveLoadout } from '../game/run/loadout';
 import { loadSheet } from '../view/sprint/art';
 
 const SCENE_KEY = 'Boot';
-const FIRST_SCENE = { legacy: 'Game', sprint: 'Sprint' } as const;
+const FIRST_SCENE = { legacy: 'Game', sprint: 'Sprint', practice: 'Sprint' } as const;
 
 export class BootScene extends Phaser.Scene {
   constructor() {
