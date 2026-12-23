@@ -16,10 +16,15 @@ export interface Storage {
 /**
  * The player's save, kept in memory and written out on every change. Where the browser refuses to
  * store anything the game plays on with what is in memory.
+ *
+ * Two open tabs share one save: every change is made to whatever is stored at that moment, never to
+ * an older copy, so neither tab can undo what the other has earned.
  */
 export class SaveStore {
   private current: SaveData;
   private works = true;
+  /** The stored text as this page last read or wrote it; anything else is from another tab. */
+  private seen: string | null = null;
 
   /** Without `storage` nothing is ever read or written; `start` is for debug links. */
   constructor(
@@ -39,7 +44,26 @@ export class SaveStore {
     return this.storage !== null && this.works;
   }
 
+  /** Takes over what another tab has stored. Returns whether there was anything new. */
+  refresh(): boolean {
+    // What could not be written is only in memory, and worth more than an older copy.
+    if (this.storage === null || !this.works) return false;
+    let stored: string | null;
+    try {
+      stored = this.storage.getItem(SAVE_KEY);
+    } catch {
+      return false;
+    }
+    if (stored === null || stored === this.seen) return false;
+    this.seen = stored;
+    const other = parse(stored);
+    if (other === null) return false;
+    this.current = readSave(other);
+    return true;
+  }
+
   update(change: (save: SaveData) => SaveData): SaveData {
+    this.refresh();
     const next = change(this.current);
     if (next !== this.current) {
       this.current = next;
@@ -63,6 +87,7 @@ export class SaveStore {
       this.works = false;
       return;
     }
+    this.seen = stored;
     if (stored !== null) this.current = readSave(parse(stored));
     else if (old !== null) this.replaceOld(storage);
   }
@@ -81,7 +106,9 @@ export class SaveStore {
   private write(): void {
     if (this.storage === null) return;
     try {
-      this.storage.setItem(SAVE_KEY, JSON.stringify(this.current));
+      const text = JSON.stringify(this.current);
+      this.storage.setItem(SAVE_KEY, text);
+      this.seen = text;
       this.works = true;
     } catch {
       this.works = false;

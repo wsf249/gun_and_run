@@ -51,6 +51,25 @@ export function getSave(): SaveStore {
 export const getSettings = (): Settings => getSave().data.settings;
 
 const listeners: (() => void)[] = [];
+const elsewhere = new Set<() => void>();
+
+/** Hears when another tab has changed the save, which `getSave()` then already has. Returns a way to stop. */
+export function onSaveChangedElsewhere(listener: () => void): () => void {
+  elsewhere.add(listener);
+  return () => void elsewhere.delete(listener);
+}
+
+/** Call once, at the start. */
+export function watchOtherTabs(): void {
+  const look = (): void => {
+    if (!getSave().refresh()) return;
+    for (const listener of listeners) listener();
+    for (const listener of [...elsewhere]) listener();
+  };
+  window.addEventListener('storage', look);
+  // A page kept aside by the browser hears nothing while it sleeps.
+  window.addEventListener('pageshow', look);
+}
 
 /** For whatever has to act on a new setting at once rather than ask the next time it matters. */
 export function onSettingsChange(listener: () => void): void {

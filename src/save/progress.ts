@@ -88,7 +88,8 @@ export function finishRun(save: SaveData, result: RunResult, before: Bests): { r
   const started = true;
   if (result.mode !== 'campaign') {
     const best = before[result.mode];
-    const next = { ...bests, [result.mode]: Math.max(best, result.score) };
+    // Not `before`: another tab may have set a better one in the meantime.
+    const next = { ...bests, [result.mode]: Math.max(bests[result.mode], result.score) };
     return { save: { ...save, started, bests: next }, outcome: { unlocks: [], bestBefore: best > 0 ? best : null, isBest: result.score > best } };
   }
   const stage = result.stage!;

@@ -126,6 +126,65 @@ describe('the store', () => {
   });
 });
 
+describe('two open tabs', () => {
+  const weapon: Upgrade = { car: 'rustbucket', track: 'weapon' };
+  const open = (): readonly [FakeStorage, SaveStore, SaveStore] => {
+    const storage = new FakeStorage({ [SAVE_KEY]: JSON.stringify({ ...saveAt(3), scrap: 100 }) });
+    return [storage, new SaveStore(storage), new SaveStore(storage)];
+  };
+
+  it('add up instead of overwriting each other', () => {
+    const [storage, a, b] = open();
+    a.update((save) => ({ ...save, scrap: save.scrap + 40 }));
+    b.update((save) => buy(save, weapon));
+    b.update((save) => finish(save, { stage: 3, won: true, reason: 'finished' }).save);
+    a.update((save) => ({ ...save, settings: { ...save.settings, shake: false } }));
+    const { data } = new SaveStore(storage);
+    expect(data).toMatchObject({ scrap: 140 - priceOf('weapon', 0)!, cleared: 3, settings: { shake: false } });
+    expect(levelOf(data, weapon)).toBe(1);
+  });
+
+  it('never spend the same scrap twice', () => {
+    const [, a, b] = open();
+    for (let i = 0; i < 3; i++) {
+      a.update((save) => buy(save, weapon));
+      b.update((save) => buy(save, weapon));
+    }
+    expect(a.data.scrap).toBeGreaterThanOrEqual(0);
+    a.refresh();
+    expect(a.data).toEqual(b.data);
+  });
+
+  it('keep the better of two scores', () => {
+    const [, a, b] = open();
+    const run = { scrap: 0, metres: 0, mode: { id: 'sprint' } as ModeConfig, result: result({ mode: 'sprint', stage: null, score: 3000 }) };
+    const slow = new RunBank(a, run);
+    new RunBank(b, { ...run, result: result({ mode: 'sprint', stage: null, score: 9000 }) }).finish();
+    slow.finish();
+    expect(a.data.bests.sprint).toBe(9000);
+  });
+
+  it('say so once when the other one has changed something', () => {
+    const [storage, a, b] = open();
+    expect(a.refresh()).toBe(false);
+    b.update((save) => ({ ...save, scrap: 7 }));
+    expect([a.refresh(), a.data.scrap, a.refresh()]).toEqual([true, 7, false]);
+    storage.items.set(SAVE_KEY, '{"scrap":');
+    expect([a.refresh(), a.data.scrap]).toEqual([false, 7]);
+    storage.items.delete(SAVE_KEY);
+    expect([a.refresh(), a.data.scrap]).toEqual([false, 7]);
+  });
+
+  it('do not lose what one of them could not write', () => {
+    const [storage, a] = open();
+    storage.refuses = true;
+    a.update((save) => ({ ...save, scrap: 500 }));
+    storage.refuses = false;
+    a.update((save) => ({ ...save, scrap: save.scrap + 1 }));
+    expect(new SaveStore(storage).data.scrap).toBe(501);
+  });
+});
+
 describe('buying upgrades', () => {
   const weapon: Upgrade = { car: 'rustbucket', track: 'weapon' };
   const rich: SaveData = { ...NEW_SAVE, scrap: 5000 };

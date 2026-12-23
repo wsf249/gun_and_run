@@ -11,6 +11,7 @@ import { LOGICAL_WIDTH, getLayout } from '../view/layout';
 import { CAR_PANEL, CarPanel } from '../view/menu/CarPanel';
 import { CarStage } from '../view/menu/CarStage';
 import { ScrapCounter } from '../view/menu/header';
+import { restartWhenStale } from '../view/menu/restart';
 import { openSettings } from '../view/menu/SettingsPanel';
 import { panelsOpen } from '../view/ui/back';
 import { Button, addIconButton } from '../view/ui/Button';
@@ -18,7 +19,6 @@ import { behindDoors, goTo } from '../view/ui/curtain';
 import { Modal } from '../view/ui/Modal';
 import { INKS, addText, count } from '../view/ui/text';
 import { toast } from '../view/ui/toast';
-import { restartOnLayoutChange } from '../view/viewport';
 import { SCENES } from './keys';
 import type { RunSetup } from './RunScene';
 
@@ -112,7 +112,7 @@ export class GarageScene extends Phaser.Scene {
     key('RIGHT', () => this.browse(1));
     key('ENTER', () => this.start());
 
-    restartOnLayoutChange(this, () => ({ car: this.car }));
+    restartWhenStale(this, () => ({ car: this.car }));
     this.showCar(0);
     this.showMode();
     if (save.giftToExplain > 0) this.explainGift(save.giftToExplain);

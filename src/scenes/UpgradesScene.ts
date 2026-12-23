@@ -10,6 +10,7 @@ import { addArt, type Sprite } from '../view/art/sprites';
 import { LOGICAL_WIDTH, getLayout } from '../view/layout';
 import { CarPicture } from '../view/menu/CarPicture';
 import { HEADER_HEIGHT, addHeader, type ScrapCounter } from '../view/menu/header';
+import { restartWhenStale } from '../view/menu/restart';
 import { drawWall } from '../view/menu/wall';
 import { Button, addIconButton } from '../view/ui/Button';
 import { behindDoors, goTo } from '../view/ui/curtain';
@@ -17,7 +18,6 @@ import { Pips } from '../view/ui/meters';
 import { addPlate } from '../view/ui/plates';
 import { INKS, addText, count, fitText, type Label } from '../view/ui/text';
 import { toast } from '../view/ui/toast';
-import { restartOnLayoutChange } from '../view/viewport';
 import { SCENES } from './keys';
 
 const TAB_HEIGHT = 88;
@@ -140,7 +140,7 @@ export class UpgradesScene extends Phaser.Scene {
     );
     const refundY = this.firstRow + 4 * this.step - ROW.height / 2 + spare * 0.08 + REFUND_HEIGHT / 2;
     this.refundButton = new Button(this, LOGICAL_WIDTH / 2, refundY, { width: 420, height: REFUND_HEIGHT - 4, label: 'Take it all back', size: 28, icon: 'ui_restart', iconScale: 0.55, silent: true, onPress: () => this.takeBack() });
-    restartOnLayoutChange(this, () => ({ shared: this.shared }) satisfies UpgradesData);
+    restartWhenStale(this, () => ({ shared: this.shared }) satisfies UpgradesData);
     this.open(this.shared);
   }
 
@@ -191,6 +191,7 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   private buy(upgrade: Upgrade): void {
+    getSave().refresh();
     const before = getSave().data;
     const after = getSave().update((save) => buy(save, upgrade));
     if (after === before) {

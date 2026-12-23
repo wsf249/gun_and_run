@@ -123,12 +123,3 @@ export function lockRunHeight(game: Phaser.Game): () => void {
     refreshLayout(game);
   };
 }
-
-/** For menus: rebuild the scene in the new shape. `getData` supplies what `init` needs back. */
-export function restartOnLayoutChange(scene: Phaser.Scene, getData: () => object): void {
-  const restart = (): void => {
-    scene.scene.restart(getData());
-  };
-  scene.game.events.on(LAYOUT_CHANGED_EVENT, restart);
-  scene.events.once('shutdown', () => scene.game.events.off(LAYOUT_CHANGED_EVENT, restart));
-}

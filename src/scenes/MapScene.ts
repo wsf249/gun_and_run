@@ -10,6 +10,7 @@ import { addArt } from '../view/art/sprites';
 import { LOGICAL_WIDTH, getLayout } from '../view/layout';
 import { CarPicture } from '../view/menu/CarPicture';
 import { HEADER_HEIGHT, addHeader } from '../view/menu/header';
+import { restartWhenStale } from '../view/menu/restart';
 import { iconFor, wordsFor } from '../view/menu/unlocks';
 import { Button } from '../view/ui/Button';
 import { behindDoors, goTo } from '../view/ui/curtain';
@@ -17,7 +18,6 @@ import { addPlate } from '../view/ui/plates';
 import { MIN_TOUCH, onTap, squash } from '../view/ui/press';
 import { INKS, addText, clockText } from '../view/ui/text';
 import { toast } from '../view/ui/toast';
-import { restartOnLayoutChange } from '../view/viewport';
 import { SCENES } from './keys';
 import type { RunSetup } from './RunScene';
 
@@ -71,7 +71,7 @@ export class MapScene extends Phaser.Scene {
     addHeader(this, 'The road', save.scrap, () => goTo(this, SCENES.garage));
     this.select(data.stage ?? nextStage(save));
     this.input.keyboard?.on('keydown-ENTER', () => this.start());
-    restartOnLayoutChange(this, () => ({ stage: this.selected }));
+    restartWhenStale(this, () => ({ stage: this.selected }));
   }
 
   /** Each look's ground with its own things growing on it, where its stages are. */
