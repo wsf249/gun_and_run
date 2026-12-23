@@ -101,6 +101,7 @@ export class Summary {
       [HEIGHTS.damage + bars.length * BAR_ROW, (y) => this.damage(bars, y)],
       [HEIGHTS.scrap, (y) => this.scrap(result.scrap, save.scrap, y)],
       ...(save.cleared < LAST_STAGE ? [[HEIGHTS.next, (y: number) => this.nextUnlock(save, y)] as const] : []),
+      ...(result.stage === LAST_STAGE && result.won ? [[HEIGHTS.next, (y: number) => this.farewell(y)] as const] : []),
       [HEIGHTS.main, (y) => this.mainButton(info, actions, y)],
       [HEIGHTS.links, (y) => this.links(info, actions, y)],
     ];
@@ -217,6 +218,17 @@ export class Summary {
       meter,
     ]);
     this.grow(closest, 420, 500, (share) => meter.set(share));
+  }
+
+  /** The campaign has an end, and the game says so. */
+  private farewell(top: number): void {
+    const y = top + HEIGHTS.next / 2;
+    this.box.add([
+      addPlate(this.scene, 'panel', 0, y, WIDTH, HEIGHTS.next),
+      addArt(this.scene, 'mode_endless', 0).setScale(ART_SCALE * 1.15).setPosition(LEFT + 80, y - 2),
+      addText(this.scene, LEFT + 140, y - 22, 'You beat all ten stages', 32, { originX: 0, fit: WIDTH - 180 }),
+      addText(this.scene, LEFT + 140, y + 20, 'Endless shows how far you can really go', 25, { originX: 0, color: INKS.soft, fit: WIDTH - 180 }),
+    ]);
   }
 
   private mainButton({ result }: SummaryInfo, { again, next }: SummaryActions, top: number): void {

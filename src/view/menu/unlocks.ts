@@ -7,7 +7,7 @@ import type { MenuFrame } from '../art/sheets';
 const MODE_WORDS: Record<ModeId, readonly [name: string, line: string]> = {
   campaign: ['Campaign', 'Ten stages to the end of the road'],
   endless: ['Endless', 'An elite every minute. How far can you get?'],
-  sprint: ['Sprint', 'One minute, one charge, one score'],
+  sprint: ['Sprint', 'One minute to grow a squad, then break through all you can'],
 };
 
 export interface UnlockWords {
