@@ -7,7 +7,7 @@ import type { Play } from './Mixer';
 import type { Intensity } from './music';
 import type { SoundId } from './patches';
 
-const GUNS: Readonly<Record<CarId, SoundId>> = {
+export const GUNS: Readonly<Record<CarId, SoundId>> = {
   rustbucket: 'gun_rustbucket', skitter: 'gun_skitter', mule: 'gun_mule', longhorn: 'gun_longhorn', nomad: 'gun_nomad',
 };
 /** Share of health at which the alarm goes, and at which it may go again. */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gainOf } from '../../src/sound/Desk';
 import { GameSound } from '../../src/sound/GameSound';
+import { ALL_SOUNDS } from '../../src/sound/sounds';
 
 class Param {
   value = 1;
@@ -132,6 +133,18 @@ describe('sound in a browser', () => {
     touch('touchend');
     expect(contexts).toHaveLength(2);
     expect(contexts[0]!.state).toBe('closed');
+  });
+
+  it('makes what is needed first before the rest', async () => {
+    const sound = new GameSound(() => ({ sound: volume, music: 0.5 }));
+    sound.install(['overlord_in', 'gun_nomad']);
+    touch('pointerup');
+    for (let i = 0; i < 2000 && sound.ready < 2; i++) await vi.advanceTimersByTimeAsync(12);
+    sound.play({ sound: 'overlord_in' });
+    sound.play({ sound: 'gun_nomad' });
+    expect(contexts[0]!.started).toBe(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sound.ready).toBe(ALL_SOUNDS.length);
   });
 
   it('is silent, and nothing worse, where audio is refused or missing', async () => {

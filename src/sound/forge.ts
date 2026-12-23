@@ -9,11 +9,15 @@ const PAUSE_MS = 12;
 /** Takes a finished sound. Returns false if it has no use for more. */
 export type Taker = (id: SoundId, samples: Float32Array) => boolean;
 
-/** Makes all sounds, one after another: in a worker, or bit by bit where there is none. */
-export function forgeSounds(take: Taker): void {
-  const waiting = new Set(ALL_SOUNDS);
+/**
+ * Makes all sounds, one after another: in a worker, or bit by bit where there is none. A slow phone
+ * needs seconds for all of them, so those in `first` are made before the rest.
+ */
+export function forgeSounds(take: Taker, first: readonly SoundId[] = []): void {
+  const waiting = new Set([...first, ...ALL_SOUNDS]);
   try {
     const worker = new Worker(new URL('./forgeWorker.ts', import.meta.url), { type: 'module' });
+    worker.postMessage([...waiting]);
     worker.onmessage = ({ data }: MessageEvent<{ id: SoundId; samples: Float32Array }>) => {
       waiting.delete(data.id);
       if (!take(data.id, data.samples) || waiting.size === 0) worker.terminate();

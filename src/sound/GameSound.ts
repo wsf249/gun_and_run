@@ -30,9 +30,9 @@ export class GameSound {
 
   constructor(private readonly volumes: () => Volumes) {}
 
-  /** Starts making the sounds and listening for the first tap. Call once. */
-  install(): void {
-    forgeSounds((id, samples) => this.keep(id, samples));
+  /** Starts making the sounds, `first` before the others, and listening for the first tap. Call once. */
+  install(first: readonly SoundId[] = []): void {
+    forgeSounds((id, samples) => this.keep(id, samples), first);
     // A finger counts when it is lifted, a mouse button when it goes down.
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown']) {
       window.addEventListener(type, (event) => {
