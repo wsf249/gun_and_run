@@ -52,6 +52,9 @@ export type CarRuleDefinition =
 export interface CarDefinition {
   readonly id: CarId;
   readonly displayName: string;
+  readonly weaponName: string;
+  /** The special rule in a few words. */
+  readonly motto: string;
   readonly maxHealth: number;
   /** Units per second sideways; high enough to feel glued to the thumb, except for the Mule. */
   readonly steerSpeed: number;
@@ -72,6 +75,8 @@ const CARS: Record<CarId, CarDefinition> = {
   rustbucket: {
     id: 'rustbucket',
     displayName: 'Rustbucket',
+    weaponName: 'Twin Guns',
+    motto: 'Green gates bring extra soldiers',
     maxHealth: 100,
     steerSpeed: 1500,
     halfWidth: 30,
@@ -98,6 +103,8 @@ const CARS: Record<CarId, CarDefinition> = {
   skitter: {
     id: 'skitter',
     displayName: 'Skitter',
+    weaponName: 'Scattergun',
+    motto: 'Close calls build up damage',
     maxHealth: 90,
     steerSpeed: 2100,
     halfWidth: 28,
@@ -124,6 +131,8 @@ const CARS: Record<CarId, CarDefinition> = {
   mule: {
     id: 'mule',
     displayName: 'Mule',
+    weaponName: 'Rocket Pod',
+    motto: 'Big squad, runs over small packs',
     maxHealth: 150,
     steerSpeed: 640,
     halfWidth: 44,
@@ -150,6 +159,8 @@ const CARS: Record<CarId, CarDefinition> = {
   longhorn: {
     id: 'longhorn',
     displayName: 'Longhorn',
+    weaponName: 'Minigun',
+    motto: 'Hold a lane to spin up the gun',
     maxHealth: 110,
     steerSpeed: 1200,
     halfWidth: 32,
@@ -176,6 +187,8 @@ const CARS: Record<CarId, CarDefinition> = {
   nomad: {
     id: 'nomad',
     displayName: 'Nomad',
+    weaponName: 'Rail Rifle',
+    motto: 'No squad: gates load the gun',
     maxHealth: 130,
     steerSpeed: 1800,
     halfWidth: 28,

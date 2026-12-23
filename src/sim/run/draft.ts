@@ -10,17 +10,21 @@ export const CARDS_PER_DRAFT = 3;
 
 /**
  * Three different cards. Once something is owned, one of them usually upgrades it; with nothing
- * left to raise, boosts fill the gaps so a crate is never empty.
+ * left to raise, boosts fill the gaps so a crate is never empty. Cards in `seen` only come back
+ * when there is nothing else.
  */
-export function dealCards(book: PowerBook, rng: Rng, upgradeChance: number): Card[] {
-  const takeable = rng.shuffle(book.pool.filter((id) => book.canTake(id)));
+export function dealCards(book: PowerBook, rng: Rng, upgradeChance: number, seen: readonly Card[] = []): Card[] {
+  const known = new Set<string>(seen.map(({ id }) => id));
+  const newFirst = <T extends string>(ids: readonly T[]): T[] => [...ids].sort((a, b) => Number(known.has(a)) - Number(known.has(b)));
+  const takeable = newFirst(rng.shuffle(book.pool.filter((id) => book.canTake(id))));
   const upgrades = takeable.filter((id) => book.level(id) > 0);
   const fresh = takeable.filter((id) => book.level(id) === 0);
   const wantsUpgrade = rng.chance(upgradeChance);
 
   const picked: PowerId[] = [];
-  if (upgrades.length > 0 && (wantsUpgrade || fresh.length === 0)) picked.push(upgrades.shift()!);
-  picked.push(...fresh, ...upgrades);
+  const wantIt = wantsUpgrade && !known.has(upgrades[0] ?? '');
+  if (upgrades.length > 0 && (wantIt || fresh.length === 0)) picked.push(upgrades.shift()!);
+  picked.push(...newFirst([...fresh, ...upgrades]));
 
   const cards: Card[] = picked.slice(0, CARDS_PER_DRAFT).map((id) => ({
     kind: 'power',

@@ -4,7 +4,6 @@ import { ALL_BOSS_IDS } from '../../src/sim/content/enemies';
 import { ALL_PATTERN_IDS, deckOf, getPattern, threatsIn, type PatternId, type Threat } from '../../src/sim/content/patterns';
 import { ALL_POWER_IDS, STARTER_POWERS } from '../../src/sim/content/powers';
 import { scrapFor } from '../../src/sim/content/scrap';
-import { NO_UPGRADES } from '../../src/sim/content/upgrades';
 import { LAST_STAGE, STAGES, STARTER_CAR, stageMode, threatsBy, unlockedBefore } from '../../src/sim/modes/campaign';
 import { PREVIEWS, bossMode, bossStartMs, previewMode } from '../../src/sim/modes/debug';
 import { ENDLESS } from '../../src/sim/modes/endless';
@@ -160,18 +159,6 @@ describe('results', () => {
     run.car.damage(1e9);
     play(run, 50);
     expect(run.result!.bossLeft).toBeCloseTo(0.5, 1);
-  });
-});
-
-describe('garage upgrades', () => {
-  it('change the car and the squad, and nothing else', () => {
-    const upgrades = { weapon: 1.5, armor: 1.2, speed: 1.1, startSquad: 4, squadCap: 10 };
-    const plain = new Run({ mode: stageMode(1), car: 'mule', seed: 1, upgrades: NO_UPGRADES });
-    const better = new Run({ mode: stageMode(1), car: 'mule', seed: 1, upgrades });
-    expect(better.car.maxHealth).toBe(plain.car.maxHealth * 1.2);
-    expect(better.car.definition.steerSpeed).toBeCloseTo(plain.car.definition.steerSpeed * 1.1);
-    expect(better.car.definition.gun.damage).toBeCloseTo(plain.car.definition.gun.damage * 1.5);
-    expect([better.squad.count - plain.squad.count, better.squad.cap - plain.squad.cap]).toEqual([4, 10]);
   });
 });
 

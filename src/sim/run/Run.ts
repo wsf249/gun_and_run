@@ -1,7 +1,7 @@
 import { getCar, hasSoldiers, type CarId } from '../content/cars';
 import { ALL_POWER_IDS, BOOSTS, type PowerId } from '../content/powers';
 import { scrapFor } from '../content/scrap';
-import { NO_UPGRADES, upgradeCar, type RunUpgrades } from '../content/upgrades';
+import { NO_UPGRADES, PER_LEVEL, scrapMultiplier, upgradeCar, type RunUpgrades } from '../content/upgrades';
 import { sampleCurve, type FinaleTuning, type ModeConfig, type ModeId } from '../modes/types';
 import { Rng } from '../rng';
 import { Barricades } from './Barricades';
@@ -76,6 +76,8 @@ export interface RunResult {
   /** Points in the sprint, metres everywhere else. */
   readonly score: number;
   readonly scrap: number;
+  /** How close it came to winning, 0–1: the road makes up the first part, the last boss the rest. */
+  readonly reached: number;
   /** How much of the boss that was in the way was left, 0–1; null if there was none. */
   readonly bossLeft: number | null;
   readonly linesBroken: number;
@@ -118,6 +120,8 @@ export class Run {
 
   /** Cards on offer. The run stands still until one is chosen. */
   cards: readonly Card[] | null = null;
+  /** How many more times this run the cards on offer may be swapped for others. */
+  rerollsLeft: number;
   phase: RunPhase = 'driving';
   /** Road covered, for scrolling the scenery. */
   distance = 0;
@@ -131,6 +135,7 @@ export class Run {
   /** Everything on wheels that isn't a boss. */
   private readonly traffic: readonly (TargetGroup & { step(dtMs: number, roadSpeed: number): void })[];
   private readonly draftRng: Rng;
+  private readonly scrapRate: number;
   private pendingDrafts = 0;
   private finaleSpawned = false;
   private bossesLeft: number;
@@ -138,9 +143,12 @@ export class Run {
   constructor(options: RunOptions) {
     const { mode } = options;
     const upgrades = options.upgrades ?? NO_UPGRADES;
+    const { shared } = upgrades;
+    this.rerollsLeft = shared.rerolls * PER_LEVEL.rerolls;
+    this.scrapRate = scrapMultiplier(shared);
     const startMs = Math.min(options.startMs ?? 0, mode.finale?.atMs ?? mode.lengthMs ?? Infinity);
     this.mode = mode;
-    const ctx = new RunContext(mode, upgradeCar(getCar(options.car), upgrades), startMs, options.godMode ?? false);
+    const ctx = new RunContext(mode, upgradeCar(getCar(options.car), upgrades.car), startMs, options.godMode ?? false);
     this.ctx = ctx;
     // Separate streams, so what the player picks never changes what the road brings.
     const directorRng = new Rng(options.seed);
@@ -149,8 +157,8 @@ export class Run {
     const late = Math.round(sampleCurve(mode.gates.intendedSquad, startMs));
     const onFoot = hasSoldiers(ctx.car);
     this.squad = new Squad(
-      options.squad ?? (startMs > 0 ? late : mode.startSquad + upgrades.startSquad),
-      mode.squadCap + ctx.car.squadCapBonus + upgrades.squadCap,
+      options.squad ?? (startMs > 0 ? late : mode.startSquad + shared.start_squad * PER_LEVEL.start_squad),
+      mode.squadCap + ctx.car.squadCapBonus + shared.squad_cap * PER_LEVEL.squad_cap,
       onFoot,
     );
     this.car = new Car(ctx.car);
@@ -239,6 +247,12 @@ export class Run {
     });
   }
 
+  /** What the run has earned so far; it only ever grows. */
+  get scrap(): number {
+    const { mode, timeMs, stats } = this;
+    return scrapFor({ mode, won: this.result?.won ?? false, timeMs, linesBroken: this.barricades.broken, stats }, this.scrapRate);
+  }
+
   /** Everything that happened since the last call. */
   drainEvents(): RunEvent[] {
     return this.ctx.drainEvents();
@@ -292,6 +306,21 @@ export class Run {
       this.powers.damageBoost += boost.damage;
     }
     if (this.pendingDrafts > 0) this.openDraft();
+  }
+
+  /** There is a reroll left, and it would bring something that isn't on the table already. */
+  get canReroll(): boolean {
+    const { cards, powers } = this;
+    if (cards === null || this.rerollsLeft <= 0) return false;
+    return powers.pool.some((id) => powers.canTake(id) && !cards.some((card) => card.id === id));
+  }
+
+  /** Swaps the cards on offer for others, as far as there are any. */
+  reroll(): void {
+    if (!this.canReroll) return;
+    this.rerollsLeft -= 1;
+    this.cards = dealCards(this.powers, this.draftRng, this.mode.upgradeOfferChance, this.cards ?? []);
+    this.ctx.emit({ type: 'cardsRerolled' });
   }
 
   get roadSpeed(): number {
@@ -349,12 +378,17 @@ export class Run {
     this.ctx.emit({ type: 'draftOpened' });
   }
 
+  private reached(bossLeft: number | null): number {
+    return this.progress * ROAD_SHARE + (this.progress < 1 ? 0 : (1 - ROAD_SHARE) * (1 - (bossLeft ?? 1)));
+  }
+
   private end(reason: EndReason): void {
     this.phase = 'ended';
     const { mode, timeMs, stats } = this;
     const won = reason === 'finished' && mode.rota === null;
     const linesBroken = this.barricades.broken;
     const sections = this.bosses.fight?.sections;
+    const bossLeft = sections === undefined ? null : sections.reduce((n, s) => n + s.left, 0) / sections.reduce((n, s) => n + s.full, 0);
     this.result = {
       mode: mode.id,
       stage: mode.stage,
@@ -363,8 +397,9 @@ export class Run {
       timeMs,
       distance: this.metres,
       score: this.score,
-      scrap: scrapFor({ mode, won, timeMs, linesBroken, stats }),
-      bossLeft: sections === undefined ? null : sections.reduce((n, s) => n + s.left, 0) / sections.reduce((n, s) => n + s.full, 0),
+      scrap: scrapFor({ mode, won, timeMs, linesBroken, stats }, this.scrapRate),
+      reached: won ? 1 : this.reached(bossLeft),
+      bossLeft,
       linesBroken,
       squadPeak: this.squad.peak,
       stats,
@@ -373,6 +408,8 @@ export class Run {
   }
 }
 
+/** How much of a stage is the road; the rest is the boss at its end. */
+const ROAD_SHARE = 0.8;
 /** The lines are put on the road this long before the charge, further away than anyone can see. */
 const FINALE_NOTICE_MS = 5_500;
 /** For modes without barricades; none are ever put up. */

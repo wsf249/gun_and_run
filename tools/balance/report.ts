@@ -1,6 +1,7 @@
 import { ALL_CAR_IDS, getCar, type CarId } from '../../src/sim/content/cars';
 import { ALL_POWER_IDS, POWERS, type PowerId } from '../../src/sim/content/powers';
 import type { RunUpgrades } from '../../src/sim/content/upgrades';
+import { TYPICAL_SCRAP, spendAsUsual, typicalPlayer } from '../../src/sim/modes/typical';
 import { STAGES, getStage, stageMode, unlockedBefore } from '../../src/sim/modes/campaign';
 import { ENDLESS } from '../../src/sim/modes/endless';
 import { SPRINT } from '../../src/sim/modes/sprint';
@@ -148,17 +149,52 @@ function draftedRows(mode: ModeConfig, seeds: number): string {
 }
 const DRAFTED_HEADER = 'power           runs   score  share   90th';
 
-/** A few garage levels per stage; the garage should not make a player much stronger than this. */
-function upgradesFor(stage: number): RunUpgrades {
-  const steps = stage - 1;
-  return { weapon: 1 + 0.035 * steps, armor: 1 + 0.035 * steps, speed: 1, startSquad: Math.floor(steps / 2), squadCap: 0 };
+/** The car, powers and garage levels a player has on reaching a stage. */
+export function loadoutFor(stage: number): PlayOptions {
+  const { car, upgrades } = typicalPlayer(stage);
+  return { car, unlocked: unlockedBefore(stage).powers, upgrades };
 }
 
-/** The car and powers a player has on reaching a stage. */
-export function loadoutFor(stage: number): PlayOptions {
-  const { cars, powers } = unlockedBefore(stage);
-  return { car: cars.at(-1)!, unlocked: powers, upgrades: upgradesFor(stage) };
+const levelsText = ({ car, shared }: RunUpgrades): string =>
+  `${car.weapon}/${car.armor}/${car.speed}/${car.special} ${shared.start_squad}/${shared.squad_cap}/${shared.rerolls}/${shared.scrap_income}`;
+
+/** Nobody bangs their head against one stage for longer than this without a break. */
+const MOST_TRIES = 8;
+
+/** Plays the whole campaign in order, on what each run pays: what `TYPICAL_SCRAP` is measured with. */
+function career(seed: number, bot: BotName): readonly { tries: number; scrap: number; minutes: number }[] {
+  let earned = 0;
+  let minutes = 0;
+  return STAGES.map(({ number }) => {
+    const { cars, powers } = unlockedBefore(number);
+    let tries = 0;
+    for (let won = false; !won && tries < MOST_TRIES; tries++) {
+      const { result } = playRun(seed * 100_000 + number * 100 + tries, { bot, mode: stageMode(number), car: cars.at(-1)!, unlocked: powers, upgrades: spendAsUsual(earned).upgrades });
+      earned += result.scrap;
+      minutes += result.timeMs / 60_000;
+      won = result.won;
+    }
+    return { tries, scrap: earned, minutes };
+  });
 }
+
+function careerTable(bot: BotName, seeds: number): string {
+  const all = Array.from({ length: seeds }, (_, i) => career(i + 1, bot));
+  return STAGES.map(({ number }, i) => {
+    const at = all.map((stages) => stages[i]!);
+    const scrap = Math.round(mean(at.map((s) => s.scrap)));
+    return [
+      bot.padEnd(8),
+      `after ${number}`.padEnd(8),
+      mean(at.map((s) => s.tries)).toFixed(1).padStart(5),
+      Math.round(mean(at.map((s) => s.minutes))).toString().padStart(7),
+      String(scrap).padStart(6),
+      String(TYPICAL_SCRAP[number]).padStart(7),
+      levelsText(spendAsUsual(scrap).upgrades),
+    ].join('  ');
+  }).join('\n');
+}
+const CAREER_HEADER = 'bot       stage     tries  minutes  scrap  assumed  weapon/armor/speed/special squad/cap/rerolls/scrap';
 
 const seconds = (ms: number): string => (ms / 1000).toFixed(0);
 const FIGHTS_WIDTH = 34;
@@ -249,6 +285,11 @@ export function balanceSections(scale: number): Section[] {
         ...[1, 2, 3].map((n) => () => stageRow(n, { bot: 'newcomer', car: 'rustbucket' }, runs(60))),
         ...STAGES.map(({ number }) => () => stageRow(number, { bot: 'average' }, runs(24))),
       ],
+    },
+    {
+      title: `Career: the whole campaign on what it pays, ${runs(12)} players (tries at that stage, minutes and scrap so far)`,
+      header: CAREER_HEADER,
+      rows: (['newcomer', 'average'] as const).map((bot) => () => careerTable(bot, runs(12))),
     },
     {
       title: `Cars, campaign stages 4, 7, 9 and 10, average bot, ${runs(16)} seeds`,

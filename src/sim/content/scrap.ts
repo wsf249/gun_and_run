@@ -23,15 +23,17 @@ export interface Haul {
   readonly stats: RunStats;
 }
 
-export function scrapFor({ mode, won, timeMs, linesBroken, stats }: Haul): number {
+/** `rate` is what the garage makes of it. */
+export function scrapFor({ mode, won, timeMs, linesBroken, stats }: Haul, rate = 1): number {
   const win = won && mode.stage !== null ? SCRAP.stageWin + SCRAP.stageWinStep * (mode.stage - 1) : 0;
   return Math.round(
-    win +
-      stats.kills * SCRAP.perRaider +
-      stats.vehiclesDestroyed * SCRAP.perVehicle +
-      stats.cratesBroken * SCRAP.perCrate +
-      stats.bossesBeaten * SCRAP.perBoss +
-      (timeMs / 60_000) * SCRAP.perMinute +
-      linesBroken * SCRAP.perLine,
+    rate *
+      (win +
+        stats.kills * SCRAP.perRaider +
+        stats.vehiclesDestroyed * SCRAP.perVehicle +
+        stats.cratesBroken * SCRAP.perCrate +
+        stats.bossesBeaten * SCRAP.perBoss +
+        (timeMs / 60_000) * SCRAP.perMinute +
+        linesBroken * SCRAP.perLine),
   );
 }
