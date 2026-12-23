@@ -13,10 +13,9 @@ export type GateSide = 'left' | 'right';
 
 export interface GatePanel {
   base: GateValue;
-  /** Highest amount shooting can reach before the car's and powers' extras. */
-  readonly cap: number;
-  /** Where charging started, for the progress bar. */
+  /** What it said before anyone shot at it. */
   readonly start: number;
+  /** Damage for the first point; each one after it costs more. */
   readonly costPerPoint: number;
   /** Damage towards the next point. */
   banked: number;
@@ -31,8 +30,12 @@ export interface GatePair extends Body {
   taken: GateSide | null;
 }
 
-/** ×2 costs this many points' worth of damage to become ×3 with a level 3 jammer. */
-const MULTIPLY_UPGRADE_POINTS = 9;
+const BETTER_FACTOR: Readonly<Record<number, number>> = { 1.5: 2, 2: 3 };
+
+/** Damage to raise an add gate from what it says now by one more. */
+export function pointCost({ start, costPerPoint }: Pick<GatePanel, 'start' | 'costPerPoint'>, amount: number): number {
+  return costPerPoint * (1 + GATE.steeper * Math.max(0, amount - Math.max(0, start)));
+}
 
 export function otherSide(side: GateSide): GateSide {
   return side === 'left' ? 'right' : 'left';
@@ -71,20 +74,22 @@ export class Gates {
     return { op: 'add', amount: -Math.ceil(-base.amount * (1 - cut)) };
   }
 
-  /** 0–1 for gates that shooting can still change or has filled, null for the rest. */
-  chargeOf(panel: GatePanel): number | null {
-    if (panel.base.op !== 'add') return null;
-    return (panel.base.amount - panel.start) / Math.max(1, this.capOf(panel) - panel.start);
+  /** 0–1: how far shooting has come towards the next point; null for gates that shots can't change. */
+  progressOf(panel: GatePanel): number | null {
+    const cost = this.nextCost(panel);
+    return cost === null ? null : panel.banked / cost;
   }
 
-  /** Full and uncharged-type gates let bullets through. */
+  /** Gates that shots can't change let them through. */
   stopsBullets(panel: GatePanel): boolean {
-    if (panel.base.op === 'add') return panel.base.amount < this.capOf(panel);
-    return (
-      panel.base.op === 'times' &&
-      panel.base.factor === 2 &&
-      this.powers.tier('gate_jammer')?.chargesMultiply === true
-    );
+    return this.nextCost(panel) !== null;
+  }
+
+  private nextCost(panel: GatePanel): number | null {
+    const { base } = panel;
+    if (base.op === 'add') return pointCost(panel, base.amount);
+    if (base.op !== 'times' || BETTER_FACTOR[base.factor] === undefined) return null;
+    return this.powers.tier('gate_jammer')?.chargesMultiply === true ? panel.costPerPoint * GATE.multiplierPoints : null;
   }
 
   charge(pair: GatePair, side: GateSide, damage: number, source: DamageSource, x: number): void {
@@ -94,24 +99,20 @@ export class Gates {
     const wasGood = isGoodGate(panel.base);
     panel.banked += damage * (this.powers.tier('gate_jammer')?.rate ?? 1);
 
-    if (panel.base.op === 'times') {
-      if (panel.banked < panel.costPerPoint * MULTIPLY_UPGRADE_POINTS) return;
-      panel.base = { op: 'times', factor: 3 };
-    } else if (panel.base.op === 'add') {
-      const points = Math.floor(panel.banked / panel.costPerPoint);
-      if (points === 0) return;
-      panel.banked -= points * panel.costPerPoint;
-      panel.base = { op: 'add', amount: Math.min(this.capOf(panel), panel.base.amount + points) };
+    const before = panel.base;
+    for (let cost = this.nextCost(panel); cost !== null && panel.banked >= cost; cost = this.nextCost(panel)) {
+      panel.banked -= cost;
+      const { base } = panel;
+      if (base.op === 'add') panel.base = { op: 'add', amount: base.amount + 1 };
+      else if (base.op === 'times') panel.base = { op: 'times', factor: BETTER_FACTOR[base.factor]! };
     }
-    const full = !this.stopsBullets(panel);
-    if (full) panel.banked = 0;
+    if (panel.base === before) return;
     this.ctx.emit({
       type: 'gateCharged',
       id: pair.id,
       side,
       value: this.valueOf(panel),
       turnedGood: !wasGood && isGoodGate(panel.base),
-      full,
     });
   }
 
@@ -127,10 +128,6 @@ export class Gates {
       if (pair.taken === null && pair.z <= 0) this.pass(pair);
     }
     removeWhere(this.list, (pair) => pair.z < BEHIND);
-  }
-
-  private capOf(panel: GatePanel): number {
-    return panel.cap + (this.powers.tier('gate_jammer')?.extraCap ?? 0);
   }
 
   private pass(pair: GatePair): void {

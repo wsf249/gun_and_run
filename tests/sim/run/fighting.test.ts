@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CRATE, RAMMER } from '../../../src/sim/content/combat';
+import { CRATE, RAMMER, SQUAD } from '../../../src/sim/content/combat';
+import { RIFLE, SQUAD_CORE_SLOTS, slotOffset } from '../../../src/sim/geometry';
 import { SPRINT } from '../../../src/sim/modes/sprint';
 import { Squad } from '../../../src/sim/run/Squad';
-import { emptyRun, eventsOf, play } from '../../helpers/runHelpers';
+import { addPanel, emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
 
 const RAIDER_HEALTH = SPRINT.raiderHealth[0]![1];
 
@@ -23,14 +24,53 @@ describe('squad', () => {
 
   it('40 soldiers fire about as much as the car', () => {
     const run = emptyRun({ squad: 40 });
-    run.crates.spawn(0, 900, 1e9);
-    run.step(1000 / 60, { targetX: 0 });
+    const wall = addPanel(1, { costPerPoint: 1e9 });
+    run.gates.spawn(900, wall, wall);
     play(run, 2800);
     const { car, squad } = run.stats.damage;
-    expect(car! / squad!).toBeGreaterThan(0.8);
-    expect(car! / squad!).toBeLessThan(1.25);
+    expect(car! / squad!).toBeGreaterThan(0.7);
+    expect(car! / squad!).toBeLessThan(1.1);
+  });
+
+  it('every shot leaves the rifle of a soldier who is there, all of them take turns, and more soldiers fire more', () => {
+    const shotsOf = (soldiers: number): number[] => {
+      const run = emptyRun({ squad: soldiers });
+      const shooters: number[] = [];
+      for (let i = 0; i < 180; i++) {
+        const known = new Set(run.guns.bullets);
+        const events = play(run, 1);
+        shooters.push(...eventsOf(events, 'squadShot').map((e) => e.soldier));
+        for (const bullet of run.guns.bullets) {
+          if (known.has(bullet) || bullet.shooter !== 'squad') continue;
+          const place = slotOffset(bullet.soldier, SQUAD_CORE_SLOTS);
+          expect(bullet.x).toBeCloseTo(run.car.x + place.x + RIFLE.x, 6);
+          expect(bullet.soldier).toBeLessThan(soldiers);
+        }
+      }
+      return shooters;
+    };
+    const [few, many] = [shotsOf(5), shotsOf(50)];
+    expect(new Set(few).size).toBe(5);
+    expect(new Set(many).size).toBe(50);
+    expect(many.length).toBeGreaterThan(few.length * 3);
+  });
+
+  it('never fills the road with bullets, whatever speeds it up: shots get stronger instead', () => {
+    const run = withPower('war_drums', 3, { squad: 60 });
+    run.squad.startOverdrive(60, 2);
+    const shots = eventsOf(play(run, 1000), 'squadShot').length;
+    expect(shots).toBeLessThanOrEqual(SQUAD.mostShots + 2);
+    expect(run.guns.bullets.length).toBeLessThan(110);
+  });
+
+  it('a car without soldiers has no squad fire', () => {
+    const run = emptyRun({ car: 'nomad', squad: 40 });
+    expect(eventsOf(play(run, 1000), 'squadShot')).toHaveLength(0);
   });
 });
+
+/** 280 ms. */
+const REACTION_STEPS = 17;
 
 /** Packs right in front of the squad, so shots hardly matter. */
 describe('raider packs', () => {
@@ -57,6 +97,7 @@ describe('raider packs', () => {
 
     const doomed = emptyRun({ squad: 0 });
     doomed.packs.spawn(0, 140, 60);
+    doomed.packs.spawn(0, 260, 60);
     play(doomed, 4000);
     expect(doomed.result?.reason).toBe('wrecked');
     expect(doomed.car.health).toBe(0);
@@ -77,12 +118,50 @@ describe('raider packs', () => {
     expect([run.squad.count, run.car.health]).toEqual([0, 100]);
   });
 
-  it('can be dodged by steering away early', () => {
-    const run = emptyRun();
-    run.packs.spawn(-165, 500, 10);
-    play(run, 5000, 300);
-    expect(run.squad.count).toBe(10);
-    expect(run.packs.list).toHaveLength(0);
+  /** Soldiers lost by someone with a human reaction time who waits on one side and crosses over once the raiders are this close. */
+  const dodging = (crossAt: number): number => {
+    const run = emptyRun({ squad: 20 });
+    run.packs.spawn(-165, 900, 40);
+    let x = -250;
+    for (let late = REACTION_STEPS; run.packs.list.length > 0; ) {
+      if (run.packs.list.some((pack) => pack.z < crossAt)) late -= 1;
+      if (late < 0) x += Math.min(14, 280 - x);
+      play(run, 1, x);
+    }
+    return 20 - run.squad.count;
+  };
+
+  it('can be dodged by a swerve at the right moment, not by crossing too early or too late', () => {
+    expect(dodging(350)).toBe(0);
+    expect(dodging(150)).toBeGreaterThan(8);
+    expect(dodging(650)).toBeGreaterThan(5);
+  });
+
+  it('only those who reach the squad fight; the rest run past and leave it alone', () => {
+    const run = emptyRun({ squad: 20 });
+    run.packs.spawn(150, 160, 30);
+    const [pack] = run.packs.list;
+    const events = play(run, 2500);
+    const [parted] = eventsOf(events, 'packParted');
+    expect(parted).toMatchObject({ id: pack!.id, left: null });
+    expect(parted!.met + parted!.right!.count).toBeLessThanOrEqual(30);
+    expect(parted!.right!.count).toBeGreaterThan(3);
+    const lost = 20 - run.squad.count;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeLessThanOrEqual(parted!.met);
+    expect(run.packs.list.every(({ stance }) => stance === 'passing')).toBe(true);
+  });
+
+  it('parting never makes or loses a raider', () => {
+    for (const x of [-200, -90, 0, 60, 170]) {
+      const run = emptyRun({ squad: 12 });
+      run.packs.spawn(x, 200, 60);
+      const total = (): number => run.stats.kills + run.packs.list.reduce((n, pack) => n + pack.count, 0);
+      for (let i = 0; i < 90; i++) {
+        play(run, 1);
+        expect(total()).toBe(60);
+      }
+    }
   });
 });
 

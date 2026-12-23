@@ -1,4 +1,4 @@
-import { OVERDRIVE } from '../content/combat';
+import { OVERDRIVE, SQUAD } from '../content/combat';
 import { SQUAD_CORE_SLOTS, crowdRadius } from '../geometry';
 
 /**
@@ -39,6 +39,11 @@ export class Squad {
 
   get fireRate(): number {
     return this.overdriveLeftMs > 0 ? OVERDRIVE.fireRate : 1;
+  }
+
+  /** Damage a second of everyone firing, before upgrades and drums. */
+  get firepower(): number {
+    return SQUAD.firepower * Math.pow(this.soldiers, SQUAD.growth);
   }
 
   /** Distance from the car to the edge of the crowd: more soldiers, wider squad. */

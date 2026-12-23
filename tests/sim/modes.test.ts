@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CAR_IDS } from '../../src/sim/content/cars';
 import { ALL_BOSS_IDS } from '../../src/sim/content/enemies';
-import { ALL_PATTERN_IDS, deckOf, getPattern, threatsIn, type PatternId, type Threat } from '../../src/sim/content/patterns';
+import { ALL_PATTERN_IDS, HARD_CRATES, deckOf, getPattern, threatsIn, type PatternId, type Threat } from '../../src/sim/content/patterns';
 import { ALL_POWER_IDS, STARTER_POWERS } from '../../src/sim/content/powers';
 import { scrapFor } from '../../src/sim/content/scrap';
 import { LAST_STAGE, STAGES, STARTER_CAR, stageMode, threatsBy, unlockedBefore } from '../../src/sim/modes/campaign';
 import { PREVIEWS, bossMode, bossStartMs, previewMode } from '../../src/sim/modes/debug';
 import { ENDLESS } from '../../src/sim/modes/endless';
+import { typicalPlayer } from '../../src/sim/modes/typical';
+import type { BeatStream, ModeConfig } from '../../src/sim/modes/types';
+import { SIM_STEP_MS } from '../../src/sim/FixedStep';
 import { Rng } from '../../src/sim/rng';
 import { DeckBag } from '../../src/sim/run/DeckBag';
+import { applyGate, type GateValue } from '../../src/sim/run/gateMath';
 import { Run } from '../../src/sim/run/Run';
+import { playRun } from '../../tools/balance/play';
 import { eventsOf, play } from '../helpers/runHelpers';
 
 const unlocks = STAGES.flatMap((stage) => stage.unlocks);
@@ -74,6 +79,74 @@ describe('the road', () => {
   });
 });
 
+/** Plays a stage's road with one pattern over and over, from `atMs` on. */
+function roadOf(stage: number, atMs: number, more: Partial<BeatStream>): ModeConfig {
+  const mode = stageMode(stage);
+  const stream = { ...mode.stream!, fromMs: atMs + 5000, firstCrateMs: Infinity, everyMs: [[0, 60_000]] as const, ...more };
+  return { ...mode, beats: [], lessons: [], meetings: [], lengthMs: null, stream };
+}
+
+describe('gate pairs', () => {
+  const pairsOf = (stage: number, squad: number, pattern: PatternId): (readonly [GateValue, GateValue])[] =>
+    Array.from({ length: 25 }, (_, seed) => {
+      const mode = roadOf(stage, 60_000, { decks: [{ fromMs: 0, patterns: [pattern] }] });
+      const run = new Run({ mode, car: 'mule', seed, squad, startMs: 60_000 });
+      while (run.gates.list.length === 0) play(run, 1);
+      const [pair] = run.gates.list;
+      return [pair!.left.base, pair!.right.base] as const;
+    });
+
+  it('two adds are never the same, and far closer from stage 3 on than in stage 1', () => {
+    const shares = (stage: number): number[] =>
+      pairsOf(stage, 25, 'opening').map((pair) => {
+        const [low, high] = pair.map((value) => (value.op === 'add' ? value.amount : NaN)).sort((a, b) => a - b) as [number, number];
+        expect(low).toBeLessThan(high);
+        return low / high;
+      });
+    const mean = (all: number[]): number => all.reduce((a, b) => a + b) / all.length;
+    expect(mean(shares(1))).toBeLessThan(0.5);
+    expect(mean(shares(4))).toBeGreaterThan(0.65);
+  });
+
+  it('the squad decides between a multiplier and an add, and which multiplier comes', () => {
+    const factors = (squad: number): Set<number> => new Set(pairsOf(5, squad, 'multiply').flatMap((pair) => pair.flatMap((value) => (value.op === 'times' ? [value.factor] : []))));
+    expect([...factors(12)]).toEqual([2]);
+    expect([...factors(24)]).toEqual([1.5]);
+    expect([...factors(55)]).toEqual([]);
+    const better = pairsOf(5, 24, 'multiply').map((pair) => pair.map((value) => applyGate(value, 24)) as [number, number]).filter(([a, b]) => a !== b);
+    const times = pairsOf(5, 24, 'multiply').map((pair) => pair.findIndex(({ op }) => op === 'times'));
+    const timesWins = better.filter((after, i) => after[times[i]!]! === Math.max(...after)).length;
+    expect(timesWins).toBeGreaterThan(3);
+    expect(timesWins).toBeLessThan(better.length - 3);
+  });
+
+  it('stage 1 has no multipliers, and stage 2 brings one to learn on', () => {
+    for (let seed = 0; seed < 6; seed++) {
+      const seen = new Set<string>();
+      playRun(seed, { mode: stageMode(1), bot: 'average', onStep: (run) => run.gates.list.forEach(({ left, right }) => seen.add(left.base.op).add(right.base.op)) });
+      expect([...seen]).toEqual(['add']);
+      let lesson = false;
+      playRun(seed, { mode: stageMode(2), bot: 'average', onStep: (run) => (lesson ||= run.timeMs < 9700 && run.gates.list.some(({ left, right }) => left.base.op === 'times' || right.base.op === 'times')) });
+      expect(lesson).toBe(true);
+    }
+  });
+});
+
+describe('crates', () => {
+  it.each(HARD_CRATES)('%s: whoever goes for it with the squad of the time gets it', (pattern) => {
+    let broken = 0;
+    const tries = [3, 5, 7, 8].flatMap((stage) => [35_000, 80_000].map((atMs) => [stage, atMs] as const));
+    for (const [stage, atMs] of tries) {
+      const { upgrades } = typicalPlayer(stage);
+      const mode = roadOf(stage, atMs, { firstCrateMs: atMs + 4000, crateEveryMs: 60_000, crateDecks: [{ fromMs: 0, patterns: [pattern] }] });
+      const run = new Run({ mode, car: 'rustbucket', seed: stage, startMs: atMs, upgrades });
+      for (let i = 0; i < 900 && run.cards === null && run.result === null; i++) run.step(SIM_STEP_MS, { targetX: run.crates.list[0]?.x ?? run.car.x });
+      if (run.cards !== null) broken += 1;
+    }
+    expect(broken).toBeGreaterThanOrEqual(tries.length - 1);
+  });
+});
+
 describe('decks', () => {
   it('deal every card once before any comes again, never the same twice running', () => {
     const deck: PatternId[] = ['charge', 'headOn', 'pincer', 'bothRed'];
@@ -107,7 +180,7 @@ describe('stage 1', () => {
     const crate = eventsOf([...events, ...play(run, 7000, 0)], 'crateBroken');
     expect(crate).toHaveLength(1);
     run.choose(0);
-    const meeting = eventsOf(play(run, 9000, 0), 'packBeaten');
+    const meeting = eventsOf(play(run, 10_000, 0), 'packBeaten');
     expect(meeting.length).toBeGreaterThan(0);
     expect(run.car.health).toBe(100);
   });

@@ -1,9 +1,6 @@
-import { CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS, clamp, slotOffset } from '../geometry';
+import { CAR_HALF_LENGTH, SOLDIER_EDGE, SQUAD_CORE_SLOTS, clamp, slotOffset } from '../geometry';
 import type { Car } from './Car';
 import type { Squad } from './Squad';
-
-/** Nobody runs off the road, so a squad at its edge is squeezed. */
-const EDGE = ROAD_HALF_WIDTH - 8;
 
 /** The ground that the car and its squad cover. Bigger squads cover more and get hit by more. */
 export class Formation {
@@ -43,7 +40,7 @@ export class Formation {
   soldiersBetween(left: number, right: number): number {
     let count = 0;
     for (let i = 0; i < this.squad.soldiers; i++) {
-      const x = clamp(this.x + slotOffset(i, SQUAD_CORE_SLOTS).x, -EDGE, EDGE);
+      const x = clamp(this.x + slotOffset(i, SQUAD_CORE_SLOTS).x, -SOLDIER_EDGE, SOLDIER_EDGE);
       if (x > left && x < right) count += 1;
     }
     return count;

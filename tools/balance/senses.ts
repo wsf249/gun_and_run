@@ -84,12 +84,15 @@ export function vehicleSpot(run: Run): number | null {
   return bomber?.x ?? null;
 }
 
+/** By now anyone has seen that the raiders won't stop coming before the boss does. */
+const LONG_FIGHT_MS = 60_000;
+
 /** Where to stand in a boss fight, warnings aside; null when there is none, or nothing to shoot. */
 export function bossSpot(run: Run, knowsWeakPoints: boolean, leftOver: (run: Run, pack: Pack) => number): number | null {
   const { fight } = run.bosses;
   if (fight === null) return null;
-  const pack = run.packs.list.find((p) => p.z > 60 && p.z < 460);
-  if (pack !== undefined && leftOver(run, pack) > 0) return pack.x;
+  const pack = run.packs.list.find((p) => p.stance !== 'passing' && p.z > 60 && p.z < 460);
+  if (pack !== undefined && fight.fightMs < LONG_FIGHT_MS && leftOver(run, pack) > 0) return pack.x;
   const { parts } = fight;
   if (parts.length === 0) {
     // Between the Overlord's sections there are gates to take instead.

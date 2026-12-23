@@ -1,6 +1,6 @@
 import type { CarId } from '../content/cars';
 import type { BossId } from '../content/enemies';
-import { deckOf, type PatternId, type Threat } from '../content/patterns';
+import { EASY_CRATES, HARD_CRATES, deckOf, type PatternId, type Threat } from '../content/patterns';
 import { STARTER_POWERS, type PowerId } from '../content/powers';
 import { SPRINT } from './sprint';
 import type { Beat, Curve, Lesson, LookId, Meeting, ModeConfig, ModeId } from './types';
@@ -89,9 +89,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'shieldTruck', pattern: 'shieldAlone', words: 'Swerve: shoot it as it turns' }],
     difficulty: [1, 2],
     meetings: [meet('plow', 135, 2400)],
-    toughness: 1.55,
+    toughness: 1.7,
     crowds: 1.6,
-    harm: 1.4,
+    harm: 1.5,
     unlocks: [car('mule')],
   },
   {
@@ -102,9 +102,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'bomber', pattern: 'bomberAlone', words: 'Bombs land on the marks' }],
     difficulty: [1, 3],
     meetings: [meet('fangs', 150, 2300, 1.1)],
-    toughness: 1.6,
+    toughness: 1.7,
     crowds: 1.48,
-    harm: 1.4,
+    harm: 1.45,
     unlocks: [mode('endless'), power('ram_plate')],
   },
   {
@@ -115,9 +115,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'leaper', pattern: 'leapersAlone', words: 'They leap: keep up' }],
     difficulty: [2, 3],
     meetings: [meet('plow', 75, 1500, 1.05), meet('hive', 165, 2300, 1.1)],
-    toughness: 1.75,
-    crowds: 1.42,
-    harm: 1.8,
+    toughness: 2.05,
+    crowds: 1.45,
+    harm: 1.95,
     unlocks: [car('longhorn'), power('oil_fire')],
   },
   {
@@ -128,9 +128,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'chainPair', pattern: 'chainAlone', words: 'Kill one car, or go round' }],
     difficulty: [2, 3],
     meetings: [meet('fangs', 85, 1900, 1.1), meet('plow', 180, 2500, 1.15)],
-    toughness: 1.7,
+    toughness: 2.0,
     crowds: 1.48,
-    harm: 1.7,
+    harm: 1.8,
     unlocks: [power('executioner'), power('nitro_lance')],
   },
   {
@@ -141,9 +141,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [{ threat: 'drumTruck', pattern: 'drumsAlone', words: 'The drums make them run' }],
     difficulty: [2, 4],
     meetings: [meet('hive', 90, 1500, 1.1), meet('fangs', 195, 3200, 1.2)],
-    toughness: 1.65,
+    toughness: 2.05,
     crowds: 1.4,
-    harm: 1.65,
+    harm: 1.85,
     unlocks: [car('nomad')],
   },
   {
@@ -157,9 +157,9 @@ export const STAGES: readonly StageDefinition[] = [
     ],
     difficulty: [2, 4],
     meetings: [meet('plow', 95, 2100, 1.15), meet('hive', 210, 3400, 1.2)],
-    toughness: 1.7,
-    crowds: 1.3,
-    harm: 1.65,
+    toughness: 2.35,
+    crowds: 1.35,
+    harm: 2.0,
     unlocks: [power('sharpshooters'), power('volatile_cargo')],
   },
   {
@@ -170,9 +170,9 @@ export const STAGES: readonly StageDefinition[] = [
     introduces: [],
     difficulty: [3, 4],
     meetings: [meet('fangs', 85, 2200, 1.2), meet('hive', 180, 3000, 1.2), meet('overlord', 235, 12_800)],
-    toughness: 1.7,
-    crowds: 1.12,
-    harm: 1.65,
+    toughness: 2.27,
+    crowds: 1.15,
+    harm: 1.95,
     unlocks: [power('emp_pulse')],
   },
 ];
@@ -227,7 +227,7 @@ export const LONG_ROAD = {
   crateHealth: [
     [0, 190],
     [60_000, 300],
-    [240_000, 560],
+    [240_000, 520],
   ],
   vehicleHealth: [
     [0, 200],
@@ -259,8 +259,8 @@ export const LONG_ROAD = {
       [240_000, 44],
     ],
     budgetRange: [0.35, 1.6],
-    multiplyMaxSquad: 22,
-    multipliesPerRun: 3,
+    multiplyMost: 15,
+    multipliesPerRun: 9,
   },
 } satisfies Partial<ModeConfig>;
 
@@ -279,7 +279,12 @@ const OPENING_LESSONS: readonly Lesson[] = [
   { atMs: 23_000, words: 'Shoot raiders before they reach you', until: 'pack' },
 ];
 
+/** How close two add gates are, by stage: from plain to see to a matter of where you shoot. */
+const CLOSENESS = [[0.3, 0.4], [0.5, 0.85], [0.7, 0.98]] as const;
 const FIRST_GATE_MS = 4_500;
+const SECOND_GATE_MS = 9_700;
+/** Multipliers are new in stage 2. */
+const MULTIPLY_LESSON: Lesson = { atMs: SECOND_GATE_MS - 3_600, words: 'x2 doubles your squad', until: 'gate' };
 const GATE_EVERY_MS = 6_400;
 /** The new thing gets a moment to itself, and a second look before it is mixed in. */
 const INTRODUCE_AT_MS = 15_500;
@@ -302,7 +307,7 @@ export function stageMode(number: number): ModeConfig {
   });
   const beats: readonly Beat[] = first
     ? OPENING_BEATS
-    : [{ atMs: FIRST_GATE_MS, deck: ['opening'] }, { atMs: FIRST_GATE_MS + 5_200, deck: ['charge', 'guardedAdd'] }, ...meetNew];
+    : [{ atMs: FIRST_GATE_MS, deck: ['opening'] }, { atMs: SECOND_GATE_MS, deck: number === 2 ? ['multiply'] : ['charge', 'guardedAdd'] }, ...meetNew];
   const streamFrom = beats[beats.length - 1]!.atMs + GATE_EVERY_MS;
 
   return {
@@ -319,6 +324,7 @@ export function stageMode(number: number): ModeConfig {
       ],
       firstCrateMs: first ? 36_000 : 13_000,
       crateEveryMs: 22_000,
+      crateDecks: [{ fromMs: 0, patterns: number < 3 ? EASY_CRATES : HARD_CRATES }],
       decks: [
         { fromMs: 0, patterns: deckOf(known, 1, early) },
         { fromMs: streamFrom, patterns: deckOf(all, Math.max(1, early - 1), early) },
@@ -330,12 +336,16 @@ export function stageMode(number: number): ModeConfig {
     lengthMs,
     harm: stage.harm,
     rise: null,
-    lessons: first ? OPENING_LESSONS : meetNew.filter(({ words }) => words !== '').map(({ atMs, words }) => ({ atMs: atMs - WORDS_BEFORE_MS, words, until: 'time' })),
+    lessons: first ? OPENING_LESSONS : [...(number === 2 ? [MULTIPLY_LESSON] : []), ...meetNew.filter(({ words }) => words !== '').map(({ atMs, words }): Lesson => ({ atMs: atMs - WORDS_BEFORE_MS, words, until: 'time' }))],
     packSize: scaled(LONG_ROAD.packSize, stage.crowds),
     raiderHealth: scaled(LONG_ROAD.raiderHealth, toughness),
-    crateHealth: scaled(LONG_ROAD.crateHealth, 1 + (toughness - 1) * 0.7),
+    crateHealth: scaled(LONG_ROAD.crateHealth, 1 + (toughness - 1) * 0.3),
     vehicleHealth: scaled(LONG_ROAD.vehicleHealth, toughness),
-    gates: { ...LONG_ROAD.gates, costPerPoint: scaled(LONG_ROAD.gates.costPerPoint, first ? 0.6 : 1 + (toughness - 1) * 0.6) },
+    gates: {
+      ...LONG_ROAD.gates,
+      costPerPoint: scaled(LONG_ROAD.gates.costPerPoint, first ? 0.85 : 1 + (toughness - 1) * 0.35),
+      lesserAdd: CLOSENESS[Math.min(number, CLOSENESS.length) - 1]!,
+    },
     finale: null,
     score: null,
   };

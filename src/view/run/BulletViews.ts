@@ -29,14 +29,15 @@ export class BulletViews {
     this.pool = hiddenPool(() => addArt(scene, SQUAD_SHOT, DEPTH.bullets));
   }
 
-  /** `carSize` makes the car's own shots bigger as they hit harder. */
-  update(bullets: readonly Bullet[], dtMs: number, alpha: number, carSize: number): void {
+  /** `carSize` makes the car's own shots bigger as they hit harder; `strayOf` says how far a soldier's shot starts from its path. */
+  update(bullets: readonly Bullet[], dtMs: number, alpha: number, carSize: number, strayOf: (soldier: number, z: number) => number): void {
     const { projection } = this;
     while (this.shown.length < bullets.length) this.shown.push(this.pool.acquire().setVisible(true));
     while (this.shown.length > bullets.length) this.pool.release(this.shown.pop()!);
     bullets.forEach((bullet, i) => {
       const z = lerp(bullet.prevZ, bullet.z, alpha);
-      const x = projection.x(lerp(bullet.prevX, bullet.x, alpha), z);
+      const stray = bullet.soldier < 0 ? 0 : strayOf(bullet.soldier, z);
+      const x = projection.x(lerp(bullet.prevX, bullet.x, alpha) + stray, z);
       const y = projection.y(z);
       const size = bullet.shooter === 'car' ? carSize * (bullet.crit ? CRIT_SIZE : 1) : 1;
       showFrame(this.shown[i]!, this.frames[bullet.shooter])

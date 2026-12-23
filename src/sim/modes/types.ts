@@ -29,9 +29,12 @@ export interface BeatStream {
   readonly everyMs: Curve;
   readonly firstCrateMs: number;
   readonly crateEveryMs: number;
-  /** Each deck is used from its time on, until the next one's. */
-  readonly decks: readonly { readonly fromMs: number; readonly patterns: readonly PatternId[] }[];
+  readonly crateDecks: DeckPlan;
+  readonly decks: DeckPlan;
 }
+
+/** Each deck is used from its time on, until the next one's. */
+export type DeckPlan = readonly { readonly fromMs: number; readonly patterns: readonly PatternId[] }[];
 
 /** An elite or boss that comes at a set point of the road. The road waits until it is beaten. */
 export interface Meeting extends BossStrength {
@@ -65,21 +68,25 @@ export interface Lesson {
   readonly until: 'steer' | 'gate' | 'charge' | 'crate' | 'pack' | 'time';
 }
 
+type Range = readonly [number, number];
+
 export interface GateTuning {
   /** Size of a plain add gate, before the budget and the car's bonus. */
   readonly add: Curve;
   readonly subtract: Curve;
-  /** Damage to raise a gate by one. */
+  /** Damage to raise a gate by the first point; those after it cost more and more. */
   readonly costPerPoint: Curve;
-  /** How far shooting can raise an add gate. Subtract gates can climb to the same size positive. */
-  readonly addCharge: number;
   /** Where the squad should roughly be. Gates lean towards it: a bit richer behind, leaner ahead. */
   readonly intendedSquad: Curve;
   readonly budgetRange: readonly [number, number];
-  /** The lesser of two add gates, as a share of the better one. */
-  readonly lesserAdd: number;
-  /** ×2 is replaced by an add gate above this squad, or once a run has used its share. */
-  readonly multiplyMaxSquad: number;
+  /** The lesser of two add gates, as a share of the better one: anything between these two. */
+  readonly lesserAdd: Range;
+  /** Soldiers a multiplier may bring at most: a squad too big for ×2 is offered ×1.5, and past that two adds. */
+  readonly multiplyMost: number;
+  /** The add gate beside a multiplier, as a share of what that brings. */
+  readonly rivalAdd: Range;
+  /** The subtract gate beside a ÷2, as a share of what that takes. */
+  readonly rivalCut: Range;
   readonly multipliesPerRun: number;
   /** Below this squad, pairs that can only cost soldiers are replaced by adds. */
   readonly mercySquad: number;

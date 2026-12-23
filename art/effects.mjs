@@ -40,6 +40,9 @@ const muzzle = () =>
   path('M0 -34 L5 -16 L15 -20 L8 -8 L11 2 L0 -2 L-11 2 L-8 -8 L-15 -20 L-5 -16 Z', '#fff6cf', 0) + path('M0 -24 L3 -12 L6 -4 L0 -5 L-6 -4 L-3 -12 Z', '#ffffff', 0);
 const blast = () =>
   path('M0 -40 L7 -24 L22 -34 L18 -19 L34 -18 L19 -8 L22 2 L0 -3 L-22 2 L-19 -8 L-34 -18 L-18 -19 L-22 -34 L-7 -24 Z', FIRE[2], 0) + path('M0 -28 L6 -16 L16 -20 L12 -8 L12 0 L0 -3 L-12 0 L-12 -8 L-16 -20 L-6 -16 Z', '#ffffff', 0);
+/** One rifle in the squad: small, and as teal as its shot. */
+const rifleFlash = () =>
+  path('M0 -25 L4 -13 L14 -15 L7 -6 L10 3 L0 0 L-10 3 L-7 -6 L-14 -15 L-4 -13 Z', TEAL[0], 0) + path('M0 -20 L3 -11 L8 -10 L4 -5 L0 -2 L-4 -5 L-8 -10 L-3 -11 Z', '#ffffff', 0);
 const railFlash = () =>
   path('M0 -46 L5 -14 L24 -8 L5 -3 L0 3 L-5 -3 L-24 -8 L-5 -14 Z', TEAL[2], 0) + path('M0 -34 L3 -12 L12 -8 L3 -5 L0 0 L-3 -5 L-12 -8 L-3 -12 Z', '#ffffff', 0);
 /** Nitro lance: anchored at its bottom middle, stretched ahead of the car. */
@@ -65,6 +68,7 @@ export const effects = {
   ...Object.fromEntries([21, 24, 27].map((seed, i) => [`smoke${i}`, [60, 60, smoke(seed)]])),
   muzzle: [36, 44, group(0, 14, muzzle())],
   muzzleBlast: [72, 48, group(0, 19, blast())],
+  muzzleRifle: [34, 36, group(0, 11, rifleFlash())],
   muzzleRail: [52, 54, group(0, 21, railFlash())],
   lance0: [70, 184, lance(3)],
   lance1: [70, 184, lance(-4)],

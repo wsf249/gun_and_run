@@ -123,6 +123,7 @@ export const FRAMES = {
     'smoke2',
     'muzzle',
     'muzzleBlast',
+    'muzzleRifle',
     'muzzleRail',
     'lance0',
     'lance1',

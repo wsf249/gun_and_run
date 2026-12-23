@@ -4,7 +4,7 @@ import { INK } from './palette';
 
 export const DIGITS = 'digits';
 
-const DIGIT_CHARS = '0123456789+-x÷!';
+const DIGIT_CHARS = '0123456789+-x÷!.';
 /** Painted large, as the squad's number is the biggest thing on a sharp screen. */
 const CELL_W = 128;
 const CELL_H = 160;

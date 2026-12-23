@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
-import { SQUAD_CORE_SLOTS, crowdRadius } from '../../sim/geometry';
-import { packRadius } from '../../sim/run/Packs';
+import { SQUAD_CORE_SLOTS, crowdRadius, packHalfWidth } from '../../sim/geometry';
 import type { Run } from '../../sim/run/Run';
 import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { CarView } from './CarView';
@@ -125,7 +124,7 @@ export class PowerViews {
     }
     for (const pack of run.packs.list) {
       if (pack.status.burns.length === 0) continue;
-      const reach = packRadius(pack.count) * 0.5;
+      const reach = packHalfWidth(pack) * 0.5;
       flame(pack.x - reach, pack.z + reach * 0.4, 0.7, 0.9, this.bodyFlames);
       flame(pack.x + reach, pack.z - reach * 0.3, 0.85, 0.9, this.bodyFlames);
     }

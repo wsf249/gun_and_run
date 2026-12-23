@@ -28,7 +28,7 @@ export function play(run: Run, ms: number, targetX = 0): RunEvent[] {
 }
 
 export function addPanel(amount: number, extra: Partial<GatePanel> = {}): GatePanel {
-  return { base: { op: 'add', amount }, cap: amount, start: amount, costPerPoint: 40, banked: 0, ...extra };
+  return { base: { op: 'add', amount }, start: amount, costPerPoint: 40, banked: 0, ...extra };
 }
 
 export const eventsOf = <T extends RunEvent['type']>(

@@ -1,13 +1,13 @@
 import type { ObjectPool } from '../../util/ObjectPool';
-import { slotOffset, type Point } from '../../sim/geometry';
+import { RIFLE, type Point } from '../../sim/geometry';
 import { ART_SCALE, type RunFrame } from '../art/sheets';
 import type { Light } from '../art/looks';
 import type { Projection } from './Projection';
-import { castShadow, showFrame, tintBy, type Sprite } from '../art/sprites';
+import { castShadow, showFrame, tintBy, type Sprite, type Stamps } from '../art/sprites';
 import { picture } from '../quality';
 
 /** Everything here is cosmetic: the sim only knows how many runners there are and where. */
-interface Runner {
+export interface Runner {
   sprite: Sprite;
   shadow: Sprite;
   cycle: RunCycle;
@@ -25,6 +25,8 @@ interface Runner {
   jitterX: number;
   jitterZ: number;
   flashMs: number;
+  /** Left of the kick of its last shot. */
+  firedMs: number;
 }
 
 /** Four steps of one run. */
@@ -39,11 +41,12 @@ export interface CrowdStyle {
   readonly depthAhead?: number;
   /** Stretches the crowd lengthwise; only the picture, the sim's crowd stays round. */
   readonly stretch?: number;
-  readonly coreSlots: number;
-  /** Where each of them stands, in place of the usual spiral; ask for `lineUp` when it changes. */
-  readonly placeOf?: (slot: number) => Point;
+  /** Where each of them stands; ask for `lineUp` or `regroup` when that changes. */
+  readonly placeOf: (slot: number) => Point;
   /** Shown while the crowd is in the air. */
   readonly airborne?: RunFrame;
+  /** Muzzle flashes, for a crowd that shoots. */
+  readonly flashes?: Stamps;
   /** Half-width of the road, so nobody runs off it. */
   readonly roadLimit: number;
 }
@@ -54,13 +57,19 @@ const BOB = 3;
 const DAMPING = 1.55;
 const JOIN_FLASH_MS = 320;
 const JITTER = 4;
+/** A shot's flash, and how far the kick throws the shooter back. */
+const FIRED_MS = 110;
+const KICK_PX = 5;
+/** Whoever is still this far from their place is running there, not shooting. */
+const OUT_OF_PLACE = 90;
+const STRAIGHT_AFTER = 190;
 /** From the middle of a runner down to the ground that its shadow is cast from. */
 const FEET = 6;
 
 /** `z` is relative to the crowd, like `Runner.z`. */
 export type FallListener = (x: number, z: number, frame: RunFrame) => void;
 
-/** Up to 60 runners that hold slots on a spiral, each following a little later than the next. */
+/** Runners that hold slots on a spiral, each following a little later than the next. */
 export class Crowd {
   private runners: Runner[] = [];
   private readonly spare: Runner[] = [];
@@ -100,6 +109,7 @@ export class Crowd {
       runner.jitterX = (Math.random() - 0.5) * JITTER;
       runner.jitterZ = (Math.random() - 0.5) * JITTER;
       runner.flashMs = from === null ? 0 : JOIN_FLASH_MS;
+      runner.firedMs = 0;
       this.runners.push(runner);
       this.layer(runner);
     }
@@ -126,14 +136,58 @@ export class Crowd {
     }
   }
 
+  /** Hands over the outermost `count` runners on one side, who stay where they are for now. */
+  release(count: number, side: -1 | 1): Runner[] {
+    this.runners.sort((a, b) => (a.x - b.x) * side);
+    return this.runners.splice(Math.max(0, this.runners.length - count));
+  }
+
+  /** Takes over runners released by a crowd of the same kind. */
+  adopt(runners: readonly Runner[]): void {
+    this.runners.push(...runners);
+  }
+
+  /** Gives everyone the free place nearest to where they are, as crowds do when they part. */
+  regroup(centerX: number): void {
+    const free = [...this.runners];
+    this.runners = [];
+    for (let slot = 0; free.length > 0; slot++) {
+      const place = this.placeOf(slot);
+      const away = (r: Runner): number => Math.hypot(r.x - centerX - place.x, r.z - place.z);
+      const nearest = free.reduce((a, b) => (away(b) < away(a) ? b : a));
+      free.splice(free.indexOf(nearest), 1);
+      nearest.slot = slot;
+      this.runners.push(nearest);
+      this.layer(nearest);
+    }
+  }
+
+  /** The one who holds this place has just fired. */
+  fired(slot: number): void {
+    const runner = this.runners.find((r) => r.slot === slot);
+    if (runner !== undefined) runner.firedMs = FIRED_MS;
+  }
+
+  /**
+   * How far across the road a shot is from its shooter, who runs a little behind the place that the
+   * rules shoot from. Fades over the first part of its way, so that it leaves the rifle it came from.
+   */
+  strayOf(slot: number, centerX: number, z: number): number {
+    const runner = this.runners.find((r) => r.slot === slot);
+    if (runner === undefined) return 0;
+    const { stretch = 1, roadLimit } = this.style;
+    const flown = z - runner.slotZ * stretch - RIFLE.z;
+    const stray = runner.x - clampTo(centerX + runner.slotX, roadLimit);
+    return flown > STRAIGHT_AFTER || Math.abs(stray) > OUT_OF_PLACE ? 0 : stray * (1 - Math.max(0, flown) / STRAIGHT_AFTER);
+  }
+
   /** Sends everyone to where they stand now. */
   lineUp(): void {
     for (const runner of this.runners) this.layer(runner);
   }
 
   private placeOf(slot: number): Point {
-    const { placeOf, coreSlots } = this.style;
-    return placeOf?.(slot) ?? slotOffset(slot, coreSlots);
+    return this.style.placeOf(slot);
   }
 
   /** Whoever stands nearer covers whoever is further up the road. */
@@ -167,6 +221,7 @@ export class Crowd {
     const dt = Math.min(dtMs, 34) / 1000;
     const { projection, style } = this;
     const { stretch = 1 } = style;
+    style.flashes?.start();
     for (const r of this.runners) {
       const goalX = clampTo(centerX + r.slotX + r.jitterX, style.roadLimit);
       const goalZ = r.slotZ * stretch + r.jitterZ;
@@ -178,6 +233,7 @@ export class Crowd {
       r.z += r.vz * dt;
       this.draw(r, dtMs, timeMs, centerZ, projection, running, liftPx);
     }
+    style.flashes?.finish();
   }
 
   private draw(
@@ -199,9 +255,17 @@ export class Crowd {
     if (r.shadow.visible !== runnerShadows) r.shadow.setVisible(runnerShadows);
     if (runnerShadows) castShadow(r.shadow, x, y + FEET * scale, this.style.light, scale);
     showFrame(r.sprite, liftPx > 0 && this.style.airborne !== undefined ? this.style.airborne : r.cycle[Math.floor(stride * r.cycle.length)]!)
-      .setPosition(x, y - Math.abs(swing) * BOB - liftPx)
+      .setPosition(x, y - Math.abs(swing) * BOB - liftPx + KICK_PX * (r.firedMs / FIRED_MS))
       .setScale(scale * ART_SCALE)
       .setRotation(clampTo(r.vx * 0.0009, 0.45) + swing * 0.05);
+    if (r.firedMs > 0) {
+      const { flashes, roadLimit } = this.style;
+      const inPlace = Math.abs(r.x) < roadLimit && r.flashMs <= 0;
+      if (flashes !== undefined && inPlace) {
+        flashes.next().setPosition(x + RIFLE.x * scale, y - RIFLE.z * scale).setScale(scale * ART_SCALE * (0.85 + 0.55 * (r.firedMs / FIRED_MS)));
+      }
+      r.firedMs = Math.max(0, r.firedMs - dtMs);
+    }
     if (r.flashMs > 0) {
       r.flashMs -= dtMs;
       tintBy(r.sprite, this.chilled, r.flashMs > 0 ? 0x86efac : 0xffffff);
@@ -230,5 +294,6 @@ function blankRunner(sprite: Sprite, shadow: Sprite, cycle: RunCycle): Runner {
     jitterX: 0,
     jitterZ: 0,
     flashMs: 0,
+    firedMs: 0,
   };
 }

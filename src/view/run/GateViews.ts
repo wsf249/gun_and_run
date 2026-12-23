@@ -79,6 +79,7 @@ class PanelView {
       /** Of the panel, in road units. */
       span: number;
       value: GateValue;
+      /** 0–1 towards the next point. */
       charge: number | null;
       /** Fades a passed gate out before it slides under the squad's number. */
       fade: number;
@@ -120,7 +121,7 @@ class PanelView {
       .setVisible(showCharge && charge > 0)
       .setPosition(x - (barWidth * (1 - (charge ?? 0))) / 2, y + height / 2 - 11 * scale)
       .setDisplaySize(Math.max(1, barWidth * (charge ?? 0)), 7 * scale)
-      .setTint(charge !== null && charge >= 1 ? COLORS.goodLight : COLORS.white);
+      .setTint(COLORS.white);
 
     setDigits(this.label, gateLabel(value));
     const base = value.op === 'times' ? TIMES_LABEL_SIZE : LABEL_SIZE;
@@ -199,7 +200,7 @@ export class GateViews {
           y: this.projection.y(z),
           scale,
           value: this.gates.valueOf(panel),
-          charge: this.gates.chargeOf(panel),
+          charge: this.gates.progressOf(panel),
           fade: Math.max(0, Math.min(1, 1 + (z + 50) / 90)),
           mood: pair.taken !== null ? (mine ? 'taken' : 'missed') : aimed ? (mine ? 'aimed' : 'dimmed') : 'plain',
         },

@@ -18,7 +18,9 @@ export const BOSS_NAMES: Record<BossId, string> = {
 export const VEHICLE_REPAIR = 10;
 
 /** `every` is from one leap to the next; bullets pass under a pack in the air. */
-export const LEAPER = { everyMs: 1500, airMs: 420, reach: 175, stopZ: 210, startZ: 860 } as const;
+export const LEAPER = {
+  /** After its last jump; they never sprint. */
+  chaseSpeed: 130, everyMs: 1500, airMs: 420, reach: 175, stopZ: 210, startZ: 860 } as const;
 export const WEAVER = { reach: 165, periodMs: 2600, chaseSpeed: 45 } as const;
 
 /**
@@ -91,8 +93,8 @@ export const DRUM_TRUCK = {
   callSize: 0.32,
   leaveSpeed: 420,
   /** What every raider on the road gains while the drums beat. */
-  runSpeed: 95,
-  chase: 1.6,
+  runSpeed: 80,
+  chase: 1.3,
 } as const;
 
 /** Vehicles that stay in front of you: never more than this many at once. */

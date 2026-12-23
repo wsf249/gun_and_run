@@ -1,13 +1,14 @@
 import { CRIT_DAMAGE, SQUAD } from '../content/combat';
 import type { GunDefinition } from '../content/cars';
 import { SIM_STEP_MS as STEP_MS } from '../FixedStep';
-import { CAR_HALF_LENGTH, GUN_RANGE, ROAD_HALF_WIDTH, clamp } from '../geometry';
+import { CAR_HALF_LENGTH, GUN_RANGE, RIFLE, ROAD_HALF_WIDTH, SOLDIER_EDGE, SQUAD_CORE_SLOTS, SQUAD_STRETCH, clamp, slotOffset } from '../geometry';
 import type { Rng } from '../rng';
 import type { Car } from './Car';
 import type { CarRule } from './CarRules';
 import type { Combat, Hit } from './Combat';
 import type { DamageSource } from './events';
 import type { PowerBook } from './PowerBook';
+import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
 import type { Target } from './Targets';
 
@@ -29,6 +30,8 @@ export interface Shot {
   splash: number;
   pierces: boolean;
   crit: boolean;
+  /** Which soldier fired it; -1 for everything else. */
+  soldier: number;
 }
 
 export interface Bullet extends Shot {
@@ -38,18 +41,21 @@ export interface Bullet extends Shot {
   readonly struck: number[];
 }
 
-const PLAIN = { vx: 0, range: GUN_RANGE, farDamage: 1, splash: 0, pierces: false, crit: false } as const;
+const PLAIN = { vx: 0, range: GUN_RANGE, farDamage: 1, splash: 0, pierces: false, crit: false, soldier: -1 } as const;
 /** Aimed shots reach a target at least this much later, so nothing flies sideways. */
 const MIN_FLIGHT_S = 0.12;
 
 export type CarHitListener = (hit: Hit, bullet: Readonly<Bullet>) => void;
 
-/** The car's gun, the squad's shared streams, and every bullet a power fires. */
+/** Turns taken by this share of the squad at a time never bunch up on one side, however many there are. */
+const TURN = 0.618034;
+
+/** The car's gun, the soldiers' rifles, and every bullet a power fires. */
 export class Guns {
   readonly bullets: Bullet[] = [];
-  /** Volleys fired so far, for whoever shows or sounds them. */
+  /** Volleys and rifle shots fired so far, for whoever shows or sounds them. */
   carVolleys = 0;
-  squadVolleys = 0;
+  squadShots = 0;
   private readonly spare: Bullet[] = [];
   private carWaitMs = 0;
   private squadWaitMs = 0;
@@ -58,6 +64,7 @@ export class Guns {
   private carHitListener: CarHitListener = () => {};
 
   constructor(
+    private readonly ctx: RunContext,
     private readonly car: Car,
     private readonly squad: Squad,
     private readonly powers: PowerBook,
@@ -127,6 +134,7 @@ export class Guns {
         splash: gun.splash,
         pierces: gun.pierces,
         crit,
+        soldier: -1,
       });
     }
   }
@@ -142,32 +150,39 @@ export class Guns {
     return level === 0 ? 0 : gun.extraShots[level - 1]!;
   }
 
+  /** Every shot comes from one of the soldiers on the road, who take turns. */
   private fireSquad(dtMs: number): void {
-    const { soldiers, radius } = this.squad;
+    const { soldiers, firepower } = this.squad;
+    this.squadWaitMs -= dtMs;
+    if (soldiers === 0) {
+      this.squadWaitMs = 0;
+      return;
+    }
     const tier = this.powers.tier('war_drums');
     const drums = tier === null ? 1 : 1 + tier.fireRate + tier.perSoldier * soldiers;
-    this.squadWaitMs -= dtMs * this.squad.fireRate * drums;
-    if (this.squadWaitMs > 0) return;
-    this.squadWaitMs += 1000 / SQUAD.volleysPerSecond;
-    if (soldiers === 0) return;
-    this.squadVolleys += 1;
-    const source = this.isDrummed('squad', drums) ? 'war_drums' : 'squad';
-    const streams = soldiers >= SQUAD.bigFrom ? SQUAD.bigStreams : SQUAD.smallStreams;
-    const damage = (soldiers * SQUAD.damagePerSecondEach) / (SQUAD.volleysPerSecond * streams.length);
-    for (const lane of streams) {
+    const tempo = this.squad.fireRate * drums;
+    const shotsPerSecond = Math.min(SQUAD.mostShots, (SQUAD.shots + SQUAD.shotsEach * soldiers) * tempo);
+    const damage = (firepower * tempo * this.car.definition.squadDamage) / shotsPerSecond;
+    for (; this.squadWaitMs <= 0; this.squadWaitMs += 1000 / shotsPerSecond) {
+      this.squadShots += 1;
+      const soldier = Math.floor(((this.squadShots * TURN) % 1) * soldiers);
+      const place = slotOffset(soldier, SQUAD_CORE_SLOTS);
       this.launch({
         ...PLAIN,
-        x: clamp(this.car.x + lane * radius, -ROAD_HALF_WIDTH, ROAD_HALF_WIDTH),
-        z: radius * 0.7,
+        x: clamp(this.car.x + place.x, -SOLDIER_EDGE, SOLDIER_EDGE) + RIFLE.x,
+        z: place.z * SQUAD_STRETCH + RIFLE.z,
+        vx: (-place.x * SQUAD.converge * SQUAD.bulletSpeed) / GUN_RANGE,
         speed: SQUAD.bulletSpeed,
         damage,
         shooter: 'squad',
-        source,
+        source: this.isDrummed('squad', drums) ? 'war_drums' : 'squad',
+        soldier,
       });
+      this.ctx.emit({ type: 'squadShot', soldier });
     }
   }
 
-  /** Whether this volley is one that only the drums' `rate` has made possible. */
+  /** Whether this volley or shot is one that only the drums' `rate` has made possible. */
   private isDrummed(who: 'car' | 'squad', rate: number): boolean {
     this.drummed[who] += 1 - 1 / rate;
     if (this.drummed[who] < 1) return false;

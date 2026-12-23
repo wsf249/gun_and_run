@@ -8,6 +8,7 @@ import type { ModeConfig } from '../../src/sim/modes/types';
 import { TYPICAL_SCRAP, spendAsUsual, typicalPlayer } from '../../src/sim/modes/typical';
 import type { DamageSource } from '../../src/sim/run/events';
 import { ALL_BOTS, type BotName } from './bots';
+import { watchChoices, type Choices, type PackRecord } from './choices';
 import { MOST_TRIES, playCareer, type Career, type StageRecord } from './career';
 import { watchPacing, type Pacing } from './pacing';
 import type { Person } from './people';
@@ -81,6 +82,94 @@ export function loadoutFor(stage: number): PlayOptions {
 }
 
 const AVERAGE: Person = { skill: 1 };
+
+// What players do with what the road offers.
+
+/** Every road, with the car of the time. The Nomad has no squad to look at, so the Longhorn stands in for it. */
+function roads(): readonly { readonly name: string; readonly options: PlayOptions }[] {
+  const onFoot = (options: PlayOptions): PlayOptions => (options.car === 'nomad' ? { ...options, car: 'longhorn' } : options);
+  return [
+    { name: 'sprint', options: { mode: SPRINT } },
+    ...STAGES.map(({ number, name }) => ({ name: `${number} ${name}`, options: { mode: stageMode(number), ...onFoot(loadoutFor(number)) } })),
+    { name: 'endless', options: { mode: ENDLESS, ...loadoutFor(6) } },
+  ];
+}
+
+function watched(seed: number, options: PlayOptions): { readonly run: PlayedRun; readonly choices: Choices } {
+  const { onStep, onEvent, result } = watchChoices();
+  const run = playRun(seed, { ...options, onStep, onEvent });
+  return { run, choices: result() };
+}
+
+const CHOICES_WIDTHS = [-18, 6, 7, 7, 6, 9, 6, 7, 8, 6, 5, 7, 8, 8, 8];
+const CHOICES_HEADER = columns(CHOICES_WIDTHS, ['road', 'pairs', 'better', 'rising', 'raise', 'red>green', 'crates', 'broken', 'crashed', 'packs', 'shot', 'fought', 'avoided', 'met', 'c/s/p %']);
+
+function choicesRow(name: string, options: PlayOptions, seeds: number): Row {
+  return row(seeds, (i) => watched(9000 + i, { bot: AVERAGE, ...options }), (all) => {
+    const gates = all.flatMap(({ choices }) => choices.gates);
+    const told = gates.filter(({ firstBetter }) => firstBetter !== null);
+    const adds = gates.flatMap(({ add }) => (add === null ? [] : [add]));
+    const green = adds.filter(({ from }) => from > 0);
+    const red = adds.filter(({ from }) => from < 0);
+    const crates = (read: (c: Choices['crates']) => number): number => sum(all.map(({ choices }) => read(choices.crates)));
+    const packs = all.flatMap(({ choices }) => choices.packs);
+    const fate = (wanted: string): string => pct(mean(packs.map((p) => Number(p.fate === wanted))));
+    return columns(CHOICES_WIDTHS, [
+      name,
+      (gates.length / all.length).toFixed(1),
+      sharePm(told.map(({ firstBetter }) => firstBetter === true)),
+      pct(mean(green.map(({ rising }) => Number(rising)))),
+      signed(mean(green.map(({ from, to }) => to - from)), 1),
+      red.length < 5 ? '-' : `${pct(mean(red.map(({ to }) => Number(to > 0))))} of ${red.length}`,
+      (crates((c) => c.seen) / all.length).toFixed(1),
+      pct(crates((c) => c.broken) / crates((c) => c.seen)),
+      pct(crates((c) => c.crashed) / crates((c) => c.seen)),
+      (packs.length / all.length).toFixed(1),
+      fate('shot'),
+      fate('fought'),
+      fate('avoided'),
+      pct(mean(packs.filter((p) => p.fate !== 'shot').map((p) => p.met))),
+      damageOf(summaryOf(all.map(({ run }) => run))),
+    ]);
+  });
+}
+
+const DODGER_WIDTHS = [-18, 6, 9, 8, 10, 10, 8];
+const DODGER_HEADER = columns(DODGER_WIDTHS, ['road', 'packs', 'raiders', 'met', 'leapers', 'weavers', 'better']);
+
+/** Someone who only ever dodges: how often it works, and whether it leaves the better gate within reach. */
+function dodgerRow(name: string, options: PlayOptions, seeds: number): Row {
+  return row(seeds, (i) => watched(500 + i, { ...options, bot: 'dodger', godMode: true }).choices, (all) => {
+    const packs = all.flatMap((choices) => choices.packs).filter((p) => p.fate !== 'shot');
+    const of = (kind: PackRecord['kind']): readonly PackRecord[] => packs.filter((p) => p.kind === kind);
+    const avoided = (some: readonly PackRecord[]): string => (some.length < 5 ? '-' : sharePm(some.map((p) => p.fate === 'avoided')));
+    const told = all.flatMap(({ gates }) => gates).filter(({ firstBetter }) => firstBetter !== null);
+    return columns(DODGER_WIDTHS, [
+      name,
+      (packs.length / all.length).toFixed(1),
+      avoided(of('raider')),
+      pct(mean(of('raider').map((p) => p.met))),
+      avoided(of('leaper')),
+      avoided(of('weaver')),
+      pct(mean(told.map(({ firstBetter }) => Number(firstBetter)))),
+    ]);
+  });
+}
+
+const THINKING_WIDTHS = [-18, 9, 9, 8, 12, 12];
+const THINKING_HEADER = columns(THINKING_WIDTHS, ['road', 'thinks', 'counts', 'gain', 'peak', 'peak']);
+
+/** What weighing a gate against the squad, the raiders and the shots left is worth over going for the bigger number. */
+function thinkingRow(name: string, options: PlayOptions, seeds: number): Row {
+  const people: readonly Person[] = [AVERAGE, { ...AVERAGE, countsOnly: true }];
+  return row(seeds, (i) => people.map((bot) => playRun(7000 + i, { ...options, bot })), (all) => {
+    // Points and metres where nothing can be won.
+    const good = (run: PlayedRun): number => (options.mode!.stage === null ? run.result.score : Number(run.result.won) * 100);
+    const [thinks, counts] = [0, 1].map((who) => all.map((runs) => good(runs[who]!))) as [number[], number[]];
+    const peak = (who: number): string => meanPm(all.map((runs) => runs[who]!.result.squadPeak), 0);
+    return columns(THINKING_WIDTHS, [name, mean(thinks).toFixed(0), mean(counts).toFixed(0), meanPm(thinks.map((n, i) => n - counts[i]!), 0), peak(0), peak(1)]);
+  });
+}
 
 // The sprint.
 
@@ -381,6 +470,22 @@ export function balanceSections(scale: number): Section[] {
       rows: ALL_BOTS.map((bot) => sprintRow('rustbucket', bot, runs(60))),
     },
     { title: `Cars, sprint, ${runs(60)} seeds`, header: SPRINT_HEADER, rows: (['sensible', 'average'] as const).flatMap((bot) => ALL_CAR_IDS.map((car) => sprintRow(car, bot, runs(60)))) },
+    {
+      title: `Choices, average player, ${runs(24)} seeds: gates (side taken promised more at first sight; adds still rising on arrival, and by how much; reds turned green), crates, packs (share of raiders met), damage`,
+      header: CHOICES_HEADER,
+      rows: roads().map(({ name, options }) => choicesRow(name, options, runs(24))),
+    },
+    {
+      title: `Dodger: someone who does nothing but dodge, ${runs(12)} seeds: packs avoided, share of raiders met all the same, better gate taken`,
+      header: DODGER_HEADER,
+      // Nothing would ever end an endless run on which hits cost no health.
+      rows: roads().filter(({ options }) => options.mode !== ENDLESS).map(({ name, options }) => dodgerRow(name, options, runs(12))),
+    },
+    {
+      title: `Thinking at gates, average player, ${runs(48)} seeds: weighing both sides against always taking the bigger number (% of stages won; points; metres)`,
+      header: THINKING_HEADER,
+      rows: roads().filter((_, i) => i === 0 || i > 3).map(({ name, options }) => thinkingRow(name, options, runs(48))),
+    },
     {
       title: `Campaign stage by stage, average player with the newest car, powers and upgrades of the time, ${runs(30)} seeds`,
       header: STAGE_HEADER,

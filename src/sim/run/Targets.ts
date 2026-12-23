@@ -78,6 +78,8 @@ export interface TargetGroup<T extends Target = Target> {
   halfDepthAt(target: T, x: number): number;
   /** From a point to its edge; negative inside. */
   gapTo(target: T, from: Point): number;
+  /** For groups of many bodies: how many stand within the circle. */
+  within?(target: T, at: Point, radius: number): number;
   /** Takes the damage as it is: boosts are already in. `x`, `z` say where, for the view. */
   damage(target: T, amount: number, source: DamageSource, x?: number, z?: number): void;
 }

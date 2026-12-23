@@ -83,7 +83,6 @@ export class CarStage {
         light: this.look.light,
         depth: DEPTH.squad,
         depthAhead: DEPTH.squadAhead,
-        coreSlots: SQUAD_CORE_SLOTS,
         placeOf: (slot) => this.places[slot] ?? { x: 0, z: 0 },
         roadLimit: ROAD_HALF_WIDTH,
       },

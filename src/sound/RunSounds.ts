@@ -15,11 +15,14 @@ const ALARM_BELOW = 0.3;
 const ALARM_AGAIN_ABOVE = 0.45;
 /** A crowd's fire is a little louder than a handful's. */
 const crowdGain = (soldiers: number): number => Math.min(4, soldiers / 12);
+/** Not every shot is heard, only a patter that quickens as the squad grows. */
+const patterMs = (soldiers: number): number => 170 - Math.min(80, soldiers * 1.6);
 
 /** Turns what happens in a run into sounds. Reads the run and never changes it. */
 export class RunSounds {
   private carVolleys: number;
-  private squadVolleys: number;
+  private squadShots: number;
+  private squadHeardMs = -Infinity;
   private alarmReady = true;
 
   constructor(
@@ -27,7 +30,7 @@ export class RunSounds {
     private readonly play: (cue: Play) => void,
   ) {
     this.carVolleys = run.guns.carVolleys;
-    this.squadVolleys = run.guns.squadVolleys;
+    this.squadShots = run.guns.squadShots;
   }
 
   /** For music in layers. */
@@ -50,8 +53,9 @@ export class RunSounds {
       // Rounds that hit harder sound deeper.
       this.play({ sound: GUNS[car.definition.id], pan, pitch: 1 / (1 + (rule.damage - 1) * 0.12) });
     }
-    if (guns.squadVolleys !== this.squadVolleys) {
-      this.squadVolleys = guns.squadVolleys;
+    if (guns.squadShots !== this.squadShots && this.run.timeMs - this.squadHeardMs >= patterMs(squad.soldiers)) {
+      this.squadShots = guns.squadShots;
+      this.squadHeardMs = this.run.timeMs;
       this.play({ sound: 'squad', pan, gain: crowdGain(squad.soldiers) });
     }
     const health = car.health / car.maxHealth;

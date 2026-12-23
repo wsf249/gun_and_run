@@ -1,3 +1,4 @@
+import { HARD_CRATES } from '../content/patterns';
 import type { FinaleTuning, ModeConfig, ScoreTuning } from './types';
 
 /** One minute: a gate pair about every 4 s, three crates, a guarded ×2, then the charge. */
@@ -18,11 +19,11 @@ export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly scor
     { atMs: 16_000, deck: ['guardedAdd', 'headOn'] },
     { atMs: 19_600, deck: ['rammerAdds', 'rammerRed'] },
     { atMs: 23_200, deck: ['guardedMultiply', 'guardedOverRed', 'pincer'] },
-    { atMs: 27_800, deck: ['crateBesideGate', 'crateBeforeRed'] },
+    { atMs: 27_800, deck: HARD_CRATES },
     { atMs: 31_400, deck: ['bothRed', 'lesserEvil'] },
     { atMs: 35_000, deck: ['ambush'] },
     { atMs: 38_600, deck: ['rammerRed', 'rammerAdds', 'guardedMultiply'] },
-    { atMs: 43_000, deck: ['crateBesideGate', 'crateBeforeRed'] },
+    { atMs: 43_000, deck: HARD_CRATES },
     { atMs: 46_600, deck: ['lesserEvil', 'bothRed', 'pincer'] },
     { atMs: 51_000, deck: ['finalMultiply'] },
     { atMs: 55_200, deck: ['pincer', 'headOn'] },
@@ -72,7 +73,6 @@ export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly scor
       [0, 40],
       [50_000, 80],
     ],
-    addCharge: 3,
     intendedSquad: [
       [0, 10],
       [12_000, 18],
@@ -80,9 +80,11 @@ export const SPRINT: ModeConfig & { readonly finale: FinaleTuning; readonly scor
       [50_000, 40],
     ],
     budgetRange: [0.6, 1.6],
-    lesserAdd: 0.3,
-    multiplyMaxSquad: 28,
-    multipliesPerRun: 1,
+    lesserAdd: [0.7, 0.98],
+    multiplyMost: 18,
+    rivalAdd: [0.7, 1.9],
+    rivalCut: [0.4, 1.4],
+    multipliesPerRun: 3,
     mercySquad: 7,
   },
   finale: {

@@ -178,7 +178,7 @@ export class Run {
     const { combat, squad, car, powers, soldiers } = this;
     const ramming = new Ramming(ctx, powers, combat);
     const enemyRng = new Rng(options.seed ^ 0x1f83d9ab);
-    this.packs = new Packs(ctx, car, squad, soldiers, powers, ramming, enemyRng);
+    this.packs = new Packs(ctx, car, squad, formation, soldiers, powers, ramming, enemyRng);
     this.crates = new Crates(ctx, formation, squad, soldiers, ramming, () => this.earnDraft());
     const { packs, warnings } = this;
     const world: EnemyWorld = { ctx, car, formation, soldiers, powers, ramming, warnings, packs, rng: enemyRng };
@@ -206,7 +206,7 @@ export class Run {
     this.rule = createCarRule(ctx.car.rule, { ctx, car, squad, combat });
     soldiers.onHurt(() => this.rule.hurt());
     const rng = new Rng(options.seed ^ 0x2f6e2b1);
-    this.guns = new Guns(car, squad, powers, combat, this.rule, rng);
+    this.guns = new Guns(ctx, car, squad, powers, combat, this.rule, rng);
     this.effects = new PowerEffects({ ctx, powers, combat, car, squad, guns: this.guns, rng }, soldiers, this.guard);
     this.director = new Director(ctx, directorRng, this);
   }

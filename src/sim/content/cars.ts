@@ -60,6 +60,8 @@ export interface CarDefinition {
   readonly steerSpeed: number;
   readonly halfWidth: number;
   readonly gun: GunDefinition;
+  /** Multiplies the squad's fire. */
+  readonly squadDamage: number;
   /** Extra soldiers from every add gate; already included in the number the gate shows. */
   readonly addGateBonus: number;
   /** On top of the mode's cap. */
@@ -84,7 +86,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 2,
       barrelSpacing: 26,
       volleysPerSecond: 8,
-      damage: 6.3,
+      damage: 5.4,
       bulletSpeed: 1300,
       range: 940,
       spread: 0,
@@ -94,6 +96,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0,
       extraShots: [1, 2, 3],
     },
+    squadDamage: 1,
     addGateBonus: 3,
     squadCapBonus: 0,
     crushes: 0,
@@ -112,7 +115,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 7,
       barrelSpacing: 3,
       volleysPerSecond: 2.6,
-      damage: 7.5,
+      damage: 6.4,
       bulletSpeed: 1150,
       range: 740,
       spread: 0.24,
@@ -122,6 +125,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0.2,
       extraShots: [2, 4, 6],
     },
+    squadDamage: 1,
     addGateBonus: 0,
     squadCapBonus: 0,
     crushes: 0,
@@ -140,7 +144,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 2,
       barrelSpacing: 34,
       volleysPerSecond: 1.35,
-      damage: 30,
+      damage: 26,
       bulletSpeed: 760,
       range: 940,
       spread: 0,
@@ -150,6 +154,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0,
       extraShots: [1, 1, 2],
     },
+    squadDamage: 1,
     addGateBonus: 0,
     squadCapBonus: 20,
     crushes: 7,
@@ -168,7 +173,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 1,
       barrelSpacing: 9,
       volleysPerSecond: 20,
-      damage: 6.7,
+      damage: 5.7,
       bulletSpeed: 1500,
       range: 940,
       spread: 0,
@@ -178,6 +183,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0,
       extraShots: [1, 1, 2],
     },
+    squadDamage: 1,
     addGateBonus: 0,
     squadCapBonus: 0,
     crushes: 0,
@@ -196,7 +202,7 @@ const CARS: Record<CarId, CarDefinition> = {
       barrels: 1,
       barrelSpacing: 24,
       volleysPerSecond: 1.5,
-      damage: 42,
+      damage: 39,
       bulletSpeed: 2600,
       range: 940,
       spread: 0,
@@ -206,6 +212,7 @@ const CARS: Record<CarId, CarDefinition> = {
       critChance: 0,
       extraShots: [1, 2, 2],
     },
+    squadDamage: 1,
     addGateBonus: 0,
     squadCapBonus: 0,
     crushes: 0,

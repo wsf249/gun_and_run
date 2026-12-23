@@ -54,9 +54,12 @@ const CUES: Cues = {
     const sound = source === 'saw_blades' ? 'saw' : HITS[target];
     return sound === null ? [] : at(x, sound);
   },
-  gateCharged: (event) => (event.turnedGood ? only('chime') : only('gate_tick', { pitch: chargePitch(event), gain: event.full ? 4 : 0 })),
+  // `RunSounds` turns these into a steady patter.
+  squadShot: null,
+  packParted: null,
+  gateCharged: (event) => (event.turnedGood ? only('chime') : only('gate_tick', { pitch: chargePitch(event) })),
   gatePassed: ({ value, x }) => {
-    if (value.op === 'times') return only('gate_multiply', { pitch: value.factor > 2 ? 1.122 : 1 });
+    if (value.op === 'times') return only('gate_multiply', { pitch: value.factor > 2 ? 1.122 : value.factor < 2 ? 0.891 : 1 });
     if (value.op === 'add' && value.amount === 0) return only('gate_tick');
     return at(x, isGoodGate(value) ? 'gate_good' : 'gate_bad');
   },

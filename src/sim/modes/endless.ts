@@ -1,4 +1,4 @@
-import { deckOf, type Threat } from '../content/patterns';
+import { EASY_CRATES, HARD_CRATES, deckOf, type Threat } from '../content/patterns';
 import { LAST_STAGE, LONG_ROAD, scaled, threatsBy } from './campaign';
 import type { ModeConfig } from './types';
 
@@ -25,6 +25,10 @@ export const ENDLESS: ModeConfig = {
     ],
     firstCrateMs: 15_000,
     crateEveryMs: 26_000,
+    crateDecks: [
+      { fromMs: 0, patterns: EASY_CRATES },
+      { fromMs: 30_000, patterns: HARD_CRATES },
+    ],
     decks: [
       { fromMs: 0, patterns: deckOf(FAMILIAR, 1, 1) },
       { fromMs: 45_000, patterns: deckOf(FAMILIAR, 1, 2) },

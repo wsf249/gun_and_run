@@ -1,10 +1,11 @@
 import { PACK } from '../content/combat';
 import { DRUM_TRUCK, LEAPER, WEAVER, type PackKind } from '../content/enemies';
-import { BEHIND, CAR_HALF_LENGTH, PACK_CORE_SLOTS, ROAD_HALF_WIDTH, clamp, crowdRadius, type Point } from '../geometry';
+import { BEHIND, CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SOLDIER_EDGE, clamp, packHalfDepth, packHalfWidth, packSlot, type Point } from '../geometry';
 import { sampleCurve } from '../modes/types';
 import type { Rng } from '../rng';
 import type { Car } from './Car';
-import type { DamageSource } from './events';
+import type { DamageSource, Parted } from './events';
+import type { Formation } from './Formation';
 import { removeWhere } from './Gates';
 import type { PowerBook } from './PowerBook';
 import type { Ramming } from './Ramming';
@@ -24,7 +25,7 @@ export interface Pack extends Target {
   /** Where the jump ends, or the middle of a weaver's sway. */
   goalX: number;
   swayMs: number;
-  readonly startCount: number;
+  startCount: number;
   /** The pack shares its health; a raider falls each time this much is gone. */
   readonly raiderHealth: number;
   /** Trades per second, fixed when contact starts so any clash takes about the same time. */
@@ -33,13 +34,29 @@ export interface Pack extends Target {
   inContact: boolean;
   /** Losses the riot shields can still take from this pack; null until they meet. */
   shieldsLeft: number | null;
+  spread: number;
+  /** `fighting` ones have picked their fight; `passing` ones got by the squad and only run on. */
+  stance: 'coming' | 'fighting' | 'passing';
 }
+
+/** Where the middle of a pack that runs past can be; at the edge of the road it is squeezed. */
+const PAST_EDGE = SOLDIER_EDGE - 22;
 
 /** Two crowds overlap a little before they count as touching, so the front rows really meet. */
 const OVERLAP = 0.86;
 
-export function packRadius(count: number): number {
-  return crowdRadius(count, PACK_CORE_SLOTS);
+/** Raiders of a pack, by where they stand compared to the ones that meet the squad. */
+interface Meeting {
+  readonly met: number;
+  /** Where those are, on average. */
+  readonly x: number;
+  readonly left: number;
+  readonly right: number;
+}
+
+/** Close enough to go for it. */
+export function rushing({ stance, variant, z }: Pick<Pack, 'stance' | 'variant' | 'z'>): boolean {
+  return variant === 'raider' && stance === 'coming' && z > 0 && z < PACK.rushWithin;
 }
 
 /** The tiny allowance keeps rounding errors from leaving a raider with no health standing. */
@@ -57,6 +74,7 @@ export class Packs implements TargetGroup<Pack> {
     private readonly ctx: RunContext,
     private readonly car: Car,
     private readonly squad: Squad,
+    private readonly formation: Formation,
     private readonly soldiers: Soldiers,
     private readonly powers: PowerBook,
     private readonly ramming: Ramming,
@@ -70,13 +88,25 @@ export class Packs implements TargetGroup<Pack> {
   halfDepthAt(pack: Pack, x: number): number {
     // Bullets pass under a pack in the air.
     if (pack.airMs > 0) return 0;
-    const r = packRadius(pack.count);
-    const dx = x - pack.x;
-    return Math.abs(dx) < r ? Math.sqrt(r * r - dx * dx) : 0;
+    const across = (x - pack.x) / packHalfWidth(pack);
+    return Math.abs(across) < 1 ? packHalfDepth(pack.count) * Math.sqrt(1 - across * across) : 0;
   }
 
   gapTo(pack: Pack, from: Point): number {
-    return Math.hypot(pack.x - from.x, pack.z - from.z) - packRadius(pack.count);
+    const [dx, dz] = [pack.x - from.x, pack.z - from.z];
+    const away = Math.hypot(dx, dz);
+    if (away < 1) return -packHalfDepth(pack.count);
+    // The pack's edge in this direction; from inside it is all behind you.
+    return away - away / Math.hypot(dx / packHalfWidth(pack), dz / packHalfDepth(pack.count));
+  }
+
+  within(pack: Pack, at: Point, radius: number): number {
+    let count = 0;
+    for (let i = 0; i < pack.count; i++) {
+      const { x, z } = packSlot(i, pack.spread);
+      if (Math.hypot(pack.x + x - at.x, pack.z + z - at.z) < radius) count += 1;
+    }
+    return count;
   }
 
   spawn(x: number, z: number, count: number, variant: PackKind = 'raider'): void {
@@ -102,6 +132,8 @@ export class Packs implements TargetGroup<Pack> {
       tradeCarry: 0,
       inContact: false,
       shieldsLeft: null,
+      spread: PACK.spread,
+      stance: 'coming',
     });
   }
 
@@ -116,11 +148,12 @@ export class Packs implements TargetGroup<Pack> {
 
   step(dtMs: number, roadSpeed: number): void {
     const dt = dtMs / 1000;
-    for (const pack of this.list) {
+    // Not those that part from a pack on the way: it has already moved for them.
+    for (const pack of this.list.slice()) {
       pack.prevX = pack.x;
       pack.prevZ = pack.z;
       const stunned = pack.status.stunnedMs > 0;
-      const running = stunned ? 0 : PACK.runSpeed + (this.rallied ? DRUM_TRUCK.runSpeed : 0);
+      const running = stunned ? 0 : PACK.runSpeed + (rushing(pack) ? PACK.rushSpeed : 0) + (this.rallied ? DRUM_TRUCK.runSpeed : 0);
       pack.z -= (roadSpeed + running) * slowFactor(pack.status) * dt;
       if (!stunned) this.runAside(pack, dtMs * slowFactor(pack.status));
       this.meetSquad(pack, dt);
@@ -139,6 +172,7 @@ export class Packs implements TargetGroup<Pack> {
   /** How each kind moves across the road. */
   private runAside(pack: Pack, ms: number): void {
     const dt = ms / 1000;
+    if (pack.stance === 'passing') return;
     const near = pack.z > 0 && pack.z < PACK.chaseWithin;
     const chase = (this.rallied ? DRUM_TRUCK.chase : 1) * dt;
     if (pack.variant === 'leaper' && !pack.inContact && (pack.airMs > 0 || pack.z > LEAPER.stopZ)) {
@@ -149,7 +183,8 @@ export class Packs implements TargetGroup<Pack> {
       const reach = ROAD_HALF_WIDTH - 60;
       pack.x = clamp(pack.goalX + Math.sin((pack.swayMs / WEAVER.periodMs) * Math.PI * 2) * WEAVER.reach, -reach, reach);
     } else if (near) {
-      pack.x += clamp(this.car.x - pack.x, -PACK.chaseSpeed * chase, PACK.chaseSpeed * chase);
+      const reach = (rushing(pack) ? PACK.rushChase : pack.variant === 'leaper' ? LEAPER.chaseSpeed : PACK.chaseSpeed) * chase;
+      pack.x += clamp(this.car.x - pack.x, -reach, reach);
     }
   }
 
@@ -172,22 +207,18 @@ export class Packs implements TargetGroup<Pack> {
 
   private meetSquad(pack: Pack, dt: number): void {
     const defenders = this.squad.radius || CAR_HALF_LENGTH;
-    const reach = (defenders + packRadius(pack.count)) * OVERLAP;
-    const dx = pack.x - this.car.x;
-    const touching = pack.count > 0 && pack.z > -defenders && dx * dx + pack.z * pack.z < reach * reach;
+    const reach = (defenders + packHalfDepth(pack.count)) * OVERLAP;
+    const across = (pack.x - this.car.x) / ((defenders + packHalfWidth(pack)) * OVERLAP);
+    const along = pack.z / reach;
+    let touching = pack.count > 0 && pack.z > -defenders && across * across + along * along < 1;
+    if (touching && !pack.inContact) touching = this.clash(pack);
     if (!touching) {
       pack.inContact = false;
       return;
     }
-    const heldAt = Math.sqrt(reach * reach - dx * dx);
+    if (pack.count === 0) return;
+    const heldAt = reach * Math.sqrt(Math.max(0, 1 - across * across));
     pack.z = Math.min(heldAt, pack.z + PACK.shoveSpeed * dt);
-    if (!pack.inContact) {
-      pack.inContact = true;
-      this.collide(pack);
-      if (pack.count === 0) return;
-      const meeting = Math.min(pack.count, this.squad.soldiers || pack.count);
-      pack.tradeRate = Math.max(PACK.minTradesPerSecond, (meeting * 1000) / PACK.tradeMs);
-    }
     pack.tradeCarry += pack.tradeRate * dt;
     const due = Math.min(Math.floor(pack.tradeCarry), pack.count);
     if (due === 0) return;
@@ -195,13 +226,64 @@ export class Packs implements TargetGroup<Pack> {
     this.trade(pack, due);
   }
 
-  /** The first touch: before anyone trades, the car itself ploughs in. */
-  private collide(pack: Pack): void {
+  /** The first touch. False if everyone in the pack is far enough aside to run past. */
+  private clash(pack: Pack): boolean {
+    const meeting = this.meetingOf(pack);
+    if (meeting.met === 0) return false;
+    pack.inContact = true;
+    const crushed = pack.count <= this.ctx.car.crushes;
+    if (!crushed) this.part(pack, meeting);
+    pack.stance = 'fighting';
+    pack.spread = PACK.bunched;
+    // Before anyone trades, the car itself ploughs in.
     this.ramming.hit({ group: this, body: pack });
-    if (pack.count === 0 || pack.count > this.ctx.car.crushes) return;
-    this.ctx.emit({ type: 'packCrushed', x: pack.x, z: pack.z, count: pack.count });
-    pack.health = 0;
-    this.fell(pack, pack.count, true);
+    if (crushed && pack.count > 0) {
+      this.ctx.emit({ type: 'packCrushed', x: pack.x, z: pack.z, count: pack.count });
+      pack.health = 0;
+      this.fell(pack, pack.count, true);
+    }
+    const traders = Math.min(pack.count, this.squad.soldiers || pack.count);
+    pack.tradeRate = Math.max(PACK.minTradesPerSecond, (traders * 1000) / PACK.tradeMs);
+    return true;
+  }
+
+  /** Who of a pack runs into the squad where it stands now, and how many go past on either side. */
+  private meetingOf(pack: Pack): Meeting {
+    if (pack.stance === 'fighting') return { met: pack.count, x: pack.x, left: 0, right: 0 };
+    // Those who were let past once don't turn round for you.
+    const reach = this.formation.halfWidth + (pack.stance === 'passing' ? 0 : PACK.grab);
+    let [left, right, sum] = [0, 0, 0];
+    for (let i = 0; i < pack.count; i++) {
+      const x = clamp(pack.x + packSlot(i, pack.spread).x, -SOLDIER_EDGE, SOLDIER_EDGE);
+      if (x < this.car.x - reach) left += 1;
+      else if (x > this.car.x + reach) right += 1;
+      else sum += x;
+    }
+    const met = pack.count - left - right;
+    if (met === 0) return { met, x: pack.x, left, right };
+    return { met, x: sum / met, left: left < PACK.leastParted ? 0 : left, right: right < PACK.leastParted ? 0 : right };
+  }
+
+  /** The ones that miss the squad go on as packs of their own, so that a half dodge costs half. */
+  private part(pack: Pack, { x, left, right }: Meeting): void {
+    if (left + right === 0) return;
+    const gone = (left + right) * pack.raiderHealth;
+    const parted = { left: this.runPast(pack, left, -1), right: this.runPast(pack, right, 1) };
+    pack.count -= left + right;
+    pack.startCount = pack.count;
+    pack.health = Math.max(pack.raiderHealth * (pack.count - 1) + 1e-3, pack.health - gone);
+    pack.x = pack.prevX = x;
+    this.ctx.emit({ type: 'packParted', id: pack.id, met: pack.count, ...parted });
+  }
+
+  private runPast(from: Pack, count: number, side: 1 | -1): Parted | null {
+    if (count === 0) return null;
+    const id = this.ctx.nextId();
+    const x = clamp(this.car.x + side * (this.formation.halfWidth + PACK.grab + packHalfWidth({ count, spread: PACK.bunched })), -PAST_EDGE, PAST_EDGE);
+    const health = count * from.raiderHealth;
+    const { slowMs, slowBy, stunnedMs } = from.status;
+    this.list.push({ ...from, id, x, prevX: x, count, startCount: count, health, maxHealth: health, status: { ...newStatus(), slowMs, slowBy, stunnedMs }, airMs: 0, inContact: false, spread: PACK.bunched, stance: 'passing' });
+    return { id, count };
   }
 
   /** One soldier for one raider. Raiders nobody is left to stop go for the car. */

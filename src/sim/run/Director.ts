@@ -1,7 +1,7 @@
 import { CALM_MS, DRUM_TRUCK, MOST_VEHICLES } from '../content/enemies';
 import { getPattern, type GatePairKind, type PatternExtra, type PatternId } from '../content/patterns';
 import { SIGHT, clamp } from '../geometry';
-import { sampleCurve, type Beat, type Meeting } from '../modes/types';
+import { sampleCurve, type Beat, type BeatStream, type Meeting } from '../modes/types';
 import type { Rng } from '../rng';
 import type { Crates } from './Crates';
 import { DeckBag } from './DeckBag';
@@ -12,7 +12,7 @@ import type { Hazards } from './enemies/Hazards';
 import type { Rammers } from './enemies/Rammers';
 import type { ShieldTrucks } from './enemies/ShieldTrucks';
 import { otherSide, type GatePanel, type GateSide, type Gates } from './Gates';
-import type { GateValue } from './gateMath';
+import { applyGate, type GateValue } from './gateMath';
 import type { Packs } from './Packs';
 import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
@@ -49,6 +49,7 @@ export class Director {
   private readonly due: Due[] = [];
   private readonly travelMs: number;
   private readonly bag: DeckBag;
+  private readonly crateBag: DeckBag;
   private lastPattern: PatternId | null = null;
   private lastBeatMs = Infinity;
   private multipliesUsed = 0;
@@ -65,6 +66,7 @@ export class Director {
     const { mode, roadMs } = ctx;
     this.travelMs = (SIGHT / mode.roadSpeed) * 1000;
     this.bag = new DeckBag(rng);
+    this.crateBag = new DeckBag(rng);
     // A run that starts late skips moments already too close to appear properly.
     const soonest = roadMs + MIN_NOTICE_MS;
     this.script = mode.beats.filter((beat) => beat.atMs >= soonest);
@@ -137,11 +139,10 @@ export class Director {
       this.streamMs += sampleCurve(stream.everyMs, atMs);
       if (atMs >= this.crateMs) {
         this.crateMs = Math.max(this.crateMs + stream.crateEveryMs, atMs + stream.crateEveryMs * 0.6);
-        this.prepare({ atMs, deck: CRATE_DECK });
+        this.placePattern(this.crateBag.draw(deckAt(stream.crateDecks, atMs)), atMs);
         continue;
       }
-      const deck = stream.decks.reduce((found, next) => (next.fromMs <= atMs ? next : found));
-      this.placePattern(this.bag.draw(deck.patterns), atMs);
+      this.placePattern(this.bag.draw(deckAt(stream.decks, atMs)), atMs);
     }
   }
 
@@ -186,13 +187,13 @@ export class Director {
     const x = across(SIDE_X);
     switch (extra.kind) {
       case 'crate': {
-        const health = Math.round(sampleCurve(ctx.mode.crateHealth, gateMs) * ctx.toughness);
+        const health = Math.round(sampleCurve(ctx.mode.crateHealth, gateMs) * Math.sqrt(ctx.toughness) * (extra.tough ?? 1));
         this.at(arriveMs, (z) => stage.crates.spawn(x, z, health));
         return;
       }
       case 'pack': {
         const size = sampleCurve(ctx.mode.packSize, gateMs) * extra.size * this.rng.float(0.9, 1.1);
-        this.at(arriveMs, (z) => stage.packs.spawn(x, z, this.leanPack(size, gateMs), extra.variant));
+        this.at(arriveMs + RUNNERS_GAIN_MS, (z) => stage.packs.spawn(x, z, this.leanPack(size, gateMs), extra.variant));
         return;
       }
       case 'shieldTruck':
@@ -237,19 +238,21 @@ export class Director {
   }
 
   private spawnGates(kind: GatePairKind, best: GateSide, atMs: number, z: number, slides: boolean): void {
-    const [good, bad] = this.choosePair(kind, atMs);
+    const pair = this.choosePair(kind, atMs);
+    const { count, cap } = this.stage.squad;
+    const worth = (value: GateValue): number => Math.min(cap, applyGate(value, count));
+    const [good, bad] = worth(pair[0]) >= worth(pair[1]) ? pair : [pair[1], pair[0]];
     const panels = best === 'left' ? [good, bad] : [bad, good];
     const phase = slides ? this.rng.float(0, 1) : null;
     this.stage.gates.spawn(z, this.panel(panels[0]!, atMs), this.panel(panels[1]!, atMs), phase);
   }
 
-  /** Better gate first. */
   private choosePair(kind: GatePairKind, atMs: number): readonly [GateValue, GateValue] {
     const { gates } = this.ctx.mode;
     const squad = this.stage.squad.count;
     const add = this.addAmount(atMs);
     const big = plus(add);
-    const small = plus(Math.max(1, Math.round(add * gates.lesserAdd)));
+    const small = plus(clamp(Math.round(add * this.rng.float(...gates.lesserAdd)), 1, add - 1));
     const subtract = Math.max(1, Math.round(sampleCurve(gates.subtract, atMs) * this.rng.float(0.8, 1.2)));
 
     if (squad < gates.mercySquad && (kind === 'twoSubtracts' || kind === 'divideOrSubtract')) {
@@ -263,20 +266,28 @@ export class Director {
       case 'twoSubtracts':
         return [plus(-Math.ceil(subtract / 2)), plus(-subtract)];
       case 'divideOrSubtract':
-        return [plus(-subtract), { op: 'divide', by: 2 }];
-      case 'multiplyOrAdd':
-        if (squad > gates.multiplyMaxSquad || this.multipliesUsed >= gates.multipliesPerRun) {
-          return [plus(Math.round(add * 1.5)), small];
-        }
+        return [{ op: 'divide', by: 2 }, plus(-Math.max(2, Math.round(Math.floor(squad / 2) * this.rng.float(...gates.rivalCut))))];
+      case 'multiplyOrAdd': {
+        const factor = FACTORS.find((f) => squad * (f - 1) <= gates.multiplyMost && squad * (f - 1) >= 2);
+        if (factor === undefined || this.multipliesUsed >= gates.multipliesPerRun) return [plus(Math.round(add * 1.4)), big];
         this.multipliesUsed += 1;
-        return [{ op: 'times', factor: 2 }, big];
+        return this.multiplier(factor, 0);
+      }
       case 'finalMultiply':
-        return [{ op: 'times', factor: 2 }, big];
+        return this.multiplier(2, add);
       case 'lessonChoice':
         return [plus(5), plus(-3)];
       case 'lessonCharge':
         return [plus(-6), plus(-6)];
     }
+  }
+
+  /** A multiplier beside an add that is worth about as much to the squad as it is now, so shots can tip it. */
+  private multiplier(factor: number, least: number): readonly [GateValue, GateValue] {
+    const { count, cap } = this.stage.squad;
+    const brings = Math.min(cap, applyGate({ op: 'times', factor }, count)) - count;
+    const { rivalAdd } = this.ctx.mode.gates;
+    return [{ op: 'times', factor }, plus(Math.max(1, least, Math.round(brings * this.rng.float(...rivalAdd)) - this.ctx.car.addGateBonus))];
   }
 
   /** The budget: richer when the squad is behind where it should be, leaner when ahead. */
@@ -294,22 +305,18 @@ export class Director {
 
   private panel(base: GateValue, atMs: number): GatePanel {
     const { gates } = this.ctx.mode;
-    const start = base.op === 'add' ? base.amount : 0;
-    return {
-      base,
-      start,
-      cap: start < 0 ? -start : start + gates.addCharge,
-      costPerPoint: sampleCurve(gates.costPerPoint, atMs),
-      banked: 0,
-    };
+    return { base, start: base.op === 'add' ? base.amount : 0, costPerPoint: sampleCurve(gates.costPerPoint, atMs), banked: 0 };
   }
 }
 
-const CRATE_DECK: readonly PatternId[] = ['crateBesideGate', 'crateBeforeRed'];
 const FILLER_DECK: readonly PatternId[] = ['charge', 'guardedAdd', 'headOn'];
+/** Of the multipliers, the biggest that isn't too much of a gift. */
+const FACTORS = [2, 1.5] as const;
 const WORTH_FILLING_MS = 4000;
 /** More would fill the road from side to side. */
 const BIGGEST_PACK = 75;
+/** Raiders run towards you and get here sooner than the road would bring them; most of that is made up for. */
+const RUNNERS_GAIN_MS = 700;
 const MAX_LEAD_MS = 2600;
 const MIN_NOTICE_MS = 2500;
 /** From the warning until the rammer reaches the squad. */
@@ -318,6 +325,10 @@ const RAMMER_NOTICE_MS = 2600;
 const CLEAR_BEFORE_MS = 1000;
 /** Gates come into sight before the calm is over; it ends when the first one reaches you. */
 const CALM_OVERLAP_MS = 2400;
+
+function deckAt(decks: BeatStream['decks'], atMs: number): readonly PatternId[] {
+  return decks.reduce((found, next) => (next.fromMs <= atMs ? next : found)).patterns;
+}
 
 function plus(amount: number): GateValue {
   return { op: 'add', amount };

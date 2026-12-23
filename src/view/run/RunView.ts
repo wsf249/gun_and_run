@@ -131,8 +131,8 @@ export class RunView {
     this.bosses.update(frame, run.bosses.fight);
     // Once it is over, raiders stop where they are.
     this.packs.update(run.phase === 'ended' ? { ...frame, dtMs: 0 } : frame, run.packs);
-    this.bullets.update(run.guns.bullets, dtMs, alpha, 1 + (run.rule.damage - 1) * SHOT_GROWTH);
     this.squad.update(dtMs, this.timeMs, alpha, run);
+    this.bullets.update(run.guns.bullets, dtMs, alpha, 1 + (run.rule.damage - 1) * SHOT_GROWTH, (soldier, z) => this.squad.strayOf(soldier, z));
     this.powers.update(dtMs, this.timeMs, alpha, this.squad.carView);
     this.flashes.update(dtMs);
     this.enemyFlashes.update(dtMs);
@@ -152,6 +152,10 @@ export class RunView {
     switch (event.type) {
       case 'damage':
         return this.hit(event);
+      case 'squadShot':
+        return this.squad.fired(event.soldier);
+      case 'packParted':
+        return this.packs.part(event);
       case 'gateCharged':
         return this.gates.bump(event.id, event.side, event.turnedGood);
       case 'gatePassed':

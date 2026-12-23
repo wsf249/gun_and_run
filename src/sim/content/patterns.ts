@@ -21,7 +21,8 @@ export type PatternSide = 'best' | 'other' | 'middle';
 export type PatternExtra =
   /** `size` scales the mode's pack size for this moment. */
   | { readonly kind: 'pack'; readonly side: PatternSide; readonly leadMs: number; readonly size: number; readonly variant?: PackKind }
-  | { readonly kind: 'crate'; readonly side: PatternSide; readonly leadMs: number }
+  /** `tough` scales the mode's crate health, for one that there is less time to shoot at. */
+  | { readonly kind: 'crate'; readonly side: PatternSide; readonly leadMs: number; readonly tough?: number }
   /** Marks the lane the car is in. */
   | { readonly kind: 'rammer'; readonly leadMs: number }
   | { readonly kind: 'shieldTruck' | 'bomber' | 'drumTruck'; readonly side: PatternSide; readonly leadMs: number }
@@ -59,6 +60,30 @@ export const PATTERNS = {
     gates: 'addOrSubtract',
     extras: [{ kind: 'crate', side: 'other', leadMs: 1300 }],
   },
+  /** Nothing but the sum: how big is your squad? */
+  multiply: { difficulty: 2, gates: 'multiplyOrAdd', extras: [] },
+  // From stage 3 on a crate asks for something: the better gate, or a fight.
+  /** Too close to the gate to come back after breaking it. */
+  crateAtLesser: { difficulty: 2, gates: 'twoAdds', extras: [{ kind: 'crate', side: 'other', leadMs: 420 }] },
+  crateAtRed: { difficulty: 2, gates: 'addOrSubtract', extras: [{ kind: 'crate', side: 'other', leadMs: 420 }] },
+  /** Raiders take the first shots meant for it. */
+  crateBehindPack: {
+    difficulty: 2,
+    gates: 'twoAdds',
+    extras: [
+      { kind: 'crate', side: 'other', leadMs: 420, tough: 0.6 },
+      { kind: 'pack', side: 'other', leadMs: 2600, size: 0.45 },
+    ],
+  },
+  /** Raiders right behind it, and the gate is worth having too. */
+  crateBeforePack: {
+    difficulty: 2,
+    gates: 'multiplyOrAdd',
+    extras: [
+      { kind: 'crate', side: 'best', leadMs: 1300, tough: 0.75 },
+      { kind: 'pack', side: 'best', leadMs: 600, size: 0.6 },
+    ],
+  },
   guardedAdd: {
     difficulty: 1,
     gates: 'twoAdds',
@@ -76,7 +101,7 @@ export const PATTERNS = {
   },
   pincer: {
     difficulty: 2,
-    gates: 'twoAdds',
+    gates: 'multiplyOrAdd',
     extras: [
       { kind: 'pack', side: 'best', leadMs: 1300, size: 0.65 },
       { kind: 'pack', side: 'other', leadMs: 1900, size: 0.55 },
@@ -139,7 +164,7 @@ export const PATTERNS = {
     ],
   },
   mineRow: { difficulty: 1, gates: 'addOrSubtract', extras: [{ kind: 'mines', side: 'other', leadMs: 1500 }] },
-  wideGap: { difficulty: 1, gates: 'twoAdds', extras: [{ kind: 'gap', side: 'middle', leadMs: 1500, room: 200 }] },
+  wideGap: { difficulty: 1, gates: 'multiplyOrAdd', extras: [{ kind: 'gap', side: 'middle', leadMs: 1500, room: 200 }] },
   tightGap: { difficulty: 2, gates: 'multiplyOrAdd', extras: [{ kind: 'gap', side: 'other', leadMs: 1700, room: 150 }] },
   shieldAlone: { difficulty: 1, gates: 'twoAdds', extras: [{ kind: 'shieldTruck', side: 'middle', leadMs: 6200 }] },
   bomberAlone: { difficulty: 1, gates: 'twoAdds', extras: [{ kind: 'bomber', side: 'middle', leadMs: 6200 }] },
@@ -174,7 +199,7 @@ export const PATTERNS = {
   },
   gapThenPack: {
     difficulty: 2,
-    gates: 'twoAdds',
+    gates: 'multiplyOrAdd',
     extras: [
       { kind: 'gap', side: 'best', leadMs: 2100, room: 185 },
       { kind: 'pack', side: 'best', leadMs: 700, size: 0.8 },
@@ -214,7 +239,7 @@ export const PATTERNS = {
   },
   bomberAndGap: {
     difficulty: 3,
-    gates: 'twoAdds',
+    gates: 'multiplyOrAdd',
     extras: [
       { kind: 'bomber', side: 'other', leadMs: 6400 },
       { kind: 'gap', side: 'middle', leadMs: 1500, room: 200 },
@@ -262,7 +287,7 @@ export const PATTERNS = {
   },
   weaversAndWrecks: {
     difficulty: 3,
-    gates: 'twoAdds',
+    gates: 'multiplyOrAdd',
     extras: [
       { kind: 'wreck', side: 'middle', leadMs: 2000 },
       { kind: 'pack', side: 'best', leadMs: 900, size: 0.9, variant: 'weaver' },
@@ -314,11 +339,14 @@ export function getPattern(id: PatternId): Pattern {
   return PATTERNS[id];
 }
 
+export const EASY_CRATES: readonly PatternId[] = ['crateBesideGate', 'crateBeforeRed'];
+export const HARD_CRATES: readonly PatternId[] = ['crateAtLesser', 'crateAtRed', 'crateBehindPack', 'crateBeforePack'];
+
 /** Placed by hand or by the crate timer, so they never turn up in a deck. */
 const NOT_DEALT: ReadonlySet<PatternId> = new Set([
   'opening',
-  'crateBesideGate',
-  'crateBeforeRed',
+  ...EASY_CRATES,
+  ...HARD_CRATES,
   'finalMultiply',
   'lessonChoice',
   'lessonCharge',

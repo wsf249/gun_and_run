@@ -1,4 +1,4 @@
-import type { CarDefinition, CarId } from './cars';
+import { hasSoldiers, type CarDefinition, type CarId } from './cars';
 
 export const UPGRADE_LEVELS = 5;
 
@@ -127,6 +127,7 @@ export function upgradeCar(car: CarDefinition, levels: Levels<CarTrack>): CarDef
     maxHealth: Math.round(car.maxHealth * times('armor', levels.armor)),
     steerSpeed: car.steerSpeed * times('speed', levels.speed),
     gun: { ...car.gun, damage: car.gun.damage * times('weapon', levels.weapon) },
+    squadDamage: car.squadDamage * times('weapon', levels.weapon),
   };
 }
 
@@ -137,7 +138,7 @@ export function carTrackWords(track: CarTrack, base: CarDefinition, level: numbe
     return special.words(special.read(base) + special.perLevel * level);
   }
   const more = Math.round(PER_LEVEL[track] * level * 100);
-  const what = { weapon: 'gun damage', armor: 'health', speed: 'steering' }[track];
+  const what = { weapon: hasSoldiers(base) ? 'car and squad damage' : 'gun damage', armor: 'health', speed: 'steering' }[track];
   return more === 0 ? `Standard ${what}` : `+${more}% ${what}`;
 }
 

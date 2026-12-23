@@ -43,7 +43,7 @@ export const shots = {
   shotPellet: [16, 22, streak(10, 15, TEAL[2])],
   shotMinigun: [12, 50, streak(6, 44, TEAL[2])],
   shotRail: [26, 132, path('M0 -64 L8 -36 L6 62 L-6 62 L-8 -36 Z', TEAL[2], 0, { opacity: 0.55 }) + path('M0 -58 L3.6 -34 L2.4 58 L-2.4 58 L-3.6 -34 Z', '#ffffff', 0)],
-  shotSquad: [12, 28, streak(7, 21, TEAL[0], '#c9fff6')],
+  shotSquad: [13, 40, streak(8, 34, TEAL[0], '#d8fff8')],
   shotEnemy: [28, 28, oval(0, 0, 11, 11, RED[0], 2.4) + oval(0, 0, 6.5, 6.5, FIRE[0], 0) + oval(-1, -1, 3.4, 3.4, '#fff6cf', 0)],
   shotEnemyShell: [30, 44, group(0, 0, solid('M-8 8 Q-8 -8 0 -16 Q8 -8 8 8 L8 14 L-8 14 Z', SLATE, 2.4, 'M2 -18 L12 -18 L12 18 L2 18 Z', '', rect(-12, 2, 24, 6, 0, RED[0], 0)), 180)],
   rocket: [36, 48, rocket()],

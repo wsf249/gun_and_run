@@ -46,6 +46,6 @@ export function previewMode(enemy: Threat, base: ModeConfig | null): ModeConfig 
     rota: null,
     lengthMs: null,
     finale: null,
-    stream: { fromMs: 5_000, everyMs: [[0, 9_000]], firstCrateMs: Infinity, crateEveryMs: Infinity, decks: [{ fromMs: 0, patterns: PREVIEWS[enemy] }] },
+    stream: { fromMs: 5_000, everyMs: [[0, 9_000]], firstCrateMs: Infinity, crateEveryMs: Infinity, crateDecks: [], decks: [{ fromMs: 0, patterns: PREVIEWS[enemy] }] },
   };
 }

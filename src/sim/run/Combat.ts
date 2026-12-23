@@ -124,7 +124,7 @@ export class Combat {
   blast(at: Point, radius: number, damage: number, source: DamageSource, extras?: BlastExtras): void {
     for (const foe of this.within(at, radius)) {
       if (extras !== undefined && extras.slowMs > 0) slow(foe.body.status, extras.slowMs, extras.slowBy);
-      this.hit(foe, damage * crowding(foe), source);
+      this.hit(foe, damage * crowding(foe, at, radius), source);
     }
     this.ctx.emit({ type: 'explosion', x: at.x, z: at.z, radius, source });
   }
@@ -193,8 +193,7 @@ export class Combat {
 
 const byDistance = (a: Foe, b: Foe): number => a.body.z - b.body.z;
 
-/** 1 for anything single, up to 2 for a full crowd. */
-function crowding({ body }: Foe): number {
-  const count = 'count' in body && typeof body.count === 'number' ? body.count : 0;
-  return 1 + Math.min(1, count / BLAST.fullCrowd);
+/** 1 for anything single, up to 2 for a crowd that is caught by the dozen. */
+function crowding({ group, body }: Foe, at: Point, radius: number): number {
+  return 1 + Math.min(1, (group.within?.(body, at, radius) ?? 0) / BLAST.fullCrowd);
 }

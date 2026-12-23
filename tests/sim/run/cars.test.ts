@@ -116,11 +116,11 @@ describe('Nomad', () => {
   it('gates load its gun with whole cells, multiply and divide included', () => {
     const run = emptyRun({ car: 'nomad', squad: 10 });
     const plain = run.rule.damage;
-    run.gates.spawn(5, addPanel(0, { base: { op: 'times', factor: 2 }, cap: 0 }), addPanel(1));
+    run.gates.spawn(5, addPanel(0, { base: { op: 'times', factor: 2 } }), addPanel(1));
     play(run, 100, -100);
     expect(run.squad.count).toBe(20);
     expect(run.rule.damage).toBeGreaterThan(plain);
-    run.gates.spawn(5, addPanel(0, { base: { op: 'divide', by: 2 }, cap: 0 }), addPanel(1));
+    run.gates.spawn(5, addPanel(0, { base: { op: 'divide', by: 2 } }), addPanel(1));
     play(run, 100, -100);
     expect(run.squad.count).toBe(10);
   });

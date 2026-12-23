@@ -2,6 +2,7 @@ import type { CarRuleDefinition } from '../content/cars';
 import { CAR_HALF_LENGTH, clamp } from '../geometry';
 import type { Car } from './Car';
 import type { Combat } from './Combat';
+import type { Pack } from './Packs';
 import type { Felled, RunContext } from './RunContext';
 import type { Squad } from './Squad';
 
@@ -76,7 +77,9 @@ class CloseCalls implements CarRule {
     const here = { x: car.x, z: 0 };
     const beside = combat.within(here, edge + this.rule.gap);
     for (const { group, body } of beside) {
-      if (body.z > CAR_HALF_LENGTH || group.kind === 'barricade') continue;
+      // Raiders who run on past a clash are no close call.
+      const ranPast = group.kind === 'pack' && (body as Pack).stance === 'passing';
+      if (body.z > CAR_HALF_LENGTH || group.kind === 'barricade' || ranPast) continue;
       const gap = group.gapTo(body, here) - edge;
       this.passing.set(body.id, Math.min(gap, this.passing.get(body.id) ?? Infinity));
     }

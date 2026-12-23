@@ -14,6 +14,12 @@ export type LossCause = 'gate' | 'pack' | 'barricade' | BlowCause;
 export type Blocker = 'plating' | 'drone_wingman' | 'riot_shields';
 export type EndReason = 'finished' | 'wrecked';
 
+/** Raiders who left a pack, and the new one they are. */
+export interface Parted {
+  readonly id: number;
+  readonly count: number;
+}
+
 /** What happened during a step. Views, sounds and tests listen; nothing in the sim does. */
 export type RunEvent =
   | {
@@ -25,7 +31,9 @@ export type RunEvent =
       amount: number;
       source: DamageSource;
     }
-  | { type: 'gateCharged'; id: number; side: GateSide; value: GateValue; turnedGood: boolean; full: boolean }
+  /** `soldier` is the place in the crowd that this shot came from. */
+  | { type: 'squadShot'; soldier: number }
+  | { type: 'gateCharged'; id: number; side: GateSide; value: GateValue; turnedGood: boolean }
   | {
       type: 'gatePassed';
       id: number;
@@ -40,6 +48,8 @@ export type RunEvent =
   | { type: 'soldiersLost'; count: number; cause: LossCause; x: number; z: number }
   | { type: 'overdrive'; addedMs: number }
   | { type: 'packBeaten'; id: number; x: number; z: number; size: number; inMelee: boolean }
+  /** Only some of a pack ran into the squad. The rest run on as packs of their own. */
+  | { type: 'packParted'; id: number; met: number; left: Parted | null; right: Parted | null }
   | { type: 'packCrushed'; x: number; z: number; count: number }
   /** A yellow warning came up; the lanes themselves are in `run.warnings`. */
   | { type: 'warning'; by: VehicleKind | BossId; x: number }

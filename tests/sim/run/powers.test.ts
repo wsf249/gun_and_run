@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_POWER_IDS, POWERS, POWER_TIERS, type PowerId } from '../../../src/sim/content/powers';
 import type { Run } from '../../../src/sim/run/Run';
-import { emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
+import { addPanel, emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
 import { TestTargets } from '../../helpers/TestTargets';
 
 const total = (events: readonly { count: number }[]): number => events.reduce((n, e) => n + e.count, 0);
@@ -21,7 +21,7 @@ describe('attacks, each counted under its own name', () => {
   it.each(HITS_AWAY)('%s hurts a pack the guns are not aimed at', (id) => {
     const run = withPower(id, 2, { squad: 20 });
     run.packs.spawn(SIDE, 700, 20);
-    play(run, 1500, AWAY);
+    play(run, 1700, AWAY);
     expect(run.stats.damage[id]).toBeGreaterThan(30);
     expect(run.stats.damage.car ?? 0).toBe(0);
   });
@@ -289,7 +289,9 @@ describe('squad powers', () => {
 
   it('War Drums raise everyone’s fire, a big squad’s most, and the surplus is theirs', () => {
     const damage = (run: Run) => {
-      run.crates.spawn(0, 900, 1e9);
+      // As wide as the road, so that no shot is wasted.
+      const wall = addPanel(1, { costPerPoint: 1e9 });
+      run.gates.spawn(900, wall, wall);
       play(run, 2800);
       return run.stats.damage;
     };

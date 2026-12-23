@@ -101,11 +101,11 @@ export const POWER_TIERS = {
 
   // Gates, gun and car.
 
-  /** `rate` speeds up charging, `extraCap` raises how far a gate can go. */
+  /** `rate` is how much more every shot at a gate counts; as points get dearer, twice the rate is about half as many again. */
   gate_jammer: [
-    { rate: 1.6, extraCap: 3, chargesMultiply: false },
-    { rate: 2.2, extraCap: 6, chargesMultiply: false },
-    { rate: 2.8, extraCap: 9, chargesMultiply: true },
+    { rate: 2, chargesMultiply: false },
+    { rate: 3, chargesMultiply: false },
+    { rate: 4.5, chargesMultiply: true },
   ],
   /** Extra shots add this share of the gun's normal damage between them. */
   extra_barrel: [{ damageShare: 0.3 }, { damageShare: 0.45 }, { damageShare: 0.6 }],
@@ -177,7 +177,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   riot_shields: info('Riot Shields', 'squad', 'Block 3 losses from each pack', 'Block 5 losses from each pack', 'Block 7 losses, and stop bullets'),
   molotovs: info('Molotovs', 'squad', 'Squad throws fire at packs', 'Bigger, hotter fires', 'Two throws at once'),
   sharpshooters: info('Sharpshooters', 'squad', 'A sniper shot per 10 soldiers', 'Snipers hit harder', 'Sniper shots pierce'),
-  gate_jammer: info('Gate Jammer', 'gates', 'Shots charge gates 1.6x', 'Charge 2.2x, and further', 'Charge 2.8x. x2 can become x3'),
+  gate_jammer: info('Gate Jammer', 'gates', 'Shots charge gates 2x', 'Shots charge gates 3x', 'Charge 4.5x. x2 can become x3'),
   extra_barrel: info('Extra Barrel', 'gun', '+30% shots from the car', '+45% shots from the car', '+60% shots from the car'),
   ricochet: info('Ricochet', 'gun', 'Car shots bounce to a second enemy', 'Bounces hit harder', 'Shots bounce twice'),
   executioner: info('Executioner', 'gun', '+50% on vehicles, crates, elites', '+80% on vehicles, crates, elites', '+110%. Finishes elites below 10%'),

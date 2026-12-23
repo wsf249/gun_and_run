@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS, type Point } from '../../sim/geometry';
+import { ROAD_HALF_WIDTH, SOLDIER_EDGE, SQUAD_CORE_SLOTS, SQUAD_STRETCH, slotOffset, type Point } from '../../sim/geometry';
 import type { Car } from '../../sim/run/Car';
 import type { GainCause } from '../../sim/run/events';
 import type { Run } from '../../sim/run/Run';
@@ -14,7 +14,7 @@ import type { Light } from '../art/looks';
 import { COLORS, DEPTH } from '../art/palette';
 import { lerp, type Projection } from './Projection';
 import { CAR_RIGS } from '../art/rigs';
-import { addArt, addDigits, addFill, hiddenPool, setDigits, type Digits, type Sprite } from '../art/sprites';
+import { Stamps, addArt, addDigits, addFill, hiddenPool, setDigits, type Digits, type Sprite } from '../art/sprites';
 
 const COUNT_SIZE = 112;
 /** Below the crowd at its widest, so the number never moves up or down. */
@@ -39,6 +39,7 @@ export class SquadView {
   private readonly shield: Sprite;
   /** Stands beside the number when it counts cells rather than soldiers. */
   private readonly cell: Sprite | null;
+  private carX = 0;
   private popMs = 0;
   private popColor: number = COLORS.white;
   private blow: Point = { x: 0, z: 80 };
@@ -64,9 +65,10 @@ export class SquadView {
       light,
       depth: DEPTH.squad,
       depthAhead: DEPTH.squadAhead,
-      stretch: 1.22,
-      coreSlots: SQUAD_CORE_SLOTS,
-      roadLimit: ROAD_HALF_WIDTH - 8,
+      stretch: SQUAD_STRETCH,
+      flashes: new Stamps(scene, 'muzzleRifle', DEPTH.squad + 0.5),
+      placeOf: (slot) => slotOffset(slot, SQUAD_CORE_SLOTS),
+      roadLimit: SOLDIER_EDGE,
     });
     this.shownCount = squad.count;
     this.crowd.grow(squad.soldiers, car.x, null);
@@ -94,6 +96,15 @@ export class SquadView {
     this.pop(COLORS.enemyLight);
   }
 
+  fired(soldier: number): void {
+    this.crowd.fired(soldier);
+  }
+
+  /** See `Crowd.strayOf`. */
+  strayOf(soldier: number, z: number): number {
+    return this.crowd.strayOf(soldier, this.carX, z);
+  }
+
   hurt(): void {
     this.carView.hurt();
   }
@@ -105,6 +116,7 @@ export class SquadView {
   update(dtMs: number, timeMs: number, alpha: number, run: Run): void {
     const { car, squad } = run;
     const x = lerp(car.prevX, car.x, alpha);
+    this.carX = x;
     this.matchCount(squad.soldiers, x);
     const { result } = run;
     // Nobody runs on the spot once it is over; a win is worth a few hops.

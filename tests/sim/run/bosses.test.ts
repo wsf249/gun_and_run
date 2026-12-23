@@ -250,7 +250,7 @@ describe('an elite in the middle of a run', () => {
         { id: 'plow', atMs: 1000, health: 300, tempo: 1 },
         { id: 'fangs', atMs: 60_000, health: 300, tempo: 1 },
       ],
-      stream: { fromMs: 0, everyMs: [[0, 5000]], firstCrateMs: 1e9, crateEveryMs: 1e9, decks: [{ fromMs: 0, patterns: ['headOn', 'charge'] }] },
+      stream: { fromMs: 0, everyMs: [[0, 5000]], firstCrateMs: 1e9, crateEveryMs: 1e9, crateDecks: [], decks: [{ fromMs: 0, patterns: ['headOn', 'charge'] }] },
     };
     const run = new Run({ mode, car: 'rustbucket', seed: 3, squad: 20 });
     run.car.damage(70);
