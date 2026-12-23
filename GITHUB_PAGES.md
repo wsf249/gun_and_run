@@ -1,69 +1,38 @@
-# Share the prototype on GitHub Pages
+# The game on GitHub Pages
 
-Project sites are hosted at:
+Every push to `main` builds the game and puts it on `https://<user>.github.io/<repository>/` ([`github-pages.yml`](.github/workflows/github-pages.yml)). Nothing has to be configured for another repository name: the workflow asks Pages for the address and passes it to the build (`--base`, and `SITE_URL` for the picture of shared links). A plain `npm run build` uses relative paths and works in any folder of any static host.
 
-`https://<your-username>.github.io/<repository-name>/`
+## Set up once
 
-The important code fix is Vite’s **`base` URL**: assets must not assume the site lives at `/` only. This repo uses **`base: './'`** in production builds so scripts and chunks load correctly under the `/repo-name/` path.
+1. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**.
+2. Push to `main`, or start **Actions → Deploy GitHub Pages → Run workflow**.
+3. When it is green, **Settings → Pages** shows the address.
 
----
+If the default branch isn't called `main`, change it in the workflow.
 
-## One-time setup on GitHub (website)
+## How players get a new version
 
-1. **Push this repo** (including `.github/workflows/github-pages.yml`, updated `vite.config.ts`, and `public/.nojekyll`) to GitHub.
+The game keeps itself on the player's device with a service worker ([`offline/sw.js`](offline/sw.js)), so it starts without a connection and doesn't change under anyone's thumb:
 
-2. Open the repo on GitHub → **Settings** → **Pages** (left sidebar).
+- **First visit:** plays from the network. A few seconds in, all files are fetched in the background (1.5 MB in all).
+- **After a deployment:** the next launch still starts the version it has and fetches the new one in the background. The launch after that switches to it before anything is drawn. So **a player sees a new version at the second launch after it went online**; to see it yourself, open the page, wait ten seconds and reload.
+- **All or nothing:** every file is checked against the build's checksums. Half a deployment, or a lost connection, leaves the old version in place, and the next launch tries again.
+- **Another tab** in the middle of a run finishes the run first and changes over at the next screen.
+- Only the caches of this game in this folder are ever deleted. A visitor who still knows the site from before it had a service worker simply gets the new page.
 
-3. Under **Build and deployment** → **Source**, choose **GitHub Actions** (not “Deploy from a branch” unless you prefer that older flow).
+**Never delete `sw.js` from the site** or move the game away without a replacement: players who have the old one would keep it. To take the game offline for good, publish an `sw.js` that deletes its caches and unregisters itself.
 
-4. Confirm your default branch is **`main`**.  
-   If you use **`master`** instead, edit `.github/workflows/github-pages.yml` and change `branches: [main]` to `branches: [master]`, then push.
+## Try it before pushing
 
-5. Go to **Actions** → select **Deploy GitHub Pages** → run it once if it did not start automatically (**Run workflow** on `workflow_dispatch`, or push a commit to `main`).
+```bash
+npm run build && npm run preview   # the build, at the address it prints
+npm run smoke                      # includes: offline, a new version, a failed download
+```
 
-6. When the workflow finishes green, **Settings** → **Pages** should show **Your site is live at** …  
-   Open: `https://<username>.github.io/<repo>/`  
-   (Trailing slash is fine; the game should load.)
-
----
+The service worker needs `https` or `localhost`, and stays away inside frames.
 
 ## If something fails
 
-- **404 on blank page**: Hard-refresh (cache) or check the **Actions** log for the deploy job; confirm the live URL includes **`/<repo>/`** and matches your repository name.
-- **Workflow never appears**: Ensure the file path is exactly `.github/workflows/github-pages.yml` on the default branch.
-- **First-time Pages with Actions**: GitHub may ask you to approve **workflow permissions** once (repo **Settings** → **Actions** → **General** → read/write for workflows if prompted).
-
-### Deploy job: `Failed to create deployment (status: 404)` / `HttpError: Not Found`
-
-The **build** job can succeed while **deploy** fails with a 404 from `actions/deploy-pages`. Common causes:
-
-1. **Private repository on a free personal account**  
-   GitHub Pages for **private** repos generally needs **GitHub Pro** (or Team/Enterprise). On **Free**, make the repository **public** (repo **Settings** → **General** → **Danger Zone** → **Change repository visibility**), then re-run the workflow.
-
-2. **Pages source not set to GitHub Actions**  
-   **Settings** → **Pages** → **Build and deployment** → **Source** → **GitHub Actions** (not “Deploy from a branch”).
-
-3. **Workflow token permissions**  
-   **Settings** → **Actions** → **General** → **Workflow permissions** → try **Read and write permissions** → **Save**, then **Re-run all jobs** on the failed workflow.
-
-4. **Organization policy**  
-   If the repo is under an **org**, an owner may need to allow GitHub Pages / Actions for that org.
-
----
-
-## Local check before pushing
-
-From the repo root:
-
-```bash
-npm run build
-npm run preview
-```
-
-Open the URL Vite prints (usually `http://localhost:4173/`). With `base: './'`, the production build should behave like GitHub Pages for asset paths.
-
----
-
-## Optional: no GitHub Actions
-
-You can run `npm run build` locally, then use any static host by uploading the **`dist/`** folder. For **branch-based** GitHub Pages (“Deploy from branch” → **`gh-pages`** / **`docs`**), you still need a correct `base` (this repo’s production **`./`** works for project pages).
+- **404, or an empty page:** the address must include `/<repository>/`; look at the last run under **Actions**.
+- **Deploy fails with `Failed to create deployment (status: 404)`:** the source isn't set to GitHub Actions (step 1); or the repository is private on a free account, where Pages needs a public one; or an organization forbids it.
+- **Asked for permissions the first time:** **Settings → Actions → General → Workflow permissions**.

@@ -160,7 +160,7 @@ All three modes share the same road, enemies and powers. A mode is a settings fi
 | R2 | Endless | Opens after stage 5. An elite every minute, rising difficulty, best distance saved | v0.1 |
 | R3 | Sprint | One minute, opens after stage 1. Details below | v0.1 |
 | R4 | Hand-made patterns | Short combinations of gate, pack, crate and hazard, drawn from a shuffled deck instead of random timers | v0.1 |
-| R5 | Stage 1 teaches | Scripted opening: drag, gate, shoot a gate, crate. This replaces the text wall | v0.1 |
+| R5 | Stage 1 teaches | Scripted opening: drag, gate, shoot a gate, crate. This replaces the text wall *(built: raiders come last; the words ride on the road beside what they are about, and a finger shows the drag)* | v0.1 |
 | R6 | Breathers | About 5 calm seconds after each elite, so spikes read as spikes | v0.1 |
 | R7 | Heat levels | Endless covers replay value for now | Later |
 | R8 | Route forks | Choose a road mid-run: repairs or an ambush | Later |
@@ -394,7 +394,7 @@ Phases 0 and 1 run in order, because everything else builds on them. Phase 2 can
 | K8 | Debug shortcuts | Links that start at any minute, with any loadout and a fixed random seed | v0.1 |
 | K9 | Fill tall screens | Show more road instead of black bars; respect notches | v0.1 |
 | K10 | Pause when the app loses focus | A phone call shouldn’t end a run | v0.1 |
-| K11 | Installable web app | Home-screen icon, full screen, works offline | v0.1 |
+| K11 | Installable web app | Home-screen icon, full screen, works offline *(built with a small service worker of our own; a new version takes over at the second launch)* | v0.1 |
 | K12 | App store and Steam builds | After the playtest proves the loop | Later |
 
 ### When each phase is done

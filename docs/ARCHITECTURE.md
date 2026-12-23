@@ -30,7 +30,9 @@ This is what lets tests play thousands of runs without a browser, and lets art a
 | Modes | Campaign, endless and sprint are config objects given to the same sim: length, pattern deck, difficulty curve, slots, scoring |
 | Coordinates | Logical width is always 720, whatever the canvas has: cameras are zoomed to it. Height varies from 1280 up to 1600 to fill tall phones. Positions come from layout helpers, never a hard-coded 1280 |
 | Objects | Anything created often (bullets, soldiers, numbers, sparks) comes from a pool |
-| Saves | Written at run end and on menu changes, never per kill. Versioned, and loading a damaged save never crashes |
+| Saves | Written at run end and on menu changes, never per kill. Versioned, and loading a damaged save never crashes. Every change is made to what is stored at that moment, so two tabs add up |
+| Updates | A page never mixes two versions of the game. A new one is fetched whole and checked, and takes over only at launch |
+| Missing files | A scene is never created without its art: the player is asked to try again |
 | Naming | No terms from existing films or games: no Kamehameha, Time Stone, War Rig, War Boys, V8 Interceptor or similar |
 
 ## Saves and menus

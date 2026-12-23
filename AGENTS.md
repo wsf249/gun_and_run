@@ -2,7 +2,7 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-23. v0.1 plays from first launch to the end of the campaign and has been balanced with bots; no real player has been measured yet. It has sound effects; the owner will pick music later. Missing: the installable web app. What to build is in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-23. v0.1 is complete: it plays from first launch to the end of the campaign, is installable and works offline, and has been balanced with bots; no real player has been measured yet. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
 ## The game
 
@@ -14,14 +14,17 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 
 - **Change screens** with `goTo(scene, key, data)` and call `behindDoors(this)` first in `preload` ([`curtain.ts`](src/view/ui/curtain.ts)). Taps are ignored while the doors close, so double taps are harmless.
 - **Kit:** everything on a screen is built from [`src/view/ui/`](src/view/ui/): `Button`, `addIconButton`, `addPlate`, `addText`, `Meter`, `Pips`, `Toggle`, `Slider`, `Modal`, `ask`, `toast`. Plates are nine-slice drawings from [`art/ui.mjs`](art/ui.mjs). Teal is the way on, slate the rest, red can't be undone, purple is powers.
-- **Taps:** use `onTap` (or a `Button`), never raw `pointerup`; nothing smaller than `MIN_TOUCH`. A panel that can pop up under a steering thumb stays deaf for a moment. Escape goes through `onBack`.
+- **Taps:** use `onTap` (or a `Button`), never raw `pointerup`; nothing smaller than `MIN_TOUCH`. A panel that can pop up under a steering thumb stays deaf for a moment. Escape and the browser's back button go through `onBack`; without one, back leaves the page, which only the bare garage may do ([`browserBack.ts`](src/view/ui/browserBack.ts)).
+- **Loading:** `#cover` in `index.html` lies over the page until `Boot` draws, and again when a file can't be had ([`cover.ts`](src/view/cover.ts)). `behindDoors` never lets a scene be created without its art; it asks the player to try again.
+- **Wide screens** show the game as a strip on a steel wall drawn in CSS. Drags may begin beside it.
 - **Font:** Russo One (OFL), in `public/assets/fonts/`, latin only. `Boot` waits for it, since text is painted once.
-- **Menu pieces** (car on the road, stat panel, header, settings) are in [`src/view/menu/`](src/view/menu/). Menus restart in the new shape on rotation (`restartOnLayoutChange`); a run keeps its height.
+- **Menu pieces** (car on the road, stat panel, header, settings) are in [`src/view/menu/`](src/view/menu/). Menus start again on rotation and when another tab changed the save (`restartWhenStale`); a run keeps its height.
 
 ## The save
 
 - [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
 - Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
+- **Two tabs** share one save: `update` always changes what is stored at that moment, so write changes as functions of the save they are given, never from an older copy.
 - Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.
 - **Settings** are asked for at the moment they matter (`getSettings().shake`). Whatever must react at once uses `onSettingsChange`. The smoke test fights an elite with everything on and everything off.
 
@@ -50,9 +53,9 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **Gallery:** `?gallery=1` shows every sprite at game size, put together from the rigs; arrows change the page, space the road look. Check new art there on all three.
 - **Views of enemies:** [`VehicleViews`](src/view/run/VehicleViews.ts), [`HazardViews`](src/view/run/HazardViews.ts), [`BossViews`](src/view/run/BossViews.ts), [`ThreatViews`](src/view/run/ThreatViews.ts) (everything yellow, bombs, bullets); their moments are in [`EnemyFlashes`](src/view/run/EnemyFlashes.ts). `RunView` passes every sim event to `RunScene`, which hands it to lessons, radio, sound and vibration in the frame that draws it.
 - **The charge:** each barricade has a gap (`weakX`) that costs half; `Barricades.costOf(line)` is what it costs from where the car is, and the number drawn on it.
-- **Radio:** [`Radio`](src/view/run/Radio.ts) decides when to say one of the [`radioLines`](src/view/run/radioLines.ts): short, original, never needed to play, never during lessons. It lies under everything yellow.
+- **Radio:** [`Radio`](src/view/run/Radio.ts) decides when to say one of the [`radioLines`](src/view/run/radioLines.ts): short, original, never needed to play, never during lessons or while something yellow is on the road. It sits in the thumb zone, under everything yellow.
 - **Vibration:** the table in [`haptics.ts`](src/view/haptics.ts). Freezes are in `RunView` and `EnemyFlashes`; short ones need a rest in between.
-- **Few words:** [`Lessons`](src/view/run/Lessons.ts) shows a mode's `lessons` in the thumb zone until the player has done them; stages already beaten show none.
+- **Few words:** [`Lessons`](src/view/run/Lessons.ts) shows a mode's `lessons` until the player has done them; stages already beaten show none. They lie on the road ahead, right below what they are about, because a thumb would hide them further down. "Drag to steer" comes with a finger and stays until the player has steered.
 - **Picture quality:** [`quality.ts`](src/view/quality.ts) has four levels: canvas size (540, 720 or up to 1080 wide), particles, runner shadows, weather. It starts as sharp as the screen, steps down when over a third of the frames are late, and remembers. Ask `picture()` where something cosmetic could be left out; rules never read it. Everything is still placed in logical pixels: the camera is zoomed (`fitCamera`), so use `fingerX(pointer)`, never `pointer.x`.
 - **Cheap frames:** `setDepth` makes the engine sort everything, so give each depth its own pool; change frames with `showFrame`. In the sim, bullets ask `Combat.firstHit`, which relies on `sightTargets` once a step.
 - **Drawing:** [`RunView`](src/view/run/RunView.ts) reads state and plays events; [`Crowd`](src/view/run/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/run/PowerViews.ts), its moments in [`PowerFlashes`](src/view/run/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/art/digits.ts).
@@ -65,11 +68,18 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/forge.ts); a few ms at a time where there is none), into 4.3 MB of buffers. There are no audio files.
 
 - [`patches.ts`](src/sound/patches.ts) says how each sound is made ([`synth.ts`](src/sound/synth.ts) has the layers), [`sounds.ts`](src/sound/sounds.ts) how loud it is, its priority, how many may play and what it ducks, and [`cues.ts`](src/sound/cues.ts) which event plays what, with a line for every event. Guns and the low-health alarm are read off the run in [`RunSounds`](src/sound/RunSounds.ts).
+- **Order:** what the first tap needs is made first (`installSound`), as a slow phone takes seconds for all.
 - **A new sound:** a patch, a row in `SOUNDS`, a cue. Levels are loudness, and rendering sets it, so gains inside a patch are only relative. Tunes stay in C major. Outside a run call `playSound(id)`; a `Button` clicks by itself unless `silent`.
 - **Check it:** you can't hear, so run `npm run sound -- /tmp/sounds` for numbers, WAVs, a picture of every sound, and five minutes of bots through the real desk. `?gallery=sound` has a button for each. Tests check loudness, clipping, phone speakers and that important sounds differ.
 - **At once:** [`Voices`](src/sound/Voices.ts) decides who may play, [`Desk`](src/sound/Desk.ts) has the buses, ducking and the limiter.
 - **Browsers:** [`GameSound`](src/sound/GameSound.ts) opens the context on the first tap, wakes it after calls and other tabs, and stays silent where audio is refused. Phaser's own sound is off.
 - **Music:** put a file in `public/music/` and name it in `TRACK` in [`music.ts`](src/sound/music.ts). The slider appears, big moments duck it, and layers can join at elites and at the last boss.
+
+## Offline and updates
+
+- [`offline/sw.js`](offline/sw.js) keeps one whole version in a cache; [`offline/plugin.mjs`](offline/plugin.mjs) gives it the list of files and checksums after every build. Files in `public/` are included by themselves; `LEFT_OUT` names what isn't.
+- [`src/offline.ts`](src/offline.ts) registers it a few seconds after the start (never in frames, on debug links that skip ahead, or without `https`), and lets a waiting version take over at launch, before anything is drawn. A tab in the middle of a run reloads at its next `goTo`. What players notice is in [`GITHUB_PAGES.md`](GITHUB_PAGES.md).
+- Icons and the picture for shared links are drawn in [`art/app-icon.mjs`](art/app-icon.mjs).
 
 ## Commands
 
@@ -77,7 +87,7 @@ Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/for
 |---|---|
 | `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
 | `npm test` | Vitest, no browser |
-| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off, offline, a new version, the back button, a failed download. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
 | `npm run career` | Bots play whole campaigns through the real screens, by touch: upgrades, new cars, sprints, endless; checks every save, unlock and best (about 7 minutes; `-- 2 1.3` is two players of skill 1.3). Needs a build and Playwright like the smoke test |
 | `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `people`, `pick`, `pacing` prints only sections with that word in the title |
 | `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
@@ -119,6 +129,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 | [`src/view/menu/`](src/view/menu/), [`src/view/ui/`](src/view/ui/) | Pieces of the menus; the interface kit |
 | [`src/view/`](src/view/) | `layout` and `viewport` (720 wide, 1280–1600 high, safe areas), `leaving`, `haptics`, `input/DragSteering` |
 | [`src/scenes/`](src/scenes/) | One file per screen, wiring only |
+| [`offline/`](offline/), [`src/offline.ts`](src/offline.ts) | Service worker, what fills it in, and the page's side of it |
 | [`art/`](art/), [`scripts/art.mjs`](scripts/art.mjs) | Drawings as code, and what packs them |
 | [`tools/balance/`](tools/balance/) | Bots and tables; also used by the soak tests and, through [`scripts/lib/`](scripts/lib/), to play the real game |
 
