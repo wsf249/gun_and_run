@@ -158,14 +158,22 @@ async function finishCampaign(browser) {
 
 /** Switches a setting by the words beside it; the settings must be open. */
 async function flip(page, words) {
+  const find = () =>
+    page.evaluate((wanted) => {
+      const seek = (list) => list.flatMap((object) => (object.text === wanted ? [object] : seek(object.list ?? [])));
+      const [label] = seek(window.__game.scene.getScene('Run').children.list);
+      const canvas = document.querySelector('canvas').getBoundingClientRect();
+      return label === undefined ? null : canvas.top + label.getWorldTransformMatrix().ty * (canvas.width / 720);
+    }, words);
   // The panel may still be on its way.
-  const found = await page.waitForFunction((wanted) => {
-    const seek = (list) => list.flatMap((object) => (object.text === wanted ? [object] : seek(object.list ?? [])));
-    const [label] = seek(window.__game.scene.getScene('Run').children.list);
-    const canvas = document.querySelector('canvas').getBoundingClientRect();
-    return label === undefined ? null : canvas.top + label.getWorldTransformMatrix().ty * (canvas.width / 720);
-  }, words, { timeout: 10_000 });
-  const y = await found.jsonValue();
+  let y = await find();
+  for (let i = 0; i < 60; i++) {
+    await page.waitForTimeout(60);
+    const before = y;
+    y = await find();
+    if (y !== null && before !== null && Math.abs(y - before) < 0.5) break;
+  }
+  check(y !== null, `There is no setting "${words}"`);
   await page.touchscreen.tap((562 / 720) * VIEW.width, y);
   await page.waitForTimeout(60);
 }
