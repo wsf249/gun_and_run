@@ -2,6 +2,8 @@
 
 # Saw Blades
 
+<img src="../images/power_saw_blades.png" width="72" alt="Icon of Saw Blades">
+
 Blades cut whatever gets close.
 
 |  |  |

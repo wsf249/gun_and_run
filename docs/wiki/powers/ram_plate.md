@@ -2,6 +2,8 @@
 
 # Ram Plate
 
+<img src="../images/power_ram_plate.png" width="72" alt="Icon of Ram Plate">
+
 Hitting enemies hurts them badly.
 
 |  |  |

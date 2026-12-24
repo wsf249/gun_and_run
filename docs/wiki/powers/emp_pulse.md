@@ -2,6 +2,8 @@
 
 # EMP Pulse
 
+<img src="../images/power_emp_pulse.png" width="72" alt="Icon of EMP Pulse">
+
 Pulses slow every enemy.
 
 |  |  |

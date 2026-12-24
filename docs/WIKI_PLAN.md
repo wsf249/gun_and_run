@@ -1,6 +1,6 @@
 # In-repo wiki plan
 
-**Status:** phases 1 and 2 are done; phase 3 is next. Written 2026-12-24 against v0.1.2, which has since been merged into `main`.
+**Status:** phases 1 to 3 are done; phase 4 waits for production. No page has been approved yet: [how to approve one](#how-the-owner-reviews). Written 2026-12-24 against v0.1.2, which has since been merged into `main`.
 
 **Decided by the owner on 2026-12-24:** the wiki is a reference and summary for the owner to review. Nothing goes to wiki.gg until the game is in production, so phase 4 waits and no export code is written before then. Page records keep the planned field names so that it stays possible.
 
@@ -150,6 +150,8 @@ Its number tables left in phase 2; it links to the wiki instead. It keeps what c
 
 ## 2. Prose pages
 
+*Done in phase 3.* Gates and crates have their prose on the data page, between its numbers. As built, the map of watched files is `tools/wiki/game/watch.ts`, typed so that a new car, power, enemy or boss doesn't compile without a row. It also covers the rule sentences on data pages, so a change to one power's file flags that power. Tables of numbers aren't watched: the generator covers them. The list below is the first plan.
+
 | Page | Covers | Watches (in `src/sim/`) |
 | --- | --- | --- |
 | How a run works | Start to finish, the three modes, winning, losing | `run/Run.ts`, `modes/` |
@@ -177,22 +179,20 @@ On GitHub this reads as "about 0.5 s". The check fails on any digit outside a fa
 Numbers are covered by the check. Rules are harder: no test can read a sentence and know it has become false. Three layers:
 
 1. **A rule in `AGENTS.md`** (below), so the page changes along with the mechanic.
-2. **Watched files.** `docs/wiki/reviewed.json` stores a fingerprint of each page's watched files, ignoring comments and whitespace. When one changes, the check names the page. The author updates the page, or records why it still holds: `npm run wiki -- still-true gates "renamed a variable"`. The reason shows up in the diff.
+2. **Watched files.** `docs/wiki/reviewed.json` stores a fingerprint of each page's watched files, ignoring comments and whitespace. When one changes, the check names the page. The author changes the words and runs `npm run wiki -- updated gates`, which refuses if they are the same as before, or records why they still hold: `npm run wiki -- still-true gates "renamed a variable"`. The reason is kept there and shows up in the diff. Plain `npm run wiki` never changes a fingerprint.
 3. **Coverage.** Every file in `src/sim/run/` must be watched by a page or listed as "players never notice". A new mechanic can't arrive without someone deciding which.
 
-The weak point is layer 2: an agent can wave a change through. That is why a reason is required and visible. While v0.1 is changing daily, layers 2 and 3 only print warnings; they become failures in phase 3.
+The weak point is layer 2: an agent can wave a change through. That is why a reason is required and visible. Layers 2 and 3 fail `npm test`.
 
 ### The rule for `AGENTS.md`
 
-`AGENTS.md` is the only agent instruction file here, so no `CLAUDE.md` is needed. Add under Conventions:
-
-> **Wiki:** `docs/wiki/` describes the game as players see it. After changing a number, run `npm run wiki` and commit the result. After changing a rule, update its page in the same commit; the pages and the files they watch are in `docs/wiki/reviewed.json`. Never type a number into prose, use a fact. Never edit between `wiki:begin` and `wiki:end`. Don't write the game's name in a page. Only mark a page approved when the owner has said so.
+`AGENTS.md` is the only agent instruction file here, so no `CLAUDE.md` is needed. The rule is under [Conventions](../AGENTS.md#conventions).
 
 ### How the owner reviews
 
 - **While playing:** open `docs/wiki/README.md` on the phone. It shows the game version and links everything within two taps.
 - **After a change:** the agent's summary or pull request lists each changed prose page in one line, linked to the rendered page on that branch. No reading raw diffs.
-- **Approving:** say "the gates page is right" and the agent runs `npm run wiki -- approve gates`, which stores a fingerprint of the prose. The index marks each prose page **approved**, **changed since approved** or **not reviewed**. Changed facts don't reset an approval; changed sentences do.
+- **Approving:** say "the gates page is right" and the agent runs `npm run wiki -- approve gates`, which stores a fingerprint of the prose. The index marks each prose page **approved**, **changed since approved** or **not reviewed**. Changed facts don't reset an approval; changed sentences do. Until the owner says so, a page stays **not reviewed**: agents never approve on their own judgment.
 - **When page and game disagree:** report it as a question, not as a wiki bug. Sometimes the page has the intent and the game is wrong.
 
 ## Reading on a phone
@@ -298,12 +298,12 @@ I haven't seen the other repo, so what is shared is a contract, not code that as
 | 0. Ground | Merge v0.1. Tests in the deploy workflow. Ruleset on `main` | A failing test can neither merge nor deploy |
 | 1. One slice (*done*) | Core, markers, facts, check. Pages for **cars and powers**, and the index. The `AGENTS.md` rule | Changing a car's health fails CI until `npm run wiki` is run, and the owner likes the pages on a phone |
 | 2. All data (*done*) | Gates, crates, enemies, bosses, stages, modes, upgrades, store, scrap. Trim `STATS.md` | No number is typed in two places |
-| 3. Prose | The seven pages, approval marks, images from `npm run art`. Watched files start to fail the check | The owner has approved every prose page |
+| 3. Prose (*built, approvals open*) | The seven pages, approval marks, images from `npm run art`. Watched files fail the check | The owner has approved every prose page |
 | 4. Launch (**waits for production**) | Templates, exporter, rehearsal, then the real wiki | A second push changes nothing |
 
 **Build first:** phase 1 with cars and powers only. They have the cleanest tables and the most useful pages, and they test the hard parts: per-level tables, units, special rules and unlocks. Settle the look there before making the other pages. Copy to the sibling game after phase 1, before both have drifted apart.
 
-**Images** come in phase 3 because the art is packed into sheets that GitHub can't crop. `npm run art` has every drawing separately and can also write small PNGs. Cars are assembled from parts, so they need a little more work. The check only looks for missing images; comparing bytes would fail across machines.
+**Images:** the art is packed into sheets that GitHub can't crop, so `npm run art` also puts cars, bosses, enemies and icons together as small PNGs (under half a megabyte in all). They stand on a slate plate that suits light and dark mode. The check only looks for missing and unused ones; comparing bytes would fail across machines.
 
 ## Open questions for the owner
 

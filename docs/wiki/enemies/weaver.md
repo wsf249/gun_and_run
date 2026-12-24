@@ -2,6 +2,8 @@
 
 # Weavers
 
+<img src="../images/enemy_weaver.png" width="160" alt="Weavers, seen from above">
+
 Packs that sway from side to side across the road.
 
 |  |  |

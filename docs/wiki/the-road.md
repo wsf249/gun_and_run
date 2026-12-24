@@ -35,7 +35,7 @@ Other attacks go by where you are, not by lanes:
 
 - Yellow shows where a blow will land, before it lands. The strip does not follow you, so stepping out of it is enough.
 - Get the whole squad out, not only the car.
-- Destroy the attacker and its strip is gone. Bombs that a bomber has already thrown still come down.
+- Destroy the attacker and its strip is gone. Bombs that a bomber has already thrown still come down, and a section of The Overlord that you destroy rolls back at you with a strip of its own.
 - At The Hive a narrow yellow strip shows which door opens next. Raiders will run out of it.
 - Raiders, crates, and whatever lies on the road get no yellow.
 

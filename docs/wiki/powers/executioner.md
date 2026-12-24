@@ -2,6 +2,8 @@
 
 # Executioner
 
+<img src="../images/power_executioner.png" width="72" alt="Icon of Executioner">
+
 +50% on vehicles, crates, elites.
 
 |  |  |

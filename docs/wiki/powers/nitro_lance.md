@@ -2,6 +2,8 @@
 
 # Nitro Lance
 
+<img src="../images/power_nitro_lance.png" width="72" alt="Icon of Nitro Lance">
+
 Burns the road ahead now and then.
 
 |  |  |

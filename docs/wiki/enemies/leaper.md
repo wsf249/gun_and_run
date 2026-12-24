@@ -2,6 +2,8 @@
 
 # Leapers
 
+<img src="../images/enemy_leaper.png" width="160" alt="Leapers, seen from above">
+
 Packs that jump from side to side on their way to you.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Twin Fangs
 
+<img src="../images/boss_fangs.png" width="200" alt="Twin Fangs, seen from above">
+
 Two cars that take turns to fire down your lane.
 
 |  |  |

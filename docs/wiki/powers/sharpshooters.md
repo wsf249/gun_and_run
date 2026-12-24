@@ -2,6 +2,8 @@
 
 # Sharpshooters
 
+<img src="../images/power_sharpshooters.png" width="72" alt="Icon of Sharpshooters">
+
 A sniper shot per 10 soldiers.
 
 |  |  |

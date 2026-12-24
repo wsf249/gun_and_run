@@ -2,6 +2,8 @@
 
 # Drone Wingman
 
+<img src="../images/power_drone_wingman.png" width="72" alt="Icon of Drone Wingman">
+
 A drone circles and shoots.
 
 |  |  |

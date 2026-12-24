@@ -2,6 +2,8 @@
 
 # Recruiter
 
+<img src="../images/power_recruiter.png" width="72" alt="Icon of Recruiter">
+
 Every 15 kills: +1 soldier.
 
 |  |  |

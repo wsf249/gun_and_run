@@ -2,6 +2,8 @@
 
 # Volatile Cargo
 
+<img src="../images/power_volatile_cargo.png" width="72" alt="Icon of Volatile Cargo">
+
 Kills often drop mines.
 
 |  |  |

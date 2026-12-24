@@ -2,6 +2,8 @@
 
 # Oil Fire
 
+<img src="../images/power_oil_fire.png" width="72" alt="Icon of Oil Fire">
+
 Car shots leave burning patches.
 
 |  |  |

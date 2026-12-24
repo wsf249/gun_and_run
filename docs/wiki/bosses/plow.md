@@ -2,6 +2,8 @@
 
 # The Plow
 
+<img src="../images/boss_plow.png" width="200" alt="The Plow, seen from above">
+
 A huge blade that pushes wrecks down two of the three lanes.
 
 |  |  |

@@ -27,7 +27,7 @@ Every run pays scrap, won or lost. What stays after a run is on [Progression](pr
 ## What makes it harder
 
 - **Time.** In the campaign and endless, packs grow, and raiders, vehicles and crates get tougher the further you get. In endless packs stop growing at some point, the rest does not.
-- **The stage.** Later stages mostly raise what a blow costs. In endless that keeps rising during the run.
+- **The stage.** From one stage to the next, raiders and vehicles mostly get tougher and blows cost more. In endless that keeps rising during the run.
 - **Your squad.** The road leans towards a planned size for each moment. A smaller squad meets richer gates and smaller packs, a bigger one leaner gates and bigger packs. Soldiers bought in the [store](store.md) are not held against you.
 
 <!-- wiki:begin page.how-a-run-works.foot -->

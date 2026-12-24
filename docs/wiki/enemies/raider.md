@@ -2,6 +2,8 @@
 
 # Raiders
 
+<img src="../images/enemy_raider.png" width="160" alt="Raiders, seen from above">
+
 They come in packs and fight your squad one for one.
 
 |  |  |

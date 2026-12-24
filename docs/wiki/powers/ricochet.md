@@ -2,6 +2,8 @@
 
 # Ricochet
 
+<img src="../images/power_ricochet.png" width="72" alt="Icon of Ricochet">
+
 Car shots bounce to a second enemy.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # The Hive
 
+<img src="../images/boss_hive.png" width="200" alt="The Hive, seen from above">
+
 A truck full of raiders, who run out of its three doors.
 
 |  |  |

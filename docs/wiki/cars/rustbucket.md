@@ -2,6 +2,8 @@
 
 # Rustbucket
 
+<img src="../images/car_rustbucket.png" width="112" alt="Rustbucket, seen from above">
+
 Green gates bring extra soldiers.
 
 |  |  |

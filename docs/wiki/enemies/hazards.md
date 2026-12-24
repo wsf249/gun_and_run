@@ -2,6 +2,8 @@
 
 # Hazards
 
+<img src="../images/enemy_hazards.png" width="280" alt="A wreck, a mine and a wall, seen from above">
+
 Wrecks, mines and walls lie on the road. Steer round them, or shoot what can be shot.
 
 |  |  |

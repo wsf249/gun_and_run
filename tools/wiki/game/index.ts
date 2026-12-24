@@ -14,6 +14,7 @@ import { FACTS } from './facts';
 import { scrapPage, storePage, upgradePage } from './garage';
 import { gatePage } from './gates';
 import { modePages } from './modes';
+import { PICTURES } from './pictures';
 import { powerPages } from './powers';
 import { prosePages, proseTable, type ProseId } from './prose';
 import { stagePages } from './stages';
@@ -69,6 +70,11 @@ function index(approval: (path: ProseId) => Approval): PageRecord {
   };
 }
 
+function withPicture(page: PageRecord): PageRecord {
+  const image = PICTURES.get(page.path)?.image;
+  return image === undefined ? page : { ...page, image };
+}
+
 /** The index tells which of the pages, as they are now, have been approved. */
 export const wikiFor = (current: Files, reviewed: Reviewed): Wiki => ({
   pages: [
@@ -85,7 +91,7 @@ export const wikiFor = (current: Files, reviewed: Reviewed): Wiki => ({
     scrapPage(),
     upgradePage(),
     storePage(),
-  ],
+  ].map(withPicture),
   facts: FACTS,
   banned: [{ words: /gun[\s_-]*(and|&|n)[\s_-]*run/i, why: "says the game's name, which isn't final: write \"the game\"" }],
 });

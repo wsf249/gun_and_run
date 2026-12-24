@@ -2,6 +2,8 @@
 
 # Shield truck
 
+<img src="../images/enemy_shieldTruck.png" width="120" alt="Shield truck, seen from above">
+
 Hides behind a steel plate, follows you across the road, then charges.
 
 |  |  |

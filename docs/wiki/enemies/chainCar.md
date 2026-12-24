@@ -2,6 +2,8 @@
 
 # Chain pair
 
+<img src="../images/enemy_chainCar.png" width="280" alt="Chain pair, seen from above">
+
 Two cars with a chain between them, across two of the three lanes.
 
 |  |  |

@@ -16,7 +16,7 @@ Three things outlast a run: the stages you have beaten, your scrap, and what you
 
 - You begin with the campaign, one car and <!-- fact:powers.starters -->12<!-- /fact --> powers.
 - Stages open cars and powers one by one. [Stages](stages/README.md) lists them.
-- Beating <!-- fact:unlock.sprint -->stage 1<!-- /fact --> opens the [sprint](modes/sprint.md). Beating <!-- fact:unlock.endless -->stage 5<!-- /fact --> opens [endless](modes/endless.md), and <!-- fact:unlock.store -->stage 5<!-- /fact --> the [store](store.md).
+- Beating <!-- fact:unlock.sprint -->stage 1<!-- /fact --> opens the [sprint](modes/sprint.md). Beating <!-- fact:unlock.endless -->stage 5<!-- /fact --> opens [endless](modes/endless.md). The [store](store.md) opens after <!-- fact:unlock.store -->stage 5<!-- /fact -->.
 - A new power turns up in crates from the next run on.
 
 Only the first win of a stage opens something. Winning it again still pays its scrap.

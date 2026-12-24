@@ -2,6 +2,8 @@
 
 # Nomad
 
+<img src="../images/car_nomad.png" width="112" alt="Nomad, seen from above">
+
 No squad: gates load the gun.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # The Overlord
 
+<img src="../images/boss_overlord.png" width="320" alt="The Overlord, seen from above">
+
 A road train in three sections, fought one after another. The last boss.
 
 |  |  |

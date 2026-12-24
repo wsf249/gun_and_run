@@ -2,6 +2,8 @@
 
 # Longhorn
 
+<img src="../images/car_longhorn.png" width="112" alt="Longhorn, seen from above">
+
 Hold a lane to spin up the gun.
 
 |  |  |

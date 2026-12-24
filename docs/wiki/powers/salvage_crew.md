@@ -2,6 +2,8 @@
 
 # Salvage Crew
 
+<img src="../images/power_salvage_crew.png" width="72" alt="Icon of Salvage Crew">
+
 Kills repair the car.
 
 |  |  |

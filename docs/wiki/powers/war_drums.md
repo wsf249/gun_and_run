@@ -2,6 +2,8 @@
 
 # War Drums
 
+<img src="../images/power_war_drums.png" width="72" alt="Icon of War Drums">
+
 All fire faster, big squads most.
 
 |  |  |

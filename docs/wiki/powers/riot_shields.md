@@ -2,6 +2,8 @@
 
 # Riot Shields
 
+<img src="../images/power_riot_shields.png" width="72" alt="Icon of Riot Shields">
+
 Block 3 losses from each pack.
 
 |  |  |

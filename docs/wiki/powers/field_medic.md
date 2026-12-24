@@ -2,6 +2,8 @@
 
 # Field Medic
 
+<img src="../images/power_field_medic.png" width="72" alt="Icon of Field Medic">
+
 20% of the fallen get up.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Drum truck
 
+<img src="../images/enemy_drumTruck.png" width="120" alt="Drum truck, seen from above">
+
 Its drums make all raiders run faster and call new ones.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Molotovs
 
+<img src="../images/power_molotovs.png" width="72" alt="Icon of Molotovs">
+
 Squad throws fire at packs.
 
 |  |  |

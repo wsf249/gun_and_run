@@ -2,6 +2,8 @@
 
 # Last Stand
 
+<img src="../images/power_last_stand.png" width="72" alt="Icon of Last Stand">
+
 Fallen soldiers explode.
 
 |  |  |

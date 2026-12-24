@@ -2,6 +2,8 @@
 
 # Side Guns
 
+<img src="../images/power_side_guns.png" width="72" alt="Icon of Side Guns">
+
 Two turrets cover the sides.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Mule
 
+<img src="../images/car_mule.png" width="112" alt="Mule, seen from above">
+
 Big squad, runs over small packs.
 
 |  |  |

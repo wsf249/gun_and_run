@@ -1,32 +1,16 @@
 /**
  * Turns the drawings in `art/` into the images the game loads, and lists their names in
  * `src/view/art/frames.ts`. The results are committed, so only whoever changes a drawing needs
- * to run `npm run art`.
+ * to run `npm run art`. It ends with the wiki's pictures; `npm run art -- wiki` draws only those.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { appIcons, shareImage } from '../art/app-icon.mjs';
-import { fangs } from '../art/bosses/fangs.mjs';
-import { hive } from '../art/bosses/hive.mjs';
-import { overlord } from '../art/bosses/overlord.mjs';
-import { plow } from '../art/bosses/plow.mjs';
-import { longhorn } from '../art/cars/longhorn.mjs';
-import { mule } from '../art/cars/mule.mjs';
-import { nomad } from '../art/cars/nomad.mjs';
-import { rustbucket } from '../art/cars/rustbucket.mjs';
-import { skitter } from '../art/cars/skitter.mjs';
-import { effects } from '../art/effects.mjs';
-import { vehicles } from '../art/enemies/vehicles.mjs';
-import { gear } from '../art/gear.mjs';
-import { icons } from '../art/icons.mjs';
-import { branding } from '../art/logo.mjs';
 import { props } from '../art/props.mjs';
-import { roadObjects } from '../art/road-objects.mjs';
 import { ROAD_LOOKS, ROAD_TILE, roadTile } from '../art/road.mjs';
-import { runners } from '../art/runners.mjs';
-import { shots } from '../art/shots.mjs';
-import { ui } from '../art/ui.mjs';
+import { SHEETS } from '../art/sheets.mjs';
+import { drawWikiImages } from './lib/wiki-images.mjs';
 
 const OUT = fileURLToPath(new URL('../public/assets/art/', import.meta.url));
 const ICONS = fileURLToPath(new URL('../public/icons/', import.meta.url));
@@ -42,15 +26,6 @@ async function save(image, file) {
   const { size } = await sharp(reduced).webp({ lossless: true, effort: 6 }).toFile(`${OUT}${file}.webp`);
   return Math.round(size / 1024);
 }
-
-const SHEETS = {
-  /** Everything a run can need at any moment. */
-  run: { ...runners, ...rustbucket, ...skitter, ...mule, ...longhorn, ...nomad, ...vehicles, ...roadObjects, ...shots, ...gear, ...effects },
-  elites: { ...plow, ...fangs, ...hive },
-  overlord,
-  /** The interface, in menus and during a run. */
-  menu: { ...icons, ...branding, ...ui },
-};
 
 const svg = (w, h, inner, scale, origin = 'middle') =>
   Buffer.from(
@@ -118,27 +93,30 @@ async function writeSheet(file, drawings) {
   console.log(`${file}: ${placed.length} sprites, ${width}×${height}, ${size} KB`);
 }
 
-rmSync(OUT, { recursive: true, force: true });
-mkdirSync(OUT, { recursive: true });
-for (const [name, drawings] of Object.entries(SHEETS)) await writeSheet(name, drawings);
-for (const look of ROAD_LOOKS) {
-  await writeSheet(`props-${look}`, props[look]);
-  const size = await save(sharp(svg(ROAD_TILE.width, ROAD_TILE.height, roadTile(look), 1, 'corner')), `road-${look}`);
-  console.log(`road-${look}: ${size} KB`);
-}
+/** Everything the game loads. */
+async function drawGame() {
+  rmSync(OUT, { recursive: true, force: true });
+  mkdirSync(OUT, { recursive: true });
+  for (const [name, drawings] of Object.entries(SHEETS)) await writeSheet(name, drawings);
+  for (const look of ROAD_LOOKS) {
+    await writeSheet(`props-${look}`, props[look]);
+    const size = await save(sharp(svg(ROAD_TILE.width, ROAD_TILE.height, roadTile(look), 1, 'corner')), `road-${look}`);
+    console.log(`road-${look}: ${size} KB`);
+  }
 
-mkdirSync(ICONS, { recursive: true });
-for (const [name, [size, inner]] of Object.entries(appIcons)) {
-  await sharp(svg(100, 100, inner, size / 100)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}${name}.png`);
+  mkdirSync(ICONS, { recursive: true });
+  for (const [name, [size, inner]] of Object.entries(appIcons)) {
+    await sharp(svg(100, 100, inner, size / 100)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}${name}.png`);
+  }
+  const [shareWidth, shareHeight, shared] = shareImage;
+  await sharp(svg(shareWidth, shareHeight, shared, 1)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}share.png`);
+
+  writeFileSync(FRAMES_TS, framesTs());
 }
-const [shareWidth, shareHeight, shared] = shareImage;
-await sharp(svg(shareWidth, shareHeight, shared, 1)).png({ palette: true, colours: 256, effort: 10 }).toFile(`${ICONS}share.png`);
 
 const list = (names) => `[\n${names.map((n) => `    '${n}',\n`).join('')}  ]`;
 const sets = (groups) => Object.entries(groups).map(([key, drawings]) => `  ${key}: ${list(Object.keys(drawings))},\n`).join('');
-writeFileSync(
-  FRAMES_TS,
-  `// Written by \`npm run art\`. Don't edit by hand.
+const framesTs = () => `// Written by \`npm run art\`. Don't edit by hand.
 
 /** Every sprite, by the sheet it is on. */
 export const FRAMES = {
@@ -147,5 +125,7 @@ ${sets(SHEETS)}} as const;
 /** Roadside props of each road look. */
 export const PROPS = {
 ${sets(props)}} as const;
-`,
-);
+`;
+
+if (process.argv[2] !== 'wiki') await drawGame();
+await drawWikiImages();

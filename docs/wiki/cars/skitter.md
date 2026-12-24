@@ -2,6 +2,8 @@
 
 # Skitter
 
+<img src="../images/car_skitter.png" width="112" alt="Skitter, seen from above">
+
 Close calls build up damage.
 
 |  |  |

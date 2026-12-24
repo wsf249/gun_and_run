@@ -2,6 +2,8 @@
 
 # Bomber
 
+<img src="../images/enemy_bomber.png" width="120" alt="Bomber, seen from above">
+
 Stays ahead of you and throws bombs at where you are.
 
 |  |  |

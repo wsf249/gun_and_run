@@ -2,6 +2,8 @@
 
 # Gate Jammer
 
+<img src="../images/power_gate_jammer.png" width="72" alt="Icon of Gate Jammer">
+
 Shots charge gates 2.5x.
 
 |  |  |

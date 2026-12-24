@@ -2,6 +2,8 @@
 
 # Rammer
 
+<img src="../images/enemy_rammer.png" width="120" alt="Rammer, seen from above">
+
 Marks the lane you are in, then charges down it.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Tesla Coil
 
+<img src="../images/power_tesla_coil.png" width="72" alt="Icon of Tesla Coil">
+
 Lightning hits 2 enemies.
 
 |  |  |

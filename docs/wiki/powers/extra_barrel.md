@@ -2,6 +2,8 @@
 
 # Extra Barrel
 
+<img src="../images/power_extra_barrel.png" width="72" alt="Icon of Extra Barrel">
+
 +30% shots from the car.
 
 |  |  |

@@ -2,6 +2,8 @@
 
 # Plating
 
+<img src="../images/power_plating.png" width="72" alt="Icon of Plating">
+
 A plate blocks one smash.
 
 |  |  |
