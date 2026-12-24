@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { buy, levelOf, refund, refundAll, unlockedIn, upgradesOf, type Upgrade } from '../save/progress';
+import { buy, carsToSell, levelOf, refund, refundAll, scrapIn, unlockedIn, upgradesOf, type Upgrade } from '../save/progress';
 import { getSave } from '../save/session';
 import { getCar, type CarId } from '../sim/content/cars';
 import { UPGRADE_LEVELS, carTrackWords, priceOf, sharedTrackWords, type TrackId } from '../sim/content/upgrades';
@@ -14,6 +14,7 @@ import { restartWhenStale } from '../view/menu/restart';
 import { drawWall } from '../view/menu/wall';
 import { Button, addIconButton } from '../view/ui/Button';
 import { behindDoors, goTo } from '../view/ui/curtain';
+import { Modal } from '../view/ui/Modal';
 import { Pips } from '../view/ui/meters';
 import { addPlate } from '../view/ui/plates';
 import { INKS, addText, count, fitText, type Label } from '../view/ui/text';
@@ -26,6 +27,7 @@ const SHOWCASE_HEIGHT = 182;
 const MOST_SHOWCASE = 290;
 const ROW = { width: 692, height: 166, gap: 10, mostGap: 24 } as const;
 const REFUND_HEIGHT = 88;
+const SELL_ROW = 116;
 const WORDS_X = -232;
 const WORDS_WIDTH = 306;
 
@@ -110,6 +112,7 @@ export class UpgradesScene extends Phaser.Scene {
   private tabs: readonly Button[] = [];
   private scrap!: ScrapCounter;
   private refundButton!: Button;
+  private sellButton!: Button;
   private top = 0;
   private showcase: number = SHOWCASE_HEIGHT;
   private step = 0;
@@ -139,7 +142,9 @@ export class UpgradesScene extends Phaser.Scene {
       new Button(this, LOGICAL_WIDTH / 2 + (shared ? 1 : -1) * 174, this.top + TAB_HEIGHT / 2, { width: 338, height: TAB_HEIGHT, label: shared ? 'Squad' : 'Car', icon: shared ? 'upgrade_start_squad' : 'ui_wrench', iconScale: 0.7, onPress: () => this.open(shared) }),
     );
     const refundY = this.firstRow + 4 * this.step - ROW.height / 2 + spare * 0.08 + REFUND_HEIGHT / 2;
-    this.refundButton = new Button(this, LOGICAL_WIDTH / 2, refundY, { width: 420, height: REFUND_HEIGHT - 4, label: 'Take it all back', size: 28, icon: 'ui_restart', iconScale: 0.55, silent: true, onPress: () => this.takeBack() });
+    const bottom = { width: 340, height: REFUND_HEIGHT - 4, label: ' ', size: 26, icon: 'ui_scrap', iconScale: 0.55 } as const;
+    this.refundButton = new Button(this, 0, refundY, { ...bottom, silent: true, onPress: () => this.takeBack() });
+    this.sellButton = new Button(this, 0, refundY, { ...bottom, onPress: () => this.sellOthers() });
     restartWhenStale(this, () => ({ shared: this.shared }) satisfies UpgradesData);
     this.open(this.shared);
   }
@@ -216,10 +221,42 @@ export class UpgradesScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** Every other car that has something to sell. Parts fetch their full price, so nothing asks twice. */
+  private sellOthers(): void {
+    const save = getSave().data;
+    const cars = carsToSell(save, this.shared ? null : save.car);
+    const modal = new Modal(this, { title: 'Sell parts', height: 190 + cars.length * SELL_ROW });
+    modal.body.add(addText(this, 0, 118, 'You get back all the scrap you paid', 26, { color: INKS.soft }));
+    cars.forEach((car, i) => {
+      const y = 208 + i * SELL_ROW;
+      const { displayName } = getCar(car);
+      const sell = (): void => {
+        const before = getSave().data.scrap;
+        const { scrap } = getSave().update((latest) => refundAll(latest, car));
+        playSound('purchase', 0.75);
+        modal.close();
+        this.refresh();
+        toast(this, `${count(scrap - before)} scrap from the ${displayName}`, 'ui_scrap');
+      };
+      modal.body.add([
+        new CarPicture(this, -236, y, car, 0.62).setAngle(90),
+        addText(this, -160, y, displayName, 32, { originX: 0, fit: 210 }),
+        new Button(this, 176, y, { width: 220, height: 100, kind: 'teal', label: `+${count(scrapIn(save, car))}`, size: 34, icon: 'ui_scrap', iconScale: 0.56, silent: true, onPress: sell }),
+      ]);
+    });
+  }
+
   private refresh(): void {
     const save = getSave().data;
     this.scrap.set(save.scrap);
     for (const row of this.rows) row.refresh();
-    this.refundButton.setVisible(upgradesOf(this.shared ? null : save.car).some((upgrade) => levelOf(save, upgrade) > 0)).setDepth(DEPTH.road);
+    const car = this.shared ? null : save.car;
+    const own = upgradesOf(car).some((upgrade) => levelOf(save, upgrade) > 0);
+    const others = carsToSell(save, car).length > 0;
+    // Side by side, or in the middle when there is only one.
+    const aside = own && others ? 174 : 0;
+    const middle = LOGICAL_WIDTH / 2;
+    this.refundButton.setVisible(own).setDepth(DEPTH.road).setX(middle - aside).setWords(this.shared ? 'Sell squad upgrades' : 'Sell these parts');
+    this.sellButton.setVisible(others).setDepth(DEPTH.road).setX(middle + aside).setWords(this.shared ? 'Sell car parts' : "Sell other cars' parts");
   }
 }

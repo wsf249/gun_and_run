@@ -6,7 +6,7 @@ import type { RunResult } from '../../src/sim/run/Run';
 import { RunBank } from '../../src/save/RunBank';
 import { NEW_SAVE, readSave, type SaveData } from '../../src/save/SaveData';
 import { OLD_SAVE_GIFT, OLD_SAVE_KEY, SAVE_KEY, SaveStore, type Storage } from '../../src/save/SaveStore';
-import { bank, buy, canBuyAny, carLevels, carToRefund, finishRun, levelOf, nextStage, refund, refundAll, scrapIn, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
+import { bank, buy, canBuyAny, carLevels, carsToSell, finishRun, levelOf, nextStage, refund, refundAll, scrapIn, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
 import { saveAt } from '../../src/save/session';
 
 class FakeStorage implements Storage {
@@ -205,13 +205,14 @@ describe('buying upgrades', () => {
     expect(canBuyAny(poor, 'rustbucket')).toBe(true);
   });
 
-  it('points from a bare car to the one that holds the most scrap', () => {
+  it('knows which other cars have parts to sell, and for how much', () => {
     const start: SaveData = { ...NEW_SAVE, cleared: 4, scrap: 1000 };
-    expect(carToRefund(start, 'mule')).toBeNull();
+    expect(carsToSell(start, 'mule')).toEqual([]);
     const some = buy(start, { car: 'rustbucket', track: 'speed' });
     const more = buy(buy(some, { car: 'skitter', track: 'weapon' }), { car: 'skitter', track: 'weapon' });
-    expect(carToRefund(more, 'mule')).toBe('skitter');
-    expect(carToRefund(more, 'rustbucket')).toBeNull();
+    expect(carsToSell(more, 'mule')).toEqual(['skitter', 'rustbucket']);
+    expect(carsToSell(more, 'rustbucket')).toEqual(['skitter']);
+    expect(carsToSell(more, null)).toHaveLength(2);
     expect(refundAll(more, 'skitter').scrap - more.scrap).toBe(scrapIn(more, 'skitter'));
   });
 

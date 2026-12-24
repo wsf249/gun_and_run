@@ -22,7 +22,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 
 ## The save
 
-- [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run; `carToRefund` is the garage's hint for a car without upgrades), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
+- [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run; `carsToSell` lists the other cars whose parts `Upgrades` offers to sell), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
 - Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
 - **Two tabs** share one save: `update` always changes what is stored at that moment, so write changes as functions of the save they are given, never from an older copy.
 - Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { getSave } from '../save/session';
-import { canBuyAny, carLevels, carToRefund, nextStage, scrapIn, stageThatOpens, unlockedIn } from '../save/progress';
-import { ALL_CAR_IDS, getCar, type CarId } from '../sim/content/cars';
+import { canBuyAny, carLevels, nextStage, stageThatOpens, unlockedIn } from '../save/progress';
+import { ALL_CAR_IDS, type CarId } from '../sim/content/cars';
 import { getStage } from '../sim/modes/campaign';
 import type { ModeId } from '../sim/modes/types';
 import { DEPTH } from '../view/art/palette';
@@ -17,7 +17,7 @@ import { panelsOpen } from '../view/ui/back';
 import { Button, addIconButton } from '../view/ui/Button';
 import { behindDoors, goTo } from '../view/ui/curtain';
 import { Modal } from '../view/ui/Modal';
-import { INKS, addText, count, type Label } from '../view/ui/text';
+import { INKS, addText, count } from '../view/ui/text';
 import { toast } from '../view/ui/toast';
 import { SCENES } from './keys';
 import type { RunSetup } from './RunScene';
@@ -45,8 +45,6 @@ export class GarageScene extends Phaser.Scene {
   private tabs: readonly Button[] = [];
   private locks: readonly Sprite[] = [];
   private upgradeHint!: Sprite;
-  /** Tells whoever shows a car without upgrades where the scrap for them is. */
-  private refundHint!: Label;
   /** The car on show, which may still be locked. */
   private car: CarId = 'rustbucket';
 
@@ -82,7 +80,6 @@ export class GarageScene extends Phaser.Scene {
     addIconButton(this, LOGICAL_WIDTH - 62, safe.top + 62, 'ui_settings', () => this.settings()).setDepth(DEPTH.hud);
 
     this.panel = new CarPanel(this, LOGICAL_WIDTH / 2, panelY).setDepth(DEPTH.hud);
-    this.refundHint = addText(this, LOGICAL_WIDTH / 2, zoneBottom - 12, '', 26, { originY: 1, outlined: true, wrap: 620 }).setDepth(DEPTH.hud);
     const arrow = (x: number, direction: -1 | 1): void => {
       addIconButton(this, x, carY, 'ui_back', () => this.browse(direction), { flipIcon: direction > 0 }).setDepth(DEPTH.hud);
     };
@@ -142,8 +139,6 @@ export class GarageScene extends Phaser.Scene {
     this.stage.show(this.car, !this.isOpen, from);
     this.panel.show(this.car, carLevels(save, this.car));
     this.upgradeHint.setVisible(canBuyAny(save, save.car));
-    const holder = this.isOpen ? carToRefund(save, this.car) : null;
-    this.refundHint.setText(holder === null ? '' : `No upgrades on this car yet. Take ${count(scrapIn(save, holder))} scrap back from the ${getCar(holder).displayName} in Upgrades`);
   }
 
   private chooseMode(mode: ModeId): void {
