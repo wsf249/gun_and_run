@@ -11,7 +11,9 @@ export const STARTER_CAR: CarId = 'rustbucket';
 export type Unlock =
   | { readonly kind: 'car'; readonly id: CarId }
   | { readonly kind: 'power'; readonly id: PowerId }
-  | { readonly kind: 'mode'; readonly id: ModeId };
+  | { readonly kind: 'mode'; readonly id: ModeId }
+  /** Help for one run, for scrap: open once stages start to take more than a try or two. */
+  | { readonly kind: 'store'; readonly id: 'store' };
 
 const car = (id: CarId): Unlock => ({ kind: 'car', id });
 const power = (id: PowerId): Unlock => ({ kind: 'power', id });
@@ -105,7 +107,7 @@ export const STAGES: readonly StageDefinition[] = [
     toughness: 1.7,
     crowds: 1.48,
     harm: 1.45,
-    unlocks: [mode('endless'), power('ram_plate')],
+    unlocks: [mode('endless'), power('ram_plate'), { kind: 'store', id: 'store' }],
   },
   {
     number: 6,
@@ -191,12 +193,13 @@ export function threatsBy(number: number): readonly Threat[] {
 }
 
 /** What is open to someone who has beaten every stage before this one. */
-export function unlockedBefore(number: number): { cars: CarId[]; powers: PowerId[]; modes: ModeId[] } {
+export function unlockedBefore(number: number): { cars: CarId[]; powers: PowerId[]; modes: ModeId[]; store: boolean } {
   const open = STAGES.slice(0, number - 1).flatMap((stage) => stage.unlocks);
   return {
     cars: [STARTER_CAR, ...open.flatMap((u) => (u.kind === 'car' ? [u.id] : []))],
     powers: [...STARTER_POWERS, ...open.flatMap((u) => (u.kind === 'power' ? [u.id] : []))],
     modes: ['campaign', ...open.flatMap((u) => (u.kind === 'mode' ? [u.id] : []))],
+    store: open.some((u) => u.kind === 'store'),
   };
 }
 

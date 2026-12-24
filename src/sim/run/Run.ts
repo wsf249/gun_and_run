@@ -1,6 +1,7 @@
 import { getCar, hasSoldiers, type CarId } from '../content/cars';
 import { ALL_POWER_IDS, BOOSTS, type PowerId } from '../content/powers';
 import { scrapFor } from '../content/scrap';
+import { NO_SUPPLIES, SUPPLY, fitSupplies, powersFor, withPlates, type Supplies } from '../content/supplies';
 import { NO_UPGRADES, PER_LEVEL, scrapMultiplier, upgradeCar, type RunUpgrades } from '../content/upgrades';
 import { sampleCurve, type FinaleTuning, type ModeConfig, type ModeId } from '../modes/types';
 import { Rng } from '../rng';
@@ -51,6 +52,8 @@ export interface RunOptions {
   /** In place of the mode's own number. */
   readonly slots?: number;
   readonly upgrades?: RunUpgrades;
+  /** What the store has sold for this one run. */
+  readonly supplies?: Supplies;
 }
 
 export interface RunInput {
@@ -135,7 +138,10 @@ export class Run {
   /** Everything on wheels that isn't a boss. */
   private readonly traffic: readonly (TargetGroup & { step(dtMs: number, roadSpeed: number): void })[];
   private readonly draftRng: Rng;
+  readonly paidFor: number;
   private readonly scrapRate: number;
+  /** The power that every draft offers. */
+  private readonly order: PowerId | null;
   private pendingDrafts = 0;
   private finaleSpawned = false;
   private bossesLeft: number;
@@ -144,20 +150,27 @@ export class Run {
     const { mode } = options;
     const upgrades = options.upgrades ?? NO_UPGRADES;
     const { shared } = upgrades;
-    this.rerollsLeft = shared.rerolls * PER_LEVEL.rerolls;
+    const base = getCar(options.car);
+    const onFoot = hasSoldiers(base);
+    const pool = powersFor(options.unlocked ?? ALL_POWER_IDS, onFoot);
+    const supplies = fitSupplies(options.supplies ?? NO_SUPPLIES, pool);
+    this.order = supplies.order;
+    this.rerollsLeft = shared.rerolls * PER_LEVEL.rerolls + (supplies.rerolls ? SUPPLY.rerolls : 0);
     this.scrapRate = scrapMultiplier(shared);
     const startMs = Math.min(options.startMs ?? 0, mode.finale?.atMs ?? mode.lengthMs ?? Infinity);
     this.mode = mode;
-    const ctx = new RunContext(mode, upgradeCar(getCar(options.car), upgrades.car), startMs, options.godMode ?? false);
+    const upgraded = upgradeCar(base, upgrades.car);
+    const ctx = new RunContext(mode, supplies.plates ? withPlates(upgraded) : upgraded, startMs, options.godMode ?? false);
     this.ctx = ctx;
     // Separate streams, so what the player picks never changes what the road brings.
     const directorRng = new Rng(options.seed);
     this.draftRng = new Rng(options.seed ^ 0x5bd1e995);
 
     const late = Math.round(sampleCurve(mode.gates.intendedSquad, startMs));
-    const onFoot = hasSoldiers(ctx.car);
+    const start = options.squad ?? (startMs > 0 ? late : mode.startSquad + shared.start_squad * PER_LEVEL.start_squad);
+    this.paidFor = supplies.soldiers ? SUPPLY.soldiers : 0;
     this.squad = new Squad(
-      options.squad ?? (startMs > 0 ? late : mode.startSquad + shared.start_squad * PER_LEVEL.start_squad),
+      start + this.paidFor,
       mode.squadCap + ctx.car.squadCapBonus + shared.squad_cap * PER_LEVEL.squad_cap,
       onFoot,
     );
@@ -165,9 +178,10 @@ export class Run {
     this.powers = new PowerBook({
       slots: options.slots ?? mode.powerSlots,
       firstLevel: mode.firstPowerLevel,
-      unlocked: options.unlocked ?? ALL_POWER_IDS,
+      unlocked: pool.filter((id) => !supplies.leave_out.includes(id)),
       hasSquad: onFoot,
     });
+    if (supplies.start_power !== null) this.powers.take(supplies.start_power);
     for (const [id, level] of options.powers ?? []) this.powers.set(id, level);
     this.guard = new Guard(ctx, this.powers);
     const formation = new Formation(this.car, this.squad);
@@ -319,7 +333,7 @@ export class Run {
   reroll(): void {
     if (!this.canReroll) return;
     this.rerollsLeft -= 1;
-    this.cards = dealCards(this.powers, this.draftRng, this.mode.upgradeOfferChance, this.cards ?? []);
+    this.cards = dealCards(this.powers, this.draftRng, this.mode.upgradeOfferChance, { seen: this.cards ?? [], order: this.order });
     this.ctx.emit({ type: 'cardsRerolled' });
   }
 
@@ -374,7 +388,7 @@ export class Run {
 
   private openDraft(): void {
     this.pendingDrafts -= 1;
-    this.cards = dealCards(this.powers, this.draftRng, this.mode.upgradeOfferChance);
+    this.cards = dealCards(this.powers, this.draftRng, this.mode.upgradeOfferChance, { order: this.order });
     this.ctx.emit({ type: 'draftOpened' });
   }
 

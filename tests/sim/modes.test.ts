@@ -33,7 +33,7 @@ describe('the campaign table', () => {
   it('opens cars and modes on the stages the plan names', () => {
     const at = (id: string): number => STAGES.find((stage) => stage.unlocks.some((u) => u.id === id))!.number;
     expect(['skitter', 'mule', 'longhorn', 'nomad', 'sprint', 'endless'].map(at)).toEqual([2, 4, 6, 8, 1, 5]);
-    expect(unlockedBefore(1)).toEqual({ cars: ['rustbucket'], powers: [...STARTER_POWERS], modes: ['campaign'] });
+    expect(unlockedBefore(1)).toEqual({ cars: ['rustbucket'], powers: [...STARTER_POWERS], modes: ['campaign'], store: false });
     expect(unlockedBefore(LAST_STAGE + 1).powers).toHaveLength(ALL_POWER_IDS.length);
   });
 

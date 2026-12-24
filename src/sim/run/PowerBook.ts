@@ -1,3 +1,4 @@
+import { powersFor } from '../content/supplies';
 import {
   MAX_POWER_LEVEL,
   POWERS,
@@ -25,7 +26,7 @@ export class PowerBook {
   private readonly tiers = new Map<PowerId, unknown>();
 
   constructor(private readonly options: PowerBookOptions) {
-    this.pool = options.unlocked.filter((id) => options.hasSquad || !POWERS[id].needsSquad);
+    this.pool = powersFor(options.unlocked, options.hasSquad);
   }
 
   get slots(): number {

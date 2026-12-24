@@ -26,6 +26,7 @@ export function wordsFor(unlock: Unlock): UnlockWords {
     const { displayName, effect } = POWERS[unlock.id];
     return { kind: 'New power', name: displayName, line: `${effect[0]}. Look for it in crates` };
   }
+  if (unlock.kind === 'store') return { kind: 'New in the garage', name: 'Store', line: 'A power you pick, extra soldiers and other help, each for one run' };
   const [name, line] = MODE_WORDS[unlock.id];
   return { kind: 'New mode', name, line };
 }
@@ -33,5 +34,6 @@ export function wordsFor(unlock: Unlock): UnlockWords {
 /** Cars have no icon; they are drawn from their parts. */
 export function iconFor(unlock: Unlock): MenuFrame | null {
   if (unlock.kind === 'car') return null;
+  if (unlock.kind === 'store') return 'ui_store';
   return unlock.kind === 'power' ? `power_${unlock.id}` : `mode_${unlock.id}`;
 }

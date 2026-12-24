@@ -34,6 +34,8 @@ export interface Stage {
   readonly gates: Gates;
   readonly packs: Packs;
   readonly crates: Crates;
+  /** Soldiers bought for this run: the road never holds them against the player with leaner gates and bigger packs. */
+  readonly paidFor: number;
   readonly rammers: Rammers;
   readonly shieldTrucks: ShieldTrucks;
   readonly chainPairs: ChainPairs;
@@ -302,7 +304,7 @@ export class Director {
 
   /** Above 1 when the squad is smaller than the mode intends by now. */
   private behind(atMs: number): number {
-    return sampleCurve(this.ctx.mode.gates.intendedSquad, atMs) / Math.max(1, this.stage.squad.count);
+    return sampleCurve(this.ctx.mode.gates.intendedSquad, atMs) / Math.max(1, this.stage.squad.count - this.stage.paidFor);
   }
 
   private panel(base: GateValue, atMs: number): GatePanel {
