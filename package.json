@@ -1,18 +1,26 @@
 {
   "name": "gun-and-run",
   "private": true,
-  "version": "0.0.2",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "smoke": "node scripts/smoke.mjs",
+    "career": "node scripts/career.mjs",
+    "balance": "node scripts/balance.mjs",
+    "sound": "node scripts/sound.mjs",
+    "art": "node scripts/art.mjs"
   },
   "dependencies": {
-    "phaser": "^3.80.1"
+    "phaser": "4.3.0"
   },
   "devDependencies": {
+    "sharp": "^0.35.6",
     "typescript": "~5.6.3",
-    "vite": "^6.0.1"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   }
 }

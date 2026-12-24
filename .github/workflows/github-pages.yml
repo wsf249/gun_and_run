@@ -31,6 +31,9 @@ jobs:
       - run: npm ci
       - name: Build
         run: npm run build -- --base "${{ steps.pages.outputs.base_path }}"
+        env:
+          # For the picture shown with shared links.
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

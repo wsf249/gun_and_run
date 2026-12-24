@@ -1,124 +1,146 @@
-# AGENTS.md — Gun and Run
+# AGENTS.md: Gun and Run
 
-This file is **handoff context for AI assistants and humans**. Update it when the stack, folder layout, or product scope changes in ways that would confuse the next session.
+Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-05-22
+**Last updated:** 2026-12-24. v0.1.2: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answered what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something), v0.1.2 adds a store that sells help for one run. Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
----
+## The game
 
-## Product
+A portrait browser game for phones. You steer one armored car whose squad runs alongside it, choose between pairs of gates that change the squad, fight counted packs and vehicles, and shoot crates open for powers. Ten campaign stages unlock cars, powers, endless and a one-minute sprint; scrap buys upgrades and, after stage 5, help for a single run. Vite, TypeScript, Phaser 4.3.0 (pinned), Vitest.
 
-- **Working title:** Gun and Run  
-- **Pitch:** 2D lane-based roguelite shooter (avenue-shooter movement + Vampire Survivors–style buildcraft). Full vision is in [`gun_and_run_game_summary.md`](gun_and_run_game_summary.md).  
-- **Shipping intent (long-term):** browser beta first; later Steam (Electron/Tauri) and mobile (e.g. Capacitor). Same web core.
+## Screens
 
----
+`Boot` → `Garage` (home) ↔ `Map`, `Upgrades`, `Store` → `Run`; keys in [`scenes/keys.ts`](src/scenes/keys.ts). A first launch goes from `Boot` straight into stage 1. Draft, pause, unlock reveals and summary are panels inside `Run`.
 
-## Implemented now (browser v0.01+)
+- **Change screens** with `goTo(scene, key, data)` and call `behindDoors(this)` first in `preload` ([`curtain.ts`](src/view/ui/curtain.ts)). Taps are ignored while the doors close, so double taps are harmless.
+- **Kit:** everything on a screen is built from [`src/view/ui/`](src/view/ui/): `Button`, `addIconButton`, `addPlate`, `addText`, `Meter`, `Pips`, `Toggle`, `Slider`, `Modal`, `ask`, `toast`. Plates are nine-slice drawings from [`art/ui.mjs`](art/ui.mjs). Teal is the way on, slate the rest, red can't be undone, purple is powers.
+- **Taps:** use `onTap` (or a `Button`), never raw `pointerup`; nothing smaller than `MIN_TOUCH`. A panel that can pop up under a steering thumb stays deaf for a moment. Escape and the browser's back button go through `onBack`; without one, back leaves the page, which only the bare garage may do ([`browserBack.ts`](src/view/ui/browserBack.ts)).
+- **Loading:** `#cover` in `index.html` lies over the page until `Boot` draws, and again when a file can't be had ([`cover.ts`](src/view/cover.ts)). `behindDoors` never lets a scene be created without its art; it asks the player to try again.
+- **Wide screens** show the game as a strip on a steel wall drawn in CSS. Drags may begin beside it.
+- **Font:** Russo One (OFL), in `public/assets/fonts/`, latin only. `Boot` waits for it, since text is painted once.
+- **Menu pieces** (car on the road, stat panel, header, settings) are in [`src/view/menu/`](src/view/menu/). Menus start again on rotation and when another tab changed the save (`restartWhenStale`); a run keeps its height.
 
-- **Stack:** Vite 6, TypeScript 5.6, Phaser 3.80.  
-- **Flow:** **`BootScene`** (`'Boot'`) preloads shared textures (e.g. soldier PNG) then starts **`TitleScene`** → `GameScene` or **`StoreScene`** (scene keys `'Boot'`, `'Title'`, `'Game'`, `'Store'`).  
-- **Title / start menu (`TitleScene`):** game title; **character** and **weapon** carousel rows (`ALL_CHARACTER_IDS` / `ALL_WEAPON_IDS`, pointer + large arrow hit areas); word-wrapped **how to play** copy scoped to what the build actually does; **Start Game** (pointer + Enter/Space). Passes `characterId` / `weaponId` into `GameScene` via `scene.start('Game', data)` → `GameScene.init`. **Agents:** when you add player-facing mechanics (controls, gates, chests, meta, etc.), refresh the instructions block and selectors so the menu stays accurate.  
-- **Game:** full-height perspective road (no sky); shoulder fill outside road; lane divider lines; **Soldier** uses [`public/assets/sprites/player/hero_soldier.png`](public/assets/sprites/player/hero_soldier.png) (idle) and [`public/assets/sprites/player/hero_soldier_walk.png`](public/assets/sprites/player/hero_soldier_walk.png), alternating on a short timer while left/right input (or pointer offset toward a target) is active; fixed on-screen size via `PLAYER_DISPLAY_WIDTH` / `PLAYER_DISPLAY_HEIGHT`; **Ranger** remains a vector triangle. Input as before. **5-minute run progression:** HUD timer is **run time** — it advances only while actively playing (not during pause, power draft, death, or win). At **1:00–5:00** on that timer, a **boss** for that minute is **queued** and spawns when no other boss is alive (`boss_wave_1` … `boss_wave_5`). **Trash enemy spawns pause** while any boss lives; **gates and chests keep spawning**. After each boss **except the fifth**, if any power is below max level, the same **3-choice draft** as chests opens (paused); defeating the **fifth boss** shows **You won** → Back to menu. **HP ≤ 0** shows **You died** → Back to menu (returns loadout via `scene.start('Title', data)`).  
-- **Characters:** data-driven **`CharacterDefinition`** / `CharacterId` ([`src/game/characters/`](src/game/characters/)); default **`starter`** — `maxHealth`, `moveSpeed`, flat **`defense`** (armor), **`critChance`** (0–1). No character damage multiplier.
-- **Combat helpers:** [`src/game/combat/damage.ts`](src/game/combat/damage.ts) — **`applyFlatArmor`** (`max(1, floor(raw - armor))` on touch hits); **`rollProjectileDamage`** (crit roll at spawn using character crit chance × weapon **`critMultiplier`**).
-- **Enemies:** **`EnemyDefinition`** / `EnemyId` — **health**, **speed**, **defense**, **attack**; optional **`tags`** (`boss`, `jumper`) and **`bossMinuteIndex`** (1–5) for bosses. Touch and bullets use `applyFlatArmor` as before. **Trash waves** after each boss kill: orange walkers → red runners → purple bruisers → orange jumpers → **lime sidewinders** (lateral sine weave while descending; stats/colors in [`definitions.ts`](src/game/enemies/definitions.ts)). **Trash spawn rate** uses per-wave **`getTrashSpawnFrequencyMult`** (bruiser tier slower than a naive linear ramp; later waves faster — see `TRASH_SPAWN_FREQ_MULT_BY_WAVE` in definitions). **Jumpers** sidestep on **bullet** hits only (cooldown), with **`lateralT` resynced** after each hop. **No off-screen despawn** — grunts and bosses stay until killed. Spawn on-road; **lateralT** path then **chase** in bottom 10%; aim-assist in bottom 15%.
-- **Weapons:** data-driven **`WeaponDefinition`** — includes **`projectileDamage`**, **`critMultiplier`**, cadence, projectile skin; registry in [`src/game/weapons/definitions.ts`](src/game/weapons/definitions.ts). Default **`assault_rifle`**. Runtime: [`WeaponRuntime`](src/game/weapons/runtime.ts) (includes run-level **`fireRateMultiplier`** from gates) + [`ProjectileManager`](src/game/weapons/projectiles.ts).  
-- **Gates:** data-driven **`GateDefinition`** / `GateId` in [`src/game/gates/`](src/game/gates/); registry + `ALL_GATE_IDS` in [`definitions.ts`](src/game/gates/definitions.ts). Each gate has **`descendSpeed`**, discriminated **`effect`**, and procedural icon via [`GateVisual.ts`](src/game/gates/GateVisual.ts) (`HealGateVisual`, `FireRateGateVisual`). [`GateManager`](src/game/gates/GateManager.ts) spawns one gate at a time in a **random lane**; next spawn delay ~ **N(10s, 5s)**, **≥ 250 ms** ([`sampleNormalPositive`](src/game/random.ts)). Despawn past bottom (same margin idea as enemies). **Generous** axis-aligned hitbox vs player; one apply per gate. v1 effects: **+20% max-HP heal** (caps at max), **+5% fire rate** (multiplicative stacks on `WeaponRuntime`).  
-- **Meta / Store:** persistent **`MetaState`** in [`src/game/meta/save.ts`](src/game/meta/save.ts) (`localStorage`). Currency **Souls** (HUD + bank on title); kills grant Souls × **`getSoulIncomeMult`**. **[`StoreScene`](src/scenes/StoreScene.ts):** per-stat **◀ / ▶** rows with slot squares — spend Souls to raise a level (`tryIncrement*` in [`purchases.ts`](src/game/meta/purchases.ts)), **refund on lower** (`tryDecrement*`). Effective run stats: **`getEffectiveCharacter`** / **`getEffectiveWeapon`** and globals in [`effective.ts`](src/game/meta/effective.ts). Level caps: **`META_CAP`** in [`caps.ts`](src/game/meta/caps.ts).
-- **Chests & powers:** [`ChestManager`](src/game/chests/ChestManager.ts) — lane-descending destructible chests (**100 HP**, bullets only); spawn delay ~ **N(20s, 5s)** (same helper). Breaking a chest opens a **paused** draft in [`GameScene`](src/scenes/GameScene.ts): **3 random distinct** powers below max level (each power levels **1–5**). **`PowerRuntime`** ([`src/game/powers/PowerRuntime.ts`](src/game/powers/PowerRuntime.ts)) — rerolls (**3** at run start), implements **Damage shield**, **Damage aura**, **Fire wall**, **Martyrdom** (mines on kills — **never procs on boss kills**; payload **`isBoss`** on [`EnemyKilledPayload`](src/game/enemies/EnemyManager.ts)), **Kamahaha wave** (8s cycle: glow then beam while movement/gun locked), **Lightning** (timed strikes + chain), **Time stone** (pulses slow on visible enemies), **Soul feast** (heal on non-boss kills), **Thorns** (power damage when touch costs HP). Powers use **`applyFlatArmor`** vs enemies. **`EnemyManager`** emits **`enemy-killed`** ([`ENEMY_KILLED_EVENT`](src/game/enemies/EnemyManager.ts)) for bullet and power kills; **`boss-defeated`** ([`BOSS_DEFEATED_EVENT`](src/game/enemies/EnemyManager.ts)) when a boss dies (progression + draft / win). Top-left HUD lists owned powers. Maxed powers: chest / boss grant nothing for now (**TODO:** meta currency).
+## The save
 
----
+- [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run; `carsToSell` lists the other cars whose parts `Upgrades` offers to sell), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
+- Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
+- **The store** ([`StoreScene`](src/scenes/StoreScene.ts)) pays for nothing itself: it hands `RunSetup.supplies` to `Run`, which buys all of it or nothing with `sellSupplies` in `create`, so scrap is only gone once the run is there. `RunScene.setup` never holds supplies: starting again is always without. The last basket is kept for as long as the page is open.
+- **Two tabs** share one save: `update` always changes what is stored at that moment, so write changes as functions of the save they are given, never from an older copy.
+- Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.
+- **Settings** are asked for at the moment they matter (`getSettings().shake`). Whatever must react at once uses `onSettingsChange`. The smoke test fights an elite with everything on and everything off.
+
+## Runs
+
+- **Rules** live in [`src/sim/run/`](src/sim/run/); [`Run`](src/sim/run/Run.ts) is the only entry point: `step(dtMs, { targetX })`, `choose(cardIndex)`, readable parts (`squad`, `gates.list`, …) and `drainEvents()`. Same seed and calls = same run.
+- **Numbers** live in [`src/sim/content/`](src/sim/content/) (cars, powers, combat, enemies, patterns, scrap, upgrades) and [`src/sim/modes/`](src/sim/modes/). Another mode is another `ModeConfig`: scripted `beats`, a `stream` that deals patterns from shuffled decks, `meetings` (elites at set points) or an endless `rota`, and either a `finale` (barricades), a last meeting, or no end.
+- **Campaign:** [`campaign.ts`](src/sim/modes/campaign.ts) has the stage table (name, look, what is new, elites, three difficulty knobs, `unlocks`). `unlockedBefore(stage)` says what a player has by then; the save stores only how many stages are beaten.
+- **Road time:** `ctx.roadMs` is the clock without boss fights. Everything planned (beats, curves, elites) follows it, so the road waits while a boss is there.
+- **Upgrades:** [`upgrades.ts`](src/sim/content/upgrades.ts) has levels, prices, effects and their words. A run gets `RunOptions.upgrades`; `run.reroll()` swaps the cards on offer. [`typical.ts`](src/sim/modes/typical.ts) says what a normal player owns at each stage, for bots and links. `RunResult` has win, stage, time, metres, squad peak, `reached` (0 to 1), `bossLeft`, `scrap` and `stats` (damage by source, `killsByKind`).
+- **Supplies:** [`supplies.ts`](src/sim/content/supplies.ts) has what the store sells, prices, effects and words; a run gets `RunOptions.supplies`. `fitSupplies` drops whatever would do nothing for this car, before anyone pays. Soldiers from a head start are left out when the director compares the squad with its plan (`Run.paidFor`), or leaner gates would take them back within a minute. Nothing on sale may ever earn back its price: check with `npm run balance -- 7 store` after changing scrap, prices or effects.
+- **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/run/Projection.ts) stretches it to the screen.
+- **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
+- **Charging** has no cap: `pointCost` says what the next point takes, more with each one. The director makes the two sides close and puts the better one, as the squad is at that moment, on `best`.
+- **Squad fire:** every shot leaves the rifle of one soldier in the crowd (`Bullet.soldier`, event `squadShot`), in turns, and hits what it meets. Soldiers on screen trail the place the rules shoot from, so `Crowd.strayOf` bends the first bit of a tracer to its shooter.
+- **Packs** are wide ovals (`packSlot`, `packHalfWidth`). At the first touch `Packs` counts who reaches the squad: they fight (`stance`), the others leave as new packs that run past (`packParted`). Blasts, blades and bullets use the oval; `within` says how many raiders a circle catches.
+- **Gains, losses and blows** go through [`Soldiers`](src/sim/run/Soldiers.ts): `smash` for anything that hits the squad (plates, the drone and riot shields get their say there), `lose` and `gain` for the count.
+- **All damage** goes through `Combat.hit` or `Combat.blast` ([`Combat`](src/sim/run/Combat.ts)), tagged with the gun or power it counts for (`stats.damage`). A hit can empty a whole list at once (a boss dies with all its parts), so check that an entry is still there when looping over one that you are hurting.
+- **Enemies** are in [`run/enemies/`](src/sim/run/enemies/): vehicles extend `Vehicles` (box, damage, death, clean-up) and only write `move`; also hazards, bombs and enemy bullets. A new one implements `TargetGroup` ([`Targets.ts`](src/sim/run/Targets.ts)) and joins `traffic` in `Run`. Its `rank` says what it is (`vehicle`, `elite`, `boss`, or `missile` for bombs and shells that can be shot down). Read `status` when moving it (`slowFactor`, `stunnedMs`, `disarmedMs`); `Combat` counts those down and applies burning. Report deaths with `ctx.felled`. Smallest example: [`TestTargets`](tests/helpers/TestTargets.ts).
+- **Bosses** are in [`run/bosses/`](src/sim/run/bosses/): each extends `BossFight`, a loop of acts with parts that can be hit, armour, and health bar sections. A fight that drags on speeds up and takes more damage, so none can stall. While one blows up `ctx.safe` keeps the player from harm.
+- **Warnings:** whoever is about to strike calls `warnings.lane` or `slant` on every step; the view draws whatever is in the list. Nothing yellow can outlive its attacker. Tests check that every boss attack can be dodged by the slowest car.
+- **Who gets hit:** [`Formation`](src/sim/run/Formation.ts) knows where the squad stands. `Soldiers.sweep` costs the soldiers actually standing in a strip of the road, which is why a big squad loses more in gaps.
+- **New pattern:** a row in [`patterns.ts`](src/sim/content/patterns.ts) with a difficulty; `deckOf` puts it in every deck whose player has met what is in it. Crates have decks of their own (`EASY_CRATES`, `HARD_CRATES`); a test checks that whoever goes for one gets it.
+- **Cars** are rows in [`cars.ts`](src/sim/content/cars.ts). A special rule is a small class in [`CarRules.ts`](src/sim/run/CarRules.ts); [`CarGauge`](src/view/run/CarGauge.ts) draws its state behind the car.
+- **The Nomad has no soldiers:** `squad.count` is then the cells in its gun. Use `squad.soldiers` for whoever stands on the road (fires, blocks, falls) and `squad.count` for the number gates change.
+- **Art:** drawn as SVG in code in [`art/`](art/) (materials, outline and shading helpers in [`style.mjs`](art/style.mjs)); each entry is `name: [width, height, svg]` with 0,0 in the middle, which is also the sprite's anchor. `npm run art` packs it into `public/assets/art/` and writes the typed frame names in [`frames.ts`](src/view/art/frames.ts); commit both. It warns when a drawing touches the edge of its box.
+- **Sheets:** `run` and `menu` (icons, `ui_*`, plates, `logo`) are loaded at boot; `elites`, `overlord` and road looks by the scene that needs them (`loadSheet`, `loadLook`). `addArt(scene, frame, depth)` draws a frame; frame names are unique across sheets. Sprites are stored at 2×, so scale by `ART_SCALE`. `gatePanel*`, `gateLights`, `beams` and `rain` are drawn at half size; scale them by twice that.
+- **Parts:** which sprite sits where on each car, raider vehicle and boss is in [`rigs.ts`](src/view/art/rigs.ts). [`CarView`](src/view/run/CarView.ts) draws any car from its rig and a `CarPose`, so a menu can show one without a run.
+- **Road looks:** `day`, `dusk`, `night`, picked by `ModeConfig.look` or `?look=`. Props, shadow direction, dust and weather per look are in [`looks.ts`](src/view/art/looks.ts), palettes in [`art/road.mjs`](art/road.mjs). Only the chosen look is downloaded (`loadLook`).
+- **Gallery:** `?gallery=1` shows every sprite at game size, put together from the rigs; arrows change the page, space the road look. Check new art there on all three.
+- **Views of enemies:** [`VehicleViews`](src/view/run/VehicleViews.ts), [`HazardViews`](src/view/run/HazardViews.ts), [`BossViews`](src/view/run/BossViews.ts), [`ThreatViews`](src/view/run/ThreatViews.ts) (everything yellow, bombs, bullets); their moments are in [`EnemyFlashes`](src/view/run/EnemyFlashes.ts). `RunView` passes every sim event to `RunScene`, which hands it to lessons, radio, sound and vibration in the frame that draws it.
+- **The charge:** each barricade has a gap (`weakX`) that costs half; `Barricades.costOf(line)` is what it costs from where the car is, and the number drawn on it.
+- **Radio:** [`Radio`](src/view/run/Radio.ts) decides when to say one of the [`radioLines`](src/view/run/radioLines.ts): short, original, never needed to play, never during lessons or while something yellow is on the road. It sits in the thumb zone, under everything yellow.
+- **Vibration:** the table in [`haptics.ts`](src/view/haptics.ts). Freezes are in `RunView` and `EnemyFlashes`; short ones need a rest in between.
+- **Few words:** [`Lessons`](src/view/run/Lessons.ts) shows a mode's `lessons` until the player has done them; stages already beaten show none. They lie on the road ahead, right below what they are about, because a thumb would hide them further down. "Drag to steer" comes with a finger and stays until the player has steered.
+- **Picture quality:** [`quality.ts`](src/view/quality.ts) has four levels: canvas size (540, 720 or up to 1080 wide), particles, runner shadows, weather. It starts as sharp as the screen, steps down when over a third of the frames are late, and remembers. Ask `picture()` where something cosmetic could be left out; rules never read it. Everything is still placed in logical pixels: the camera is zoomed (`fitCamera`), so use `fingerX(pointer)`, never `pointer.x`.
+- **Cheap frames:** `setDepth` makes the engine sort everything, so give each depth its own pool; change frames with `showFrame`. In the sim, bullets ask `Combat.firstHit`, which relies on `sightTargets` once a step.
+- **Drawing:** [`RunView`](src/view/run/RunView.ts) reads state and plays events; [`Crowd`](src/view/run/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/run/PowerViews.ts), its moments in [`PowerFlashes`](src/view/run/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/art/digits.ts).
+- **Real seconds:** `RunScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
+- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
+- **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/). `sensible` is flawless and only compares cars and powers; everyone else has a reaction delay, a slower thumb, aim error and lapses ([`people.ts`](tools/balance/people.ts): `skill` 0 is a newcomer, 1 average, 2 an expert), and careers model someone who learns. They dodge when that saves more soldiers than it gives up, and leave a crate that costs too much; `dodger` does nothing but dodge. Every rate comes with its ±: 100 runs give ±10 points, 400 give ±5. Don't tune on less than the difference you are after. What the bots assume is in [`STATS.md`](STATS.md#what-the-bots-assume).
+
+## Sound
+
+Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/forge.ts); a few ms at a time where there is none), into 4.3 MB of buffers. There are no audio files.
+
+- [`patches.ts`](src/sound/patches.ts) says how each sound is made ([`synth.ts`](src/sound/synth.ts) has the layers), [`sounds.ts`](src/sound/sounds.ts) how loud it is, its priority, how many may play and what it ducks, and [`cues.ts`](src/sound/cues.ts) which event plays what, with a line for every event. Guns and the low-health alarm are read off the run in [`RunSounds`](src/sound/RunSounds.ts).
+- **Order:** what the first tap needs is made first (`installSound`), as a slow phone takes seconds for all.
+- **A new sound:** a patch, a row in `SOUNDS`, a cue. Levels are loudness, and rendering sets it, so gains inside a patch are only relative. Tunes stay in C major. Outside a run call `playSound(id)`; a `Button` clicks by itself unless `silent`.
+- **Check it:** you can't hear, so run `npm run sound -- /tmp/sounds` for numbers, WAVs, a picture of every sound, and five minutes of bots through the real desk. `?gallery=sound` has a button for each. Tests check loudness, clipping, phone speakers and that important sounds differ.
+- **At once:** [`Voices`](src/sound/Voices.ts) decides who may play, [`Desk`](src/sound/Desk.ts) has the buses, ducking and the limiter.
+- **Browsers:** [`GameSound`](src/sound/GameSound.ts) opens the context on the first tap, wakes it after calls and other tabs, and stays silent where audio is refused. Phaser's own sound is off.
+- **Music:** put a file in `public/music/` and name it in `TRACK` in [`music.ts`](src/sound/music.ts). The slider appears, big moments duck it, and layers can join at elites and at the last boss.
+
+## Offline and updates
+
+- [`offline/sw.js`](offline/sw.js) keeps one whole version in a cache; [`offline/plugin.mjs`](offline/plugin.mjs) gives it the list of files and checksums after every build. Files in `public/` are included by themselves; `LEFT_OUT` names what isn't.
+- [`src/offline.ts`](src/offline.ts) registers it a few seconds after the start (never in frames, on debug links that skip ahead, or without `https`), and lets a waiting version take over at launch, before anything is drawn. A tab in the middle of a run reloads at its next `goTo`. What players notice is in [`GITHUB_PAGES.md`](GITHUB_PAGES.md).
+- Icons and the picture for shared links are drawn in [`art/app-icon.mjs`](art/app-icon.mjs).
 
 ## Commands
 
-From repo root (Windows PowerShell often needs `;` instead of `&&` between commands):
+| Command | Purpose |
+|---|---|
+| `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
+| `npm test` | Vitest, no browser |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the store, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off, offline, a new version, the back button, a failed download. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run career` | Bots play whole campaigns through the real screens, by touch: upgrades, new cars, sprints, endless; checks every save, unlock and best (about 7 minutes; `-- 2 1.3` is two players of skill 1.3). Needs a build and Playwright like the smoke test |
+| `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `store`, `people`, `pick`, `pacing` prints only sections with that word in the title. `choices`, `dodger:` and `thinking` show what becomes of gates, crates and packs, and who does the damage |
+| `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
+| `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
 
-| Command        | Purpose                          |
-|----------------|----------------------------------|
-| `npm install`  | Dependencies                     |
-| `npm run dev`  | Vite dev server                  |
-| `npm run build`| `tsc --noEmit` + production build|
-| `npm run preview` | Serve `dist/`                 |
+CI runs tests and build on every push; `main` is deployed to GitHub Pages ([`GITHUB_PAGES.md`](GITHUB_PAGES.md)).
 
----
+## Debug links
 
-## Repo layout (important paths)
+Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid values are ignored. Any link that skips ahead or changes a run neither reads nor writes the player's save. Example: `/?play=stage&stage=7&car=nomad&powers=tesla_coil:3,recruiter&god=1&debug=1`
+
+| Parameter | Effect |
+|---|---|
+| `save=stage7` | The whole game as someone who has just reached stage 1–10; `save=new` a first launch, `save=done` a finished campaign |
+| `play=sprint`, `stage`, `endless` | Straight into a run. Without `save=` everything the stage allows is open and nothing is upgraded |
+| `stage=7` | Which stage, 1–10 |
+| `boss=hive` | Straight to `plow`, `fangs`, `hive` or `overlord`; with `play=stage&stage=9`, as strong as in the latest stage up to 9 that has it |
+| `enemy=bomber` | One threat over and over: `rammer`, `hazards`, `shieldTruck`, `bomber`, `leaper`, `chainPair`, `drumTruck`, `weaver`, `slidingGates` |
+| `car=nomad` | `rustbucket`, `skitter`, `mule`, `longhorn`, `nomad` |
+| `powers=tesla_coil:3,recruiter` | Starting powers, level 1–3, as many as there are slots |
+| `slots=5`, `squad=40` | Power slots 1–5; starting soldiers or cells 0–90 |
+| `t=170` or `t=2:50` | Start time, up to 5:00 |
+| `god=1` | Hits cost no health (soldiers still fall) |
+| `seed=7` | Seed for every run on this page. Still saves |
+| `look=dusk` | Road look `day`, `dusk` or `night`. Still saves |
+| `quality=1` | Picture quality 0–3, fixed instead of following the device. Still saves |
+| `gallery=1`, `gallery=sound` | Every sprite at game size instead of the game; a button for every sound |
+| `debug=1` | FPS, object count and last seed; sets `window.__game`. Still saves |
+
+## Where things are
 
 | Path | Role |
-|------|------|
-| [`src/main.ts`](src/main.ts) | Phaser bootstrap, scale (`FIT` + `NO_CENTER`), scene list (`Boot` → `Title` → …) |
-| [`src/scenes/BootScene.ts`](src/scenes/BootScene.ts) | First scene: preload shared images (soldier), **NEAREST** filter, then `start('Title')` |
-| [`src/game/assets.ts`](src/game/assets.ts) | Texture keys + `public/` URLs for preload |
-| [`src/game/constants.ts`](src/game/constants.ts) | `GAME_WIDTH`/`HEIGHT` (720×1280); road geometry; `PLAYER_Y`, `PLAYER_HALF_WIDTH`, **`PLAYER_DISPLAY_WIDTH`/`PLAYER_DISPLAY_HEIGHT`** (soldier sprite on-screen size); **no** player max HP / move speed (those live on `CharacterDefinition`) |
-| [`src/scenes/TitleScene.ts`](src/scenes/TitleScene.ts) | Start menu (loadout carousels + instructions + Start Game) |
-| [`src/scenes/StoreScene.ts`](src/scenes/StoreScene.ts) | Meta upgrade store (Souls, respec arrows + slot rows per stat) |
-| [`src/game/characters/types.ts`](src/game/characters/types.ts) | `CharacterId`, `CharacterDefinition` |
-| [`src/game/characters/definitions.ts`](src/game/characters/definitions.ts) | Character registry, `getCharacter`, `DEFAULT_CHARACTER_ID` |
-| [`src/game/combat/damage.ts`](src/game/combat/damage.ts) | `applyFlatArmor`, `rollProjectileDamage` |
-| [`src/game/enemies/definitions.ts`](src/game/enemies/definitions.ts) | Enemy registry, trash waves, bosses, `getTrashEnemyIdForWave`, `getBossDefinitionForMinute`, `DEFAULT_SPAWN_ENEMY_ID` |
-| [`src/game/enemies/EnemyManager.ts`](src/game/enemies/EnemyManager.ts) | Spawn / move / scale / bullet hits; **no** off-screen despawn; trash spawn optional via `spawnEnemyId` + optional `trashSpawnFrequencyMult` on `EnemyUpdateOpts`; optional **lateral weave** on descent (`lateralWeaveHz` / `lateralWeaveAmplitudeT` on def); jumper evade on bullet hit; **`killEnemyAt`** emits **`ENEMY_KILLED_EVENT`** (+ `isBoss`) and **`BOSS_DEFEATED_EVENT`** for bosses |
-| [`src/game/random.ts`](src/game/random.ts) | Shared scheduling helper (`sampleNormalPositive`) for gates + chests |
-| [`src/game/chests/ChestManager.ts`](src/game/chests/ChestManager.ts) | Chest spawn/movement; bullet damage; break callback |
-| [`src/game/powers/`](src/game/powers/) | `PowerId`, level tables [`definitions.ts`](src/game/powers/definitions.ts), [`PowerRuntime`](src/game/powers/PowerRuntime.ts) |
-| [`src/scenes/GameScene.ts`](src/scenes/GameScene.ts) | Lane view; character + weapon; **run timer & boss queue**; gates, chests, powers, draft / pause / **death / win** overlays; `GateManager` + `ChestManager` + `PowerRuntime` |
-| [`src/game/weapons/types.ts`](src/game/weapons/types.ts) | `WeaponId`, `WeaponDefinition` (`projectileDamage`, `critMultiplier`, …) |
-| [`src/game/weapons/definitions.ts`](src/game/weapons/definitions.ts) | Weapon registry, `getWeapon`, `DEFAULT_WEAPON_ID` |
-| [`src/game/weapons/runtime.ts`](src/game/weapons/runtime.ts) | Automatic fire + crit roll at spawn |
-| [`src/game/weapons/projectiles.ts`](src/game/weapons/projectiles.ts) | Velocity bullets + `damage` payload per shot |
-| [`public/assets/`](public/assets/) | Future sprites/UI; see [`public/assets/README.md`](public/assets/README.md) |
-| [`index.html`](index.html) | Mount `#app`; page CSS centers the canvas (`grid` + `place-items`) and uses `100dvh` min-height so the game stays visually centered in the browser |
-| [`STATS.md`](STATS.md) | Technical numeric summary: characters, enemies, weapons, powers (per level), gates, store/meta upgrades — **keep in sync** when tuning those systems |
+|---|---|
+| [`src/sim/`](src/sim/) | All rules, free of Phaser and the browser: `run/`, `content/` (tables), `modes/` |
+| [`src/save/`](src/save/) | The player's save and settings |
+| [`src/sound/`](src/sound/), [`tools/sound/`](tools/sound/) | Sound effects and the music slot; the page behind `npm run sound` |
+| [`src/view/art/`](src/view/art/) | Sheets, frame names, rigs, looks, palette, sprite helpers |
+| [`src/view/run/`](src/view/run/) | Everything a run draws, its HUD and its panels |
+| [`src/view/menu/`](src/view/menu/), [`src/view/ui/`](src/view/ui/) | Pieces of the menus; the interface kit |
+| [`src/view/`](src/view/) | `layout` and `viewport` (720 wide, 1280–1600 high, safe areas), `leaving`, `haptics`, `input/DragSteering` |
+| [`src/scenes/`](src/scenes/) | One file per screen, wiring only |
+| [`offline/`](offline/), [`src/offline.ts`](src/offline.ts) | Service worker, what fills it in, and the page's side of it |
+| [`art/`](art/), [`scripts/art.mjs`](scripts/art.mjs) | Drawings as code, and what packs them |
+| [`tools/balance/`](tools/balance/) | Bots and tables; also used by the soak tests and, through [`scripts/lib/`](scripts/lib/), to play the real game |
 
-Internal resolution is **720×1280** (9:16); letterboxing on wide screens is expected. The host page centers the scaled canvas; pair layout tweaks with [`index.html`](index.html) if centering drifts.
+## Conventions
 
----
-
-## Stat precedence (combat)
-
-| Direction | Rule |
-|-----------|------|
-| **Outgoing bullet** | At spawn: `rollProjectileDamage(weapon.projectileDamage, character.critChance, weapon.critMultiplier)`. Stored on projectile as `damage`. |
-| **Incoming touch** | **Damage shield** (if owned and charged) absorbs the hit — no armor math. Else `applyFlatArmor(enemy.attack, character.defense)` → at least **1** damage. |
-| **Bullet vs chest** | Subtracts projectile `damage` from chest HP (no armor). Chests resolve **before** enemies so pierce can continue. |
-| **Bullet vs enemy** | `applyFlatArmor(projectileDamage, enemy.defense)` → at least **1** HP lost per qualifying hit. |
-| **Movement** | `character.moveSpeed` (horizontal). |
-| **Kill Souls (meta)** | On kill during a run: `floor(getKillRewardSouls(enemyId) × getSoulIncomeMult(meta))` (minimum **1**), added to `meta.souls` and persisted via `saveMeta`. |
-| **Gate fire rate** | `WeaponRuntime` multiplies effective cadence by **`fireRateMultiplier`** (gates stack multiplicatively). Burst timings scale by the same multiplier. |
-
-Run/meta buffs later should extend the same helpers rather than duplicating formulas.
-
----
-
-## Conventions for contributors / agents
-
-- **Combat:** keep **`applyFlatArmor`** and **`rollProjectileDamage`** in [`src/game/combat/damage.ts`](src/game/combat/damage.ts); don’t duplicate formulas in scenes.  
-- **Enemies:** new variant = extend `EnemyId` + `BY_ID` in `enemies/definitions.ts`. Tune **maxHealth**, **moveSpeed**, **defense**, **attack**, **`visual`**, optional **`tags`** / **`bossMinuteIndex`**, optional **`lateralWeaveHz`** + **`lateralWeaveAmplitudeT`** (serpentine descent; do not combine with `jumper` unless intentional). Boss palette: waves 1–4 bosses match trash colors with larger rects; boss 5 maroon/black. Trash spawn pacing vs wave tier: **`getTrashSpawnFrequencyMult`** / **`TRASH_SPAWN_FREQ_MULT_BY_WAVE`** in the same file (used by `GameScene` → `EnemyManager`).  
-- **Characters:** extend `CharacterId` + `BY_ID` in `characters/definitions.ts`. Tune **maxHealth**, **moveSpeed**, **defense**, **critChance** there — not in `constants.ts`.  
-- **Weapons:** add `WeaponId` + row in `weapons/definitions.ts`; extend `WeaponRuntime` for non-`automatic` `FireMode`. Tune **`projectileDamage`** and **`critMultiplier`** on the weapon; character supplies **crit chance** only for outgoing rolls. Gate fire-rate bonuses use **`applyFireRateBonusPercent`** — do not duplicate interval math in scenes.  
-- **Gates:** add `GateId` + row in `gates/definitions.ts` (`descendSpeed`, `effect`, `labelText`); add `GateVisual` subclass + branch in `createGateVisual`; spawn weights = extend `ALL_GATE_IDS` or add a weight table later.
-- **Chests:** tune spawn delays and HP in [`ChestManager`](src/game/chests/ChestManager.ts); keep bullet resolution ordered **chests before enemies** in `GameScene`.
-- **Powers:** add `PowerId` + level rows in [`powers/definitions.ts`](src/game/powers/definitions.ts); extend [`PowerRuntime`](src/game/powers/PowerRuntime.ts) for new behaviors; hook kills via **`ENEMY_KILLED_EVENT`** (respect **`isBoss`** for Martyrdom-style effects). Enemy-only effects (e.g. Time stone slow) extend [`EnemyManager`](src/game/enemies/EnemyManager.ts) movement, not `WeaponRuntime`. **Cooldown / interval powers:** on first acquisition (0→1), [`incrementPower`](src/game/powers/PowerRuntime.ts) must prime the power so it fires once when the run resumes, then normal intervals apply — copy the `lightning` / `time_stone` / `kamahaha_wave` pattern for new timed powers.
-- **Asset paths:** keep `public/assets/` structure stable; document new filenames in `public/assets/README.md` when adding categories.  
-- **Title / start menu:** extend `CharacterId` / `WeaponId` registries and **`ALL_CHARACTER_IDS`** / **`ALL_WEAPON_IDS`** together; keep **[`TitleScene`](src/scenes/TitleScene.ts)** instructions honest when gameplay changes (same file as layout).  
-- **Meta store:** extend caps in [`caps.ts`](src/game/meta/caps.ts); costs / `tryIncrement*` / `tryDecrement*` in [`purchases.ts`](src/game/meta/purchases.ts); per-level combat effects in [`effective.ts`](src/game/meta/effective.ts). Persisted field **`soulIncomePurchases`** (legacy saves may still carry `dollarIncomePurchases` until re-saved).  
-- **STATS:** when you change base stats, enemies, power level tables, gate effects, or store/meta formulas, update **[`STATS.md`](STATS.md)** in the same change (or immediately after) so design and implementation stay aligned.
-- After adding features or changing architecture, **edit this file** so the next chat starts aligned.
-
----
-
-## Near-term backlog (not authoritative — confirm with `gun_and_run_game_summary.md`)
-
-- Forward scroll (world moves); richer waves/spawn tables; loot/currency on kill.  
-- Meta currency when chest breaks with all powers maxed.  
-- Optional: code-split Phaser (build warning).
-
----
-
-## Maintenance checklist (when to update AGENTS.md)
-
-- [ ] New npm scripts or major dependency bumps  
-- [ ] New scenes, persistent state, asset pipeline, or **start-menu copy / selectors** when features ship  
-- [ ] Change to resolution, scale mode, or input scheme  
-- [ ] Any milestone that redefines “what exists today” vs design doc  
-- [ ] **STATS.md** — sync when characters, enemies, weapons, powers, gates, or store/meta numbers change (see conventions above)
+- Gameplay time is the run's clock, never `scene.time`; gameplay randomness is the run's `Rng`. Cosmetics may use both `scene.time` and `Math.random`.
+- Positions come from `getLayout()`; keep everything inside `safe`; never store a height at module load.
+- After `acquire()` from a pool set every field you rely on.
+- Phaser classes have many fields already (`on`, `next`, `length`, `state`): name your own differently when extending `Container`.

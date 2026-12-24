@@ -1,3 +1,5 @@
+> **Superseded.** This is the original vision, kept for its background. The game that exists is described in [`AGENTS.md`](AGENTS.md) and [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), which win wherever they differ.
+
 # Gun and Run — Game Concept Summary
 
 ## Working Title
