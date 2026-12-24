@@ -11,6 +11,25 @@ Gates come in pairs and change your squad. The number on a gate is exactly what 
 - Soldiers over the squad limit become Overdrive: you fire ×1.6 as fast for 0.13 s a soldier, up to 6 s.
 - For the [Nomad](cars/nomad.md) all this counts cells instead of soldiers.
 
+<!-- wiki:end -->
+
+## Choosing
+
+- The better gate is as often on the left as on the right.
+- A multiplier counts the squad you have as you go through. The add beside it was worked out when the pair came into sight. Lose soldiers on the way and the multiplier is worth less, gain some and it is worth more.
+- At a division, compare the number beside it with half of your squad: the smaller loss is the better gate. Shots can make that number smaller still, but not the division.
+- With fewer than <!-- fact:gates.mercySquad -->7<!-- /fact --> soldiers you are spared: a pair that could only cost you soldiers turns into two adds.
+- Behind the planned squad size you are offered bigger adds. Ahead of it they are smaller, and green gates take more damage to raise.
+
+## Shooting them
+
+- You raise the gate your shots hit. A wide squad can hit both at once.
+- The first points are the cheapest, and each one after them takes more damage. So a small lead is quickly made up: shoot the gate you want.
+- Raiders and crates in front of a gate stop the shots meant for it.
+- A gate that shots can raise stops them. Whatever comes behind it is covered until you are through.
+
+<!-- wiki:begin page.gates.tables -->
+
 ## Kinds
 
 | Gate | What it does | First in |

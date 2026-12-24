@@ -1,36 +1,29 @@
 import { version } from '../../../package.json';
 import { ALL_CAR_IDS } from '../../../src/sim/content/cars';
-import { PACK } from '../../../src/sim/content/combat';
 import { ALL_BOSS_IDS } from '../../../src/sim/content/enemies';
-import { ALL_POWER_IDS, MAX_POWER_LEVEL } from '../../../src/sim/content/powers';
-import { UPGRADE_LEVELS } from '../../../src/sim/content/upgrades';
+import { ALL_POWER_IDS } from '../../../src/sim/content/powers';
 import { STAGES } from '../../../src/sim/modes/campaign';
 import { link, type PageLink, type PageRecord, type Text } from '../core/page';
-import type { Wiki } from '../core/site';
+import { approvalOf, type Approval, type Reviewed } from '../core/review';
+import type { Files, Wiki } from '../core/site';
 import { bossPages, linkToBoss } from './bosses';
 import { carPages, linkToCar } from './cars';
 import { cratePage } from './crates';
 import { enemyPages } from './enemies';
+import { FACTS } from './facts';
 import { scrapPage, storePage, upgradePage } from './garage';
 import { gatePage } from './gates';
 import { modePages } from './modes';
 import { powerPages } from './powers';
+import { prosePages, proseTable, type ProseId } from './prose';
 import { stagePages } from './stages';
-import { seconds } from './units';
+import { WATCH } from './watch';
 
-export { check, render } from '../core/site';
+export { check, checkImages, render } from '../core/site';
+export * from '../core/review';
+export { WATCH };
 
-/** Keys for numbers in handwritten sentences. Add one when a sentence needs it. */
-const facts = {
-  'cars.count': String(ALL_CAR_IDS.length),
-  'powers.count': String(ALL_POWER_IDS.length),
-  'powers.levels': String(MAX_POWER_LEVEL),
-  'upgrades.levels': String(UPGRADE_LEVELS),
-  'stages.count': String(STAGES.length),
-  'pack.tradeMs': seconds(PACK.tradeMs),
-};
-
-function index(): PageRecord {
+function index(approval: (path: ProseId) => Approval): PageRecord {
   const row = (to: PageLink, words: Text): readonly Text[] => [[to], words];
   const listed = (links: readonly PageLink[]): Text => links.flatMap((to, i) => (i === 0 ? [to] : [', ', to]));
   return {
@@ -42,18 +35,17 @@ function index(): PageRecord {
     fields: [],
     notes: [],
     tables: [
+      proseTable(approval),
       {
         heading: 'Your side',
         head: ['Page', 'What is in it'],
         rows: [
           row(link('cars/README'), listed(ALL_CAR_IDS.map(linkToCar))),
           row(link('powers/README'), `All ${ALL_POWER_IDS.length}, by what they help, with their numbers at each level`),
-          row(link('gates'), 'What they do and what it takes to raise them'),
-          row(link('crates'), 'Health, the pick of powers, boosts'),
         ],
       },
       {
-        heading: 'The road',
+        heading: 'What you meet',
         head: ['Page', 'What is in it'],
         rows: [
           row(link('modes/README'), listed([link('stages/README', 'Campaign'), link('modes/endless'), link('modes/sprint')])),
@@ -77,9 +69,11 @@ function index(): PageRecord {
   };
 }
 
-export const wiki: Wiki = {
+/** The index tells which of the pages, as they are now, have been approved. */
+export const wikiFor = (current: Files, reviewed: Reviewed): Wiki => ({
   pages: [
-    index(),
+    index((path) => approvalOf(current[`${path}.md`] ?? '', path, reviewed)),
+    ...prosePages(),
     ...carPages(),
     ...powerPages(),
     gatePage(),
@@ -92,6 +86,6 @@ export const wiki: Wiki = {
     upgradePage(),
     storePage(),
   ],
-  facts,
+  facts: FACTS,
   banned: [{ words: /gun[\s_-]*(and|&|n)[\s_-]*run/i, why: "says the game's name, which isn't final: write \"the game\"" }],
-};
+});

@@ -8,6 +8,24 @@ Shoot a crate open and pick one of 3 [powers](powers/README.md).
 - From [stage 3](stages/3.md) on, a crate asks for something: the better gate, or a fight with raiders. One that raiders guard has less health.
 - Beating one of the [Bosses](bosses/README.md) brings a pick as well, unless the run ends there.
 
+<!-- wiki:end -->
+
+## Is it worth it?
+
+- Shots at a crate are shots that miss raiders and gates. That is the price.
+- You can always drive past. Only running into a crate costs anything.
+- Before <!-- fact:crates.costlyFrom -->stage 3<!-- /fact --> a crate mostly stands in front of the lesser gate, with time to cross over once it is broken. Endless and the sprint begin that way too.
+- After that there are three kinds. One stands right before the lesser or the red gate, too close to change sides. One stands behind raiders, who catch the first shots. One has raiders right behind it.
+
+## How the cards are dealt
+
+- Once you own a power, one card usually raises a power of yours by a level.
+- With every slot full, all cards do that until everything is at its last level.
+- A power you have taken cannot be dropped or swapped. The <!-- fact:powers.slots -->5<!-- /fact --> you settle on shape the rest of a long run.
+- A reroll brings cards that were not on the table just now, as long as there are any.
+
+<!-- wiki:begin page.crates.tables -->
+
 ## By stage
 
 Everything gets tougher on the way, so these are the numbers at the end of each stage. Soldiers and Car are what running into one costs.

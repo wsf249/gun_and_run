@@ -2,6 +2,7 @@ import { changeOutside, newPage, outside, replaceBlocks } from './blocks';
 import { factProblems, fillFacts, withoutFacts, type Facts } from './facts';
 import { renderBlocks } from './markdown';
 import type { PageRecord } from './page';
+import { hasProse } from './review';
 
 export interface Wiki {
   readonly pages: readonly PageRecord[];
@@ -45,6 +46,7 @@ export function render({ pages, facts }: Wiki, current: Files): { readonly files
 /** Everything that is wrong with the files apart from being out of date. */
 export function check({ pages, facts, banned }: Wiki, files: Files): readonly Problem[] {
   const wanted = new Set(pages.map(fileOf));
+  const byHand = new Set(pages.filter(({ handwritten }) => handwritten === true).map(fileOf));
   const texts = Object.entries(files).map(([file, text]) => [file, withLf(text)] as const);
   const titles = texts.map(([file, text]) => ({ file, title: titleOf(text) }));
   return texts.flatMap(([file, text]) => {
@@ -58,9 +60,19 @@ export function check({ pages, facts, banned }: Wiki, files: Files): readonly Pr
       ...factProblems(words, facts),
       ...typedNumbers(words),
       ...brokenLinks(file, text, files),
+      ...(byHand.has(file) && !hasProse(text) ? ['has no sentences of its own: write them between its blocks'] : []),
       ...banned.filter((ban) => ban.words.test(text) || ban.words.test(file)).map(({ why }) => why),
     ].map((what) => ({ file, what }));
   });
+}
+
+/** Every picture that a page shows is there, and no other. What is in them can't be compared: machines draw a little differently. */
+export function checkImages(pages: readonly PageRecord[], images: readonly string[]): readonly Problem[] {
+  const wanted = new Set(pages.flatMap(({ image }) => (image === undefined ? [] : [image.file])));
+  return [
+    ...[...wanted].filter((file) => !images.includes(file)).map((file) => ({ file, what: 'is missing: run `npm run art -- wiki`' })),
+    ...images.filter((file) => !wanted.has(file)).map((file) => ({ file, what: 'is shown on no page: delete it' })),
+  ];
 }
 
 const titleOf = (text: string): string | undefined => /^# (.+)$/m.exec(text)?.[1]?.trim();

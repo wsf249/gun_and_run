@@ -52,6 +52,7 @@ export function gatePage(): PageRecord {
     ],
     closing: `Beside a multiplier stands an add worth ${percent(rivalAdd[0])} to ${percent(rivalAdd[1])} of it. Beside a division stands a subtract that takes ${percent(rivalCut[0])} to ${percent(rivalCut[1])} as much. Both are worked out for the squad you have when the gates come into sight.`,
     links: [link('README', 'Index')],
+    handwritten: true,
     categories: ['Mechanics'],
   };
 }

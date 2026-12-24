@@ -25,6 +25,15 @@ export interface Table {
   readonly rows: readonly (readonly Text[])[];
 }
 
+export interface PageImage {
+  /** Below the wiki's folder, such as `images/car_mule.png`. */
+  readonly file: string;
+  /** For those who can't see it. */
+  readonly alt: string;
+  /** In CSS pixels; the file itself is larger. */
+  readonly width: number;
+}
+
 export interface PageRecord {
   /** The game's own id, or a name for a page about several things. */
   readonly id: string;
@@ -32,9 +41,9 @@ export interface PageRecord {
   /** Where it is, below the wiki's folder and without `.md`. */
   readonly path: string;
   readonly title: string;
-  /** The answer in one line. */
-  readonly summary: Text;
-  readonly image?: string;
+  /** The answer in one line. Left out where people write it. */
+  readonly summary?: Text;
+  readonly image?: PageImage;
   readonly fields: readonly Field[];
   readonly notes: readonly Text[];
   readonly tables: readonly Table[];
@@ -42,6 +51,8 @@ export interface PageRecord {
   readonly closing?: Text;
   /** Ways on from here, at the foot of the page. */
   readonly links: readonly PageLink[];
+  /** People write on this page as well, between what is said first and the tables. */
+  readonly handwritten?: true;
   readonly categories: readonly string[];
 }
 

@@ -11,8 +11,11 @@ import { link, say, type PageRecord } from '../core/page';
 import { AT_THE_END, blow, everyPlace, linkToStage } from './places';
 import { percent, whole } from './units';
 
+/** The first stage whose crates ask for something. */
+export const costlyCratesFrom = (): number => STAGES.find(({ number }) => stageMode(number).stream!.crateDecks.some(({ patterns }) => patterns === HARD_CRATES))!.number;
+
 export function cratePage(): PageRecord {
-  const costly = STAGES.find(({ number }) => stageMode(number).stream!.crateDecks.some(({ patterns }) => patterns === HARD_CRATES))!.number;
+  const costly = costlyCratesFrom();
   const name = (id: 'order' | 'start_power'): string => supplyWords(id, getCar(STARTER_CAR))[0];
   return {
     id: 'crates',
@@ -52,6 +55,7 @@ export function cratePage(): PageRecord {
     ],
     closing: say`The ${link('cars/nomad')} gets ${CELLS_BOOST.displayName} instead of ${BOOSTS.recruits.displayName}: ${CELLS_BOOST.effect}. ${link('upgrades', 'Rerolls')} swap the cards for others. The ${link('store')} sells a ${name('start_power').toLowerCase()} (${SUPPLY_PRICES.start_power} scrap) and a ${name('order').toLowerCase()}, which puts one power in every pick (${SUPPLY_PRICES.order}).`,
     links: [link('README', 'Index')],
+    handwritten: true,
     categories: ['Mechanics'],
   };
 }

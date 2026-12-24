@@ -1,21 +1,26 @@
 import type { Block } from './blocks';
 import type { PageLink, PageRecord, Table, Text } from './page';
 
-/** Turns a record into the two blocks its page keeps up to date; anything may be written between them. */
+/** Turns a record into the blocks its page keeps up to date; anything may be written between them. */
 export function renderBlocks(record: PageRecord, titles: ReadonlyMap<string, string>): readonly Block[] {
-  const { id, kind, path, title, summary, fields, notes, tables, closing, links } = record;
+  const { id, kind, path, title, summary, image, fields, notes, tables, closing, links, handwritten } = record;
   const words = (text: Text): string => inline(text, path, titles);
-  const parts = [
+  const top = [
     `# ${title}`,
-    words(summary),
+    // Markdown has no way to give a width.
+    ...(image === undefined ? [] : [`<img src="${relative(path, image.file)}" width="${image.width}" alt="${image.alt}">`]),
+    ...(summary === undefined ? [] : [words(summary)]),
     ...(fields.length === 0 ? [] : [grid(['', ''], fields.map(({ label, value }) => [label, words(value)]))]),
     ...(notes.length === 0 ? [] : [notes.map((note) => `- ${words(note)}`).join('\n')]),
+  ];
+  const below = [
     ...tables.flatMap((table) => renderTable(table, words)),
     ...(closing === undefined ? [] : [words(closing)]),
   ];
   const name = `${kind}.${id}`;
   const foot = links.map((to) => words([to])).join(' · ');
-  return [{ name, text: parts.join('\n\n') }, ...(foot === '' ? [] : [{ name: `${name}.foot`, text: foot }])];
+  const blocks = handwritten === true ? [[name, top], [`${name}.tables`, below]] as const : [[name, [...top, ...below]]] as const;
+  return [...blocks.map(([block, parts]) => ({ name: block, text: parts.join('\n\n') })), { name: `${name}.foot`, text: foot }].filter(({ text }) => text !== '');
 }
 
 function renderTable({ heading, intro, head, rows }: Table, words: (text: Text) => string): string[] {

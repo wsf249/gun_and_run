@@ -17,6 +17,12 @@ function stageOf(id: UnlockId): StageDefinition | null {
 
 export const isOpenFromStart = (id: CarId | PowerId): boolean => stageOf(id) === null;
 
+export const stageThatOpens = (id: UnlockId): number => {
+  const stage = stageOf(id);
+  if (stage === null) throw new Error(`${id} is there from the start`);
+  return stage.number;
+};
+
 export function unlockWords(id: UnlockId): Text {
   const stage = stageOf(id);
   return stage === null ? 'From the start' : say`Beat ${linkToStage(stage.number, `stage ${stage.number}, ${stage.name}`)}`;
