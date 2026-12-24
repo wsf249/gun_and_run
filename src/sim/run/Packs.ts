@@ -1,7 +1,6 @@
 import { PACK } from '../content/combat';
 import { DRUM_TRUCK, LEAPER, WEAVER, type PackKind } from '../content/enemies';
 import { BEHIND, CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SOLDIER_EDGE, clamp, packHalfDepth, packHalfWidth, packSlot, type Point } from '../geometry';
-import { sampleCurve } from '../modes/types';
 import type { Rng } from '../rng';
 import type { Car } from './Car';
 import type { DamageSource, Parted } from './events';
@@ -12,6 +11,7 @@ import type { Ramming } from './Ramming';
 import type { RunContext } from './RunContext';
 import type { Soldiers } from './Soldiers';
 import type { Squad } from './Squad';
+import { raiderHealth as healthOfOne } from './strength';
 import { newStatus, slowFactor, type Target, type TargetGroup, type TargetRank } from './Targets';
 
 export interface Pack extends Target {
@@ -111,7 +111,7 @@ export class Packs implements TargetGroup<Pack> {
 
   /** `softness` divides their health. */
   spawn(x: number, z: number, count: number, variant: PackKind = 'raider', softness = 1): void {
-    const raiderHealth = (sampleCurve(this.ctx.mode.raiderHealth, this.ctx.roadMs) * this.ctx.toughness) / softness;
+    const raiderHealth = healthOfOne(this.ctx, this.ctx.roadMs) / softness;
     this.list.push({
       id: this.ctx.nextId(),
       x,

@@ -14,6 +14,21 @@ export const BOSS_NAMES: Record<BossId, string> = {
   overlord: 'The Overlord',
 };
 
+/** For the wiki; on the road nothing but the bosses says its name. A chain car always comes as one of a pair. */
+export const ENEMY_NAMES: Readonly<Record<PackKind | VehicleKind | HazardKind, string>> = {
+  raider: 'Raiders',
+  leaper: 'Leapers',
+  weaver: 'Weavers',
+  rammer: 'Rammer',
+  shieldTruck: 'Shield truck',
+  chainCar: 'Chain pair',
+  bomber: 'Bomber',
+  drumTruck: 'Drum truck',
+  wreck: 'Wreck',
+  mine: 'Mine',
+  barrier: 'Wall',
+};
+
 /** Repair for destroying a vehicle that has nothing better to give. */
 export const VEHICLE_REPAIR = 10;
 

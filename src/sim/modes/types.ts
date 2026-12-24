@@ -54,6 +54,12 @@ export interface Rota {
   readonly mostTempo: number;
 }
 
+/** Number `n` of a rota, counted from 0. */
+export function rotaMeeting({ everyMs, order, first, growth, tempoStep, mostTempo }: Rota, n: number): Meeting {
+  const id = order[n % order.length]!;
+  return { id, atMs: (n + 1) * everyMs, health: first[id] * Math.pow(growth, n), tempo: Math.min(mostTempo, 1 + n * tempoStep) };
+}
+
 /** Difficulty that never stops rising. Shares are per minute and compound. */
 export interface Rise {
   readonly fromMs: number;

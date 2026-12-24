@@ -20,6 +20,13 @@ export function isGoodGate(value: GateValue): boolean {
   return value.op === 'times' || (value.op === 'add' && value.amount > 0);
 }
 
+const MULTIPLIERS = [2, 1.5] as const;
+
+/** The biggest multiplier that brings a squad something, but no more than `most` soldiers. */
+export function multiplierFor(squad: number, most: number): number | undefined {
+  return MULTIPLIERS.find((factor) => squad * (factor - 1) <= most && squad * (factor - 1) >= 2);
+}
+
 /** The text painted on a gate. */
 export function gateLabel(value: GateValue): string {
   switch (value.op) {

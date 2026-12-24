@@ -1,7 +1,7 @@
 import { CALM_MS, DRUM_TRUCK, MOST_VEHICLES } from '../content/enemies';
 import { getPattern, type GatePairKind, type PatternExtra, type PatternId } from '../content/patterns';
 import { SIGHT, clamp } from '../geometry';
-import { sampleCurve, type Beat, type BeatStream, type Meeting } from '../modes/types';
+import { rotaMeeting, sampleCurve, type Beat, type BeatStream, type Meeting } from '../modes/types';
 import type { Rng } from '../rng';
 import type { Crates } from './Crates';
 import { DeckBag } from './DeckBag';
@@ -12,10 +12,11 @@ import type { Hazards } from './enemies/Hazards';
 import type { Rammers } from './enemies/Rammers';
 import type { ShieldTrucks } from './enemies/ShieldTrucks';
 import { otherSide, type GatePanel, type GateSide, type Gates } from './Gates';
-import { applyGate, isGoodGate, type GateValue } from './gateMath';
+import { applyGate, isGoodGate, multiplierFor, type GateValue } from './gateMath';
 import type { Packs } from './Packs';
 import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
+import { crateHealth, vehicleHealth } from './strength';
 
 /** Where guards and crates stand: the middle of a half of the road. */
 const SIDE_X = 165;
@@ -102,13 +103,7 @@ export class Director {
     const { meetings, rota } = this.ctx.mode;
     const n = this.meetingIndex;
     if (rota === null) return meetings[n] ?? null;
-    const id = rota.order[n % rota.order.length]!;
-    return {
-      id,
-      atMs: (n + 1) * rota.everyMs,
-      health: rota.first[id] * Math.pow(rota.growth, n),
-      tempo: Math.min(rota.mostTempo, 1 + n * rota.tempoStep),
-    };
+    return rotaMeeting(rota, n);
   }
 
   /** A pack for right now: the mode's size at this time, leaning towards what the squad can take. */
@@ -179,9 +174,9 @@ export class Director {
   private place(extra: PatternExtra, best: GateSide, gateMs: number): void {
     const { ctx, stage } = this;
     const arriveMs = gateMs - extra.leadMs;
-    const vehicleHealth = Math.round(sampleCurve(ctx.mode.vehicleHealth, gateMs) * ctx.toughness);
+    const vehicle = vehicleHealth(ctx, gateMs);
     if (extra.kind === 'rammer') {
-      this.due.push({ atMs: arriveMs - RAMMER_NOTICE_MS, spawn: () => stage.rammers.spawn(vehicleHealth) });
+      this.due.push({ atMs: arriveMs - RAMMER_NOTICE_MS, spawn: () => stage.rammers.spawn(vehicle) });
       return;
     }
     const side = extra.side === 'other' ? otherSide(best) : best;
@@ -189,7 +184,7 @@ export class Director {
     const x = across(SIDE_X);
     switch (extra.kind) {
       case 'crate': {
-        const health = Math.round(sampleCurve(ctx.mode.crateHealth, gateMs) * Math.sqrt(ctx.toughness) * (extra.tough ?? 1));
+        const health = crateHealth(ctx, gateMs, extra.tough);
         this.at(arriveMs, (z) => stage.crates.spawn(x, z, health));
         return;
       }
@@ -199,23 +194,23 @@ export class Director {
         return;
       }
       case 'shieldTruck':
-        this.vehicle(arriveMs, () => stage.shieldTrucks.spawn(x, vehicleHealth));
+        this.vehicle(arriveMs, () => stage.shieldTrucks.spawn(x, vehicle));
         return;
       case 'bomber':
-        this.vehicle(arriveMs, () => stage.bombers.spawn(x, vehicleHealth));
+        this.vehicle(arriveMs, () => stage.bombers.spawn(x, vehicle));
         return;
       case 'drumTruck':
-        this.vehicle(arriveMs, () => stage.drumTrucks.spawn(x, vehicleHealth, this.packSize(DRUM_TRUCK.callSize)));
+        this.vehicle(arriveMs, () => stage.drumTrucks.spawn(x, vehicle, this.packSize(DRUM_TRUCK.callSize)));
         return;
       case 'chainPair':
-        this.at(arriveMs, () => stage.chainPairs.spawn(side, vehicleHealth));
+        this.at(arriveMs, () => stage.chainPairs.spawn(side, vehicle));
         return;
       case 'wreck':
-        this.at(arriveMs, (z) => stage.hazards.wreck(x, z, vehicleHealth));
+        this.at(arriveMs, (z) => stage.hazards.wreck(x, z, vehicle));
         return;
       case 'mines':
         this.at(arriveMs, (z) => {
-          for (const mineX of MINES_X) if (Math.abs(mineX - x) > MINES_FREE) stage.hazards.mine(mineX, z, vehicleHealth);
+          for (const mineX of MINES_X) if (Math.abs(mineX - x) > MINES_FREE) stage.hazards.mine(mineX, z, vehicle);
         });
         return;
       case 'gap':
@@ -270,7 +265,7 @@ export class Director {
       case 'divideOrSubtract':
         return [{ op: 'divide', by: 2 }, plus(-Math.max(2, Math.round(Math.floor(squad / 2) * this.rng.float(...gates.rivalCut))))];
       case 'multiplyOrAdd': {
-        const factor = FACTORS.find((f) => squad * (f - 1) <= gates.multiplyMost && squad * (f - 1) >= 2);
+        const factor = multiplierFor(squad, gates.multiplyMost);
         if (factor === undefined || this.multipliesUsed >= gates.multipliesPerRun) return [plus(Math.round(add * 1.4)), big];
         this.multipliesUsed += 1;
         return this.multiplier(factor, 0);
@@ -316,8 +311,6 @@ export class Director {
 }
 
 const FILLER_DECK: readonly PatternId[] = ['charge', 'guardedAdd', 'headOn'];
-/** Of the multipliers, the biggest that isn't too much of a gift. */
-const FACTORS = [2, 1.5] as const;
 /** How steeply points get dearer for a squad that is ahead of plan. */
 const AHEAD_COST = 0.4;
 const WORTH_FILLING_MS = 4000;

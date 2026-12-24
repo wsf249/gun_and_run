@@ -6,6 +6,7 @@ import type { Guard } from './Guard';
 import type { PowerBook } from './PowerBook';
 import type { RunContext } from './RunContext';
 import type { Squad } from './Squad';
+import { soldiersLost } from './strength';
 
 export type FallenListener = (count: number, x: number, z: number) => void;
 
@@ -120,7 +121,7 @@ export class Soldiers {
     }
     if (this.guard.blocks(x, z)) return false;
     const { harm } = this.ctx;
-    this.lose(Math.round(soldiers * harm), cause, x, z);
+    this.lose(soldiersLost(soldiers, harm), cause, x, z);
     this.damageCar(carDamage * harm, cause);
     this.hurtListener();
     return true;
