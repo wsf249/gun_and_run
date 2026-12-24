@@ -306,6 +306,7 @@ The campaign hands out new cars, powers and modes. Scrap buys modest upgrades on
 | Q6 | Run summary | Time or distance, best squad, damage by source, scrap earned, next unlock, instant retry *(built: a new unlock gets a screen of its own first)* | v0.1 |
 | Q7 | Challenges | Feats such as “finish with 50 soldiers”, for bonus scrap | Later |
 | Q8 | Paint jobs | Cosmetic rewards for sprint scores and endless distance | Later |
+| Q10 | Store before a run | Scrap buys help for one run: a power to start with, one that every crate offers, powers left out, rerolls, soldiers, health. Dear on purpose, no revive, not in the sprint; opens after stage 5 *(added after the first playtest, at the owner's wish)* | v0.1 |
 | Q9 | Idle income and daily chores | Works against your no-pressure rule | Cut |
 
 ## Visuals, menus, sound and feel

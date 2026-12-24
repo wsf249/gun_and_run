@@ -1,7 +1,21 @@
+import type { CarId } from '../sim/content/cars';
+import { NO_SUPPLIES, type Supplies } from '../sim/content/supplies';
 import type { Run } from '../sim/run/Run';
-import { bank, finishRun, type RunOutcome } from './progress';
+import { bank, finishRun, paySupplies, suppliesFor, type RunOutcome } from './progress';
 import type { Bests } from './SaveData';
 import type { SaveStore } from './SaveStore';
+
+/** Call as a run starts. Returns what was paid for and belongs into it: everything that was wanted, or nothing. */
+export function sellSupplies(store: SaveStore, car: CarId, wanted: Supplies): Supplies {
+  let sold = NO_SUPPLIES;
+  store.update((save) => {
+    const supplies = suppliesFor(save, car, wanted);
+    const after = paySupplies(save, supplies);
+    if (after !== save) sold = supplies;
+    return after;
+  });
+  return sold;
+}
 
 /**
  * Puts what one run earns into the save. It can be asked at any moment, such as when the page is

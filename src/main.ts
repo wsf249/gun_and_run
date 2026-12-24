@@ -7,6 +7,7 @@ import { BootScene } from './scenes/BootScene';
 import { GarageScene } from './scenes/GarageScene';
 import { MapScene } from './scenes/MapScene';
 import { RunScene } from './scenes/RunScene';
+import { StoreScene } from './scenes/StoreScene';
 import { SCENES } from './scenes/keys';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { installSound } from './sound';
@@ -54,7 +55,7 @@ async function start(): Promise<void> {
     loader: { maxRetries: 2, timeout: 45_000 },
     // The game brings its own sound; Phaser's would open a second audio context.
     audio: { noAudio: true },
-    scene: [BootScene, GarageScene, MapScene, UpgradesScene, RunScene],
+    scene: [BootScene, GarageScene, MapScene, UpgradesScene, StoreScene, RunScene],
   });
   watchViewport(game);
   watchBackButton();

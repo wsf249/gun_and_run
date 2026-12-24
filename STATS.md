@@ -117,7 +117,7 @@ Stage table in [`campaign.ts`](src/sim/modes/campaign.ts); time is road time, bo
 | 2 Rust Flats | day | rammer | Fangs 1:40 (2,300) | 1.15 / 1.4 / 1.1 | skitter, riot_shields |
 | 3 Boneyard Mile | day | hazards | Hive 2:00 (2,100) | 1.65 / 1.45 / 1.35 | drone_wingman, molotovs |
 | 4 Red Canyon | dusk | shieldTruck | Plow 2:15 (2,400) | 1.6 / 1.7 / 1.5 | mule |
-| 5 Falling Sky | dusk | bomber | Fangs 2:30 (2,300) | 1.48 / 1.7 / 1.45 | endless, ram_plate |
+| 5 Falling Sky | dusk | bomber | Fangs 2:30 (2,300) | 1.48 / 1.7 / 1.45 | endless, ram_plate, the store |
 | 6 Ambush Ridge | dusk | leaper | Plow 1:15 (1,500), Hive 2:45 (2,300) | 1.45 / 2.1 / 2.0 | longhorn, oil_fire |
 | 7 Chainlink Pass | night | chainPair | Fangs 1:25 (1,900), Plow 3:00 (2,500) | 1.48 / 2.0 / 1.8 | executioner, nitro_lance |
 | 8 Drumfire Valley | night | drumTruck | Hive 1:30 (1,500), Fangs 3:15 (3,200) | 1.4 / 2.05 / 1.85 | nomad |
@@ -144,6 +144,32 @@ Start 5 soldiers, cap 60, 5 slots; adds 4 → 9 over 4:00, points 36 → 130 dam
 | Scrap finder | all cars | +8% scrap | × 1 |
 
 Everything together costs 18,900: 3,060 a car and 3,600 for what they share. Someone who only plays on has earned about 95 scrap by stage 2, 710 by stage 6, 2,230 by stage 10 and 2,800 at the end (`TYPICAL_SCRAP` in [`typical.ts`](src/sim/modes/typical.ts), used by the bots and by `save=` links; measured with `npm run balance -- 4 career`). Spent as usual that is about 4.5% weapon and armor a stage. Losing pays too, so whoever is stuck gets stronger: a weaker player (skill 0.7) who wins stage 7 three times in ten wins it four in ten after about five more runs' scrap. Even with everything bought that player still loses stages 7 and 8 four times in ten, so nothing plays the game for you. An old save is swapped for 150 scrap.
+
+## Store
+
+[`supplies.ts`](src/sim/content/supplies.ts). Open once stage 5 is beaten, where tries start to go up; for campaign and endless, not the sprint. Everything lasts one run, is sold once a run and paid as the run starts. No revive, and nothing that pays scrap.
+
+| What | Effect | Price |
+|---|---|---|
+| Starting power | One unlocked power at level 1, in a slot | 250 |
+| Supply order | One unlocked power is among the cards of every draft, rerolls included, until it is at level 3 or can't be taken | 200 |
+| Head start | +6 soldiers or cells, within the limit. Gates and packs don't lean against them; when they did, even 24 more were worth nothing | 150 |
+| Spare plates | +15% car health | 150 |
+| Extra rerolls | +2 | 100 |
+| Leave out | Up to 3 powers are never offered; at least 8 stay | 80 |
+
+All of it is 930, about three and a half good runs or five to six of someone who is stuck. Measured with `npm run balance -- 10 store`: the same seeds with and without, stages 6 to 10 (300 pairs) and endless (240), by bots who are after six powers of their own fancy. *Upgrades* is the same 930 spent in the garage instead, which stays:
+
+| Points of stages won | Nothing | Power | Order | Soldiers | Plates | Rerolls | Leave out | Everything | Upgrades |
+|---|---|---|---|---|---|---|---|---|---|
+| Weak (skill 0.5) | 21% | +9 ±6 | −2 ±5 | +12 ±6 | +8 ±3 | −1 ±3 | −2 ±5 | +30 ±7 | +12 ±5 |
+| Learner (0.8) | 41% | +9 ±7 | +2 ±6 | +6 ±6 | +12 ±4 | +1 ±4 | +2 ±7 | +34 ±7 | +15 ±6 |
+| Learner after the strongest powers | 60% | +24 ±6 | +17 ±7 | +13 ±6 | +13 ±4 | +1 ±4 | +1 ±7 | +36 ±6 | +18 ±6 |
+| Average (1) | 61% | +16 ±6 | −1 ±6 | +10 ±6 | +10 ±3 | +1 ±4 | +1 ±7 | +25 ±6 | +13 ±6 |
+| Expert (2) | 92% | +2 | 0 | +1 | +2 | 0 | +2 | +6 ±3 | 0 |
+
+- **An order is worth what the ordered power is worth:** nothing for a random one, +17 points for the best. Rerolls and leaving powers out help a build come together, but not win rates a bot could show.
+- **Nothing pays for itself.** Longer and more often won runs bring back at most 21 scrap of every 100 in the campaign and 45 in endless (a learner after the strongest powers, leaving three out; up to 76 at the edge of the error), 8 and 22 for everything together.
 
 ## Endless
 

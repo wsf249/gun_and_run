@@ -3,10 +3,11 @@ import { NO_CAR_LEVELS, priceOf } from '../../src/sim/content/upgrades';
 import { STAGES } from '../../src/sim/modes/campaign';
 import type { ModeConfig } from '../../src/sim/modes/types';
 import type { RunResult } from '../../src/sim/run/Run';
-import { RunBank } from '../../src/save/RunBank';
+import { NO_SUPPLIES, SUPPLY_PRICES, priceOfSupplies, type Supplies } from '../../src/sim/content/supplies';
+import { RunBank, sellSupplies } from '../../src/save/RunBank';
 import { NEW_SAVE, readSave, type SaveData } from '../../src/save/SaveData';
 import { OLD_SAVE_GIFT, OLD_SAVE_KEY, SAVE_KEY, SaveStore, type Storage } from '../../src/save/SaveStore';
-import { bank, buy, canBuyAny, carLevels, carsToSell, finishRun, levelOf, nextStage, refund, refundAll, scrapIn, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
+import { bank, buy, canBuyAny, carLevels, carsToSell, finishRun, levelOf, nextStage, refund, refundAll, scrapIn, sellsFor, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
 import { saveAt } from '../../src/save/session';
 
 class FakeStorage implements Storage {
@@ -220,6 +221,42 @@ describe('buying upgrades', () => {
     const save = buy(rich, { car: null, track: 'rerolls' });
     expect(save.sharedLevels.rerolls).toBe(1);
     expect(save.carLevels).toEqual({});
+  });
+});
+
+describe('the store before a run', () => {
+  const basket: Supplies = { ...NO_SUPPLIES, start_power: 'recruiter', order: 'plating', rerolls: true };
+  const price = priceOfSupplies(basket);
+  const open: SaveData = { ...NEW_SAVE, cleared: 5, scrap: price };
+
+  it('takes the price of everything at once, and only for what this car can use', () => {
+    const store = new SaveStore(null, { ...open, scrap: price + 7 });
+    expect([sellSupplies(store, 'mule', basket), store.data.scrap]).toEqual([basket, 7]);
+    const alone = new SaveStore(null, { ...open, cleared: 8 });
+    expect(sellSupplies(alone, 'nomad', basket).start_power).toBeNull();
+    expect(alone.data.scrap).toBe(SUPPLY_PRICES.start_power);
+  });
+
+  it('sells all of it or nothing, and nothing changes for an empty basket', () => {
+    const store = new SaveStore(null, { ...open, scrap: price - 1 });
+    const { data } = store;
+    expect(sellSupplies(store, 'mule', basket)).toBe(NO_SUPPLIES);
+    expect(sellSupplies(store, 'mule', NO_SUPPLIES)).toBe(NO_SUPPLIES);
+    expect(store.data).toBe(data);
+  });
+
+  it('never sells the same scrap to two tabs', () => {
+    const storage = new FakeStorage({ [SAVE_KEY]: JSON.stringify(open) });
+    const [a, b] = [new SaveStore(storage), new SaveStore(storage)];
+    expect([sellSupplies(a, 'mule', basket), sellSupplies(b, 'mule', basket)]).toEqual([basket, NO_SUPPLIES]);
+    expect(new SaveStore(storage).data.scrap).toBe(0);
+  });
+
+  it('is closed until stage 5 is beaten, and for sprints', () => {
+    const early = { ...open, cleared: 4 };
+    expect([sellsFor(early, 'campaign'), sellsFor(open, 'campaign'), sellsFor(open, 'endless'), sellsFor(open, 'sprint')]).toEqual([false, true, true, false]);
+    expect(sellSupplies(new SaveStore(null, early), 'mule', basket)).toBe(NO_SUPPLIES);
+    expect(stageThatOpens('store', 'store')).toBe(5);
   });
 });
 

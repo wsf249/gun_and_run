@@ -1,5 +1,7 @@
-import type { CarId } from '../sim/content/cars';
+import { getCar, hasSoldiers, type CarId } from '../sim/content/cars';
+import { NO_SUPPLIES, fitSupplies, powersFor, priceOfSupplies, type Supplies } from '../sim/content/supplies';
 import { CAR_TRACKS, NO_CAR_LEVELS, SHARED_TRACKS, priceOf, spentOn, type CarTrack, type Levels, type RunUpgrades, type SharedTrack } from '../sim/content/upgrades';
+import type { PowerId } from '../sim/content/powers';
 import { LAST_STAGE, STAGES, getStage, unlockedBefore, type Unlock } from '../sim/modes/campaign';
 import type { ModeId } from '../sim/modes/types';
 import type { RunResult } from '../sim/run/Run';
@@ -9,6 +11,9 @@ import { MOST_SCRAP, type Bests, type SaveData } from './SaveData';
 
 /** Cars, powers and modes this player may use. */
 export const unlockedIn = (save: SaveData): ReturnType<typeof unlockedBefore> => unlockedBefore(save.cleared + 1);
+
+/** The powers that crates can offer this player in this car. */
+export const powersIn = (save: SaveData, car: CarId): readonly PowerId[] => powersFor(unlockedIn(save).powers, hasSoldiers(getCar(car)));
 
 /** The stage that comes next, or the last one again once all are beaten. */
 export const nextStage = (save: SaveData): number => Math.min(save.cleared + 1, LAST_STAGE);
@@ -73,6 +78,18 @@ export const carsToSell = (save: SaveData, car: CarId | null): readonly CarId[] 
   unlockedIn(save)
     .cars.filter((other) => other !== car && scrapIn(save, other) > 0)
     .sort((a, b) => scrapIn(save, b) - scrapIn(save, a));
+
+/** The store is open, and not for the sprint: its scores are about play alone. */
+export const sellsFor = (save: SaveData, mode: ModeId): boolean => mode !== 'sprint' && unlockedIn(save).store;
+
+/** What the store sells this player for a run in this car, out of all that they asked for. */
+export const suppliesFor = (save: SaveData, car: CarId, wanted: Supplies): Supplies => (unlockedIn(save).store ? fitSupplies(wanted, powersIn(save, car)) : NO_SUPPLIES);
+
+/** Pays for all of it, or for nothing: then the save is the same. */
+export function paySupplies(save: SaveData, supplies: Supplies): SaveData {
+  const price = priceOfSupplies(supplies);
+  return price === 0 || price > save.scrap ? save : { ...save, scrap: save.scrap - price };
+}
 
 /** A run that is still going: what it has earned since the last time, and how far endless has come. */
 export function bank(save: SaveData, scrap: number, mode: ModeId, metres: number): SaveData {

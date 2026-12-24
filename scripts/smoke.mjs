@@ -1,9 +1,9 @@
 /**
  * Plays the built game in headless Chromium at phone size with real taps, several times faster
- * than normal, and fails on any page or console error. Five players at once: someone new, from
+ * than normal, and fails on any page or console error. Seven players at once: someone new, from
  * the first launch through stage 1, its summary and a first upgrade; someone half way through the
  * campaign who plays a sprint; someone who wins the last stage and sets a best in endless; someone
- * who switches every setting off; debug links to a boss and to endless, plus browsers that refuse
+ * who switches every setting off; someone who buys help for one run in the store; debug links to a boss and to endless, plus browsers that refuse
  * to store anything; and someone who loses the connection, plays on without, gets a new version and
  * uses the back button. `npm run career` plays whole campaigns. Needs `npm run build` first and Playwright installed globally (NODE_PATH).
  */
@@ -154,6 +154,57 @@ async function finishCampaign(browser) {
   check(endless.save.bests.endless === endless.result.score && endless.result.bossLeft !== undefined, 'No best in endless');
   await page.context().close();
   return endless.result;
+}
+
+/** Someone stuck at stage 7: buys help in the store, gets it for one run, and the next one starts without. */
+async function shop(browser) {
+  const save = { version: 1, scrap: 600, cleared: 6, car: 'mule', started: true };
+  const page = await openPage(browser, 'seed=3', `if (localStorage.length === 0) localStorage.setItem('${SAVE_KEY}', '${JSON.stringify(save)}');`);
+  const run = () =>
+    page.evaluate(() => {
+      const { run } = window.__game.scene.getScene('Run');
+      return { powers: [...run.powers.owned], rerolls: run.rerollsLeft, stage: run.mode.stage, squad: run.squad.count };
+    });
+  await arrive(page, 'Garage');
+  await tap(page, 'Store');
+  await arrive(page, 'Store');
+  await tap(page, 'Starting power');
+  await tap(page, 'Tesla Coil');
+  await tap(page, 'Take it');
+  await tap(page, 'Extra rerolls');
+  await tap(page, 'Head start');
+  check((await readSave(page)).scrap === 600, 'The store took scrap before the run');
+  // Too dear on top of the rest: nothing may change.
+  await tap(page, 'Supply order');
+  await tap(page, 'Drive, 500 scrap', 2);
+  await arrive(page, 'Run');
+  const paid = (await readSave(page)).scrap;
+  const first = await run();
+  check(paid === 100, `600 scrap became ${paid} for 500`);
+  check(first.stage === 7 && first.powers.join() === 'tesla_coil' && first.rerolls === 2 && first.squad >= 11, `Not in the run: ${JSON.stringify(first)}`);
+
+  await tap(page, 'ui_pause');
+  await tap(page, 'Restart');
+  await tap(page, 'Start again');
+  await page.waitForTimeout(600);
+  await arrive(page, 'Run');
+  const second = await run();
+  const after = (await readSave(page)).scrap;
+  check(second.stage === 7 && second.powers.length === 0 && second.rerolls === 0, `Bought things came back: ${JSON.stringify(second)}`);
+  check(after >= paid && after < paid + 20, `Starting again changed ${paid} scrap to ${after}`);
+
+  // After a loss the summary leads back to the store, where the last basket is kept as far as the scrap goes.
+  await page.evaluate(() => window.__game.scene.getScene('Run').run.car.damage(1e9));
+  await page.waitForFunction(() => window.__game.scene.getScene('Run').phase === 'over' && window.__game.scene.getScene('Run').panelInMs === null);
+  await page.waitForTimeout(600);
+  await tap(page, 'Store');
+  await arrive(page, 'Store');
+  await tap(page, 'Drive, 100 scrap');
+  await arrive(page, 'Run');
+  const third = await run();
+  check(third.rerolls === 2 && third.powers.length === 0, `The last basket was forgotten: ${JSON.stringify(third)}`);
+  check((await readSave(page)).scrap === after - 100, 'The second basket was not paid once');
+  await page.context().close();
 }
 
 /** Switches a setting by the words beside it; the settings must be open. */
@@ -347,6 +398,7 @@ try {
     named('sprint', async (browser) => void (sprint = await playSprint(browser))),
     named('links', followLinks),
     named('settings', trySettings),
+    named('store', shop),
     named('connection', loseConnection),
     named('campaign end', async (browser) => void (endless = await finishCampaign(browser))),
   ]);
@@ -359,5 +411,5 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; the end of the campaign and endless by touch (${endless.score} m); a boss, no storage and an old save; sound, and every setting on and off; offline, a new version, the back button and a failed download.`,
+  `Smoke test passed: first launch, stage 1 (+${stage.scrap} scrap), unlocks, an upgrade and stage 2; a sprint (score ${sprint.score}, ${sprint.linesBroken} barricades) and restart; the end of the campaign and endless by touch (${endless.score} m); a boss, no storage and an old save; the store; sound, and every setting on and off; offline, a new version, the back button and a failed download.`,
 );

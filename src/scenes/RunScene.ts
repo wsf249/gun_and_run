@@ -1,16 +1,17 @@
 import Phaser from 'phaser';
 import { RUN_SEED_KEY } from '../debug/debugOverlay';
 import { getDebugParams, type DebugParams } from '../debug/debugParams';
-import { unlockedIn, upgradesFor, type RunOutcome } from '../save/progress';
-import { RunBank } from '../save/RunBank';
+import { sellsFor, unlockedIn, upgradesFor, type RunOutcome } from '../save/progress';
+import { RunBank, sellSupplies } from '../save/RunBank';
 import type { SaveData } from '../save/SaveData';
 import { getSave } from '../save/session';
 import { ENDLESS, FixedStep, Run, SPRINT, STAGES, stageMode } from '../sim';
 import type { CarId } from '../sim/content/cars';
+import { NO_SUPPLIES, priceOfSupplies, type Supplies } from '../sim/content/supplies';
 import { onlyScrapIncome } from '../sim/content/upgrades';
 import { bossMode, bossStartMs, previewMode } from '../sim/modes/debug';
 import type { LookId, ModeConfig, ModeId } from '../sim/modes/types';
-import { gameSound } from '../sound';
+import { gameSound, playSound } from '../sound';
 import { RunSounds } from '../sound/RunSounds';
 import { loadLook, loadSheet } from '../view/art/sheets';
 import { Haptics } from '../view/haptics';
@@ -29,6 +30,7 @@ import { UnlockReveal } from '../view/run/UnlockReveal';
 import { onBack } from '../view/ui/back';
 import { behindDoors, goTo } from '../view/ui/curtain';
 import { ask } from '../view/ui/Modal';
+import { toast } from '../view/ui/toast';
 import { LAYOUT_CHANGED_EVENT, lockRunHeight } from '../view/viewport';
 import { SCENES } from './keys';
 
@@ -45,6 +47,8 @@ export interface RunSetup {
   readonly stage?: number;
   /** The one chosen in the garage unless given. */
   readonly car?: CarId;
+  /** What to buy for it in the store. Paid as the run starts, and gone with it. */
+  readonly supplies?: Supplies;
 }
 
 type Phase = 'playing' | 'paused' | 'draft' | 'over';
@@ -63,7 +67,10 @@ function knows(mode: ModeConfig, { cleared, bests }: SaveData): boolean {
 
 /** Wires input, sim and view together for one run of any mode. Starting the scene is a new run. */
 export class RunScene extends Phaser.Scene {
+  /** To start the same run again, which is one without supplies. */
   private setup!: RunSetup;
+  private wanted: Supplies = NO_SUPPLIES;
+  private hasSupplies = false;
   private mode!: ModeConfig;
   private phase: Phase = 'playing';
   private run!: Run;
@@ -88,8 +95,9 @@ export class RunScene extends Phaser.Scene {
     super(SCENES.run);
   }
 
-  init(data: Partial<RunSetup>): void {
-    this.setup = { mode: 'campaign', ...data };
+  init({ supplies = NO_SUPPLIES, ...setup }: Partial<RunSetup>): void {
+    this.setup = { mode: 'campaign', ...setup };
+    this.wanted = supplies;
     this.mode = chooseMode(this.setup, getDebugParams());
   }
 
@@ -117,6 +125,8 @@ export class RunScene extends Phaser.Scene {
     const seed = debug.seed ?? Math.floor(Math.random() * 0x1_0000_0000);
     this.game.registry.set(RUN_SEED_KEY, seed);
     const upgrades = upgradesFor(store.data, car);
+    const supplies = sellSupplies(store, car, this.wanted);
+    this.hasSupplies = supplies !== NO_SUPPLIES;
     this.run = new Run({
       mode,
       car,
@@ -126,6 +136,7 @@ export class RunScene extends Phaser.Scene {
       ...(debug.slots === null ? {} : { slots: debug.slots }),
       unlocked: unlockedIn(store.data).powers,
       upgrades: mode.id === 'sprint' ? onlyScrapIncome(upgrades) : upgrades,
+      supplies,
       powers: debug.powers,
       godMode: debug.godMode,
     });
@@ -153,6 +164,10 @@ export class RunScene extends Phaser.Scene {
     this.draftCards = new DraftCards(this, this.run.squad.onFoot);
     const { ONE, TWO, THREE } = Phaser.Input.Keyboard.KeyCodes;
     this.cardKeys = [ONE, TWO, THREE].map((code) => this.input.keyboard!.addKey(code));
+
+    if (this.hasSupplies) playSound('purchase');
+    // Only when another tab was quicker to spend it.
+    else if (priceOfSupplies(this.wanted) > 0) toast(this, 'Not enough scrap: nothing was bought', 'ui_scrap');
 
     onBack(this, () => this.pauseRun());
     this.game.events.on(LAYOUT_CHANGED_EVENT, this.hud.applyLayout, this.hud);
@@ -249,6 +264,7 @@ export class RunScene extends Phaser.Scene {
       next: nextStage === null ? null : () => goTo(this, SCENES.run, { ...setup, stage: nextStage } satisfies RunSetup),
       garage: () => goTo(this, SCENES.garage),
       upgrades: () => goTo(this, SCENES.upgrades),
+      store: sellsFor(getSave().data, mode.id) && !result.won ? () => goTo(this, SCENES.store, { ...setup, car } satisfies RunSetup) : null,
     };
     new Summary(this).show({ result, mode, car, outcome, save: getSave().data }, actions);
     this.input.keyboard?.once('keydown-ENTER', actions.next ?? actions.again);
@@ -272,7 +288,8 @@ export class RunScene extends Phaser.Scene {
 
   private confirmEnd(title: string, yes: string, leave: () => void): void {
     const { scrap } = this.run;
-    const words = scrap > 0 ? `You keep the ${scrap} scrap you have earned.` : 'You have not earned any scrap yet.';
+    const earned = scrap > 0 ? `You keep the ${scrap} scrap you have earned.` : 'You have not earned any scrap yet.';
+    const words = this.hasSupplies ? `${earned} What you bought in the store was for this run only.` : earned;
     const onYes = (): void => {
       this.bank.quit();
       leave();

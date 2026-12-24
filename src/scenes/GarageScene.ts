@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { getSave } from '../save/session';
-import { canBuyAny, carLevels, nextStage, stageThatOpens, unlockedIn } from '../save/progress';
+import { canBuyAny, carLevels, nextStage, sellsFor, stageThatOpens, unlockedIn } from '../save/progress';
 import { ALL_CAR_IDS, type CarId } from '../sim/content/cars';
 import { getStage } from '../sim/modes/campaign';
 import type { ModeId } from '../sim/modes/types';
@@ -30,7 +30,7 @@ const MODES: readonly { readonly id: ModeId; readonly name: string; readonly ico
 const GAP = 14;
 const TAB = { width: 219, height: 88 } as const;
 const DRIVE = { width: 684, height: 138 } as const;
-const LINKS = { width: 335, height: 92 } as const;
+const LINKS = { span: 684, height: 92 } as const;
 /** Between the buttons at the top, or larger and below them where there is room. */
 const LOGO = { height: 208, top: 14, tallHeight: 296, tallTop: 96 } as const;
 const TALL = 1450;
@@ -45,6 +45,8 @@ export class GarageScene extends Phaser.Scene {
   private tabs: readonly Button[] = [];
   private locks: readonly Sprite[] = [];
   private upgradeHint!: Sprite;
+  /** Null until the campaign has opened it. */
+  private store: Button | null = null;
   /** The car on show, which may still be locked. */
   private car: CarId = 'rustbucket';
 
@@ -95,11 +97,14 @@ export class GarageScene extends Phaser.Scene {
       return lock;
     });
     this.drive = new Button(this, LOGICAL_WIDTH / 2, driveY, { ...DRIVE, kind: 'teal', label: 'Drive', size: 58, sub: ' ', icon: 'ui_play', iconScale: 1.05, onPress: () => this.start() }).setDepth(DEPTH.hud);
-    const link = (side: -1 | 1, label: string, icon: MenuFrame, key: string): Button =>
-      new Button(this, LOGICAL_WIDTH / 2 + (side * (LINKS.width + GAP)) / 2, linksY, { ...LINKS, label, icon, onPress: () => goTo(this, key) }).setDepth(DEPTH.hud);
-    link(-1, 'Stages', 'ui_map', SCENES.map);
-    const upgrades = link(1, 'Upgrades', 'ui_wrench', SCENES.upgrades);
-    this.upgradeHint = addArt(this, 'ui_gain', 0).setScale(ART_SCALE * 0.6).setPosition(LINKS.width / 2 - 26, -LINKS.height / 2 + 12);
+    const links = unlockedIn(save).store ? 3 : 2;
+    const width = (LINKS.span - (links - 1) * GAP) / links;
+    const link = (place: number, label: string, icon: MenuFrame, onPress: () => void): Button =>
+      new Button(this, (LOGICAL_WIDTH - LINKS.span + width) / 2 + place * (width + GAP), linksY, { width, height: LINKS.height, label, icon, ...(links > 2 ? { size: 28, iconScale: 0.7 } : {}), onPress }).setDepth(DEPTH.hud);
+    link(0, 'Stages', 'ui_map', () => goTo(this, SCENES.map));
+    const upgrades = link(1, 'Upgrades', 'ui_wrench', () => goTo(this, SCENES.upgrades));
+    this.store = links > 2 ? link(2, 'Store', 'ui_store', () => this.shop()) : null;
+    this.upgradeHint = addArt(this, 'ui_gain', 0).setScale(ART_SCALE * 0.6).setPosition(width / 2 - 26, -LINKS.height / 2 + 12);
     upgrades.add(this.upgradeHint);
     this.tweens.add({ targets: this.upgradeHint, y: '-=7', duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
@@ -158,6 +163,7 @@ export class GarageScene extends Phaser.Scene {
       this.tabs[i]!.setKind(id === save.mode ? 'teal' : open ? 'slate' : 'off');
       this.locks[i]!.setVisible(!open);
     });
+    this.store?.setKind(this.isOpen && sellsFor(save, save.mode) ? 'slate' : 'off');
     if (this.isOpen) this.drive.setKind('teal').setIconFrame('ui_play').setWords('Drive', this.goal());
     else this.drive.setKind('off').setIconFrame('ui_lock').setWords('Locked', `Beat stage ${stageThatOpens('car', this.car)} to win this car`);
   }
@@ -173,13 +179,23 @@ export class GarageScene extends Phaser.Scene {
   }
 
   private start(): void {
+    this.leaveFor(SCENES.run);
+  }
+
+  private shop(): void {
+    if (getSave().data.mode === 'sprint') toast(this, 'A sprint is all skill: nothing to buy', 'ui_store');
+    else this.leaveFor(SCENES.store);
+  }
+
+  /** With the run that is set up here. */
+  private leaveFor(key: string): void {
     const { mode } = getSave().data;
     if (!this.isOpen) {
       toast(this, `Beat stage ${stageThatOpens('car', this.car)} to win this car`, 'ui_lock');
       return;
     }
     const setup: RunSetup = mode === 'campaign' ? { mode, stage: nextStage(getSave().data), car: this.car } : { mode, car: this.car };
-    goTo(this, SCENES.run, setup);
+    goTo(this, key, setup);
   }
 
   private settings(): void {

@@ -33,6 +33,8 @@ interface Face {
   readonly effect: string;
   /** Levels before and after taking the card; null for boosts, which have none. */
   readonly levels: readonly [from: number, to: number] | null;
+  /** Ordered in the store. */
+  readonly ordered: boolean;
   /** What level 3 will bring, until it is what the card itself says. */
   readonly twist: string | null;
 }
@@ -41,7 +43,7 @@ function faceOf(card: Card, hasSquad: boolean): Face {
   if (card.kind === 'boost') {
     const boost = card.id === 'recruits' && !hasSquad ? CELLS_BOOST : BOOSTS[card.id];
     const { displayName, effect } = boost;
-    return { icon: `boost_${card.id}`, name: displayName, kind: KIND_LABEL.boost, effect, levels: null, twist: null };
+    return { icon: `boost_${card.id}`, name: displayName, kind: KIND_LABEL.boost, effect, levels: null, ordered: false, twist: null };
   }
   const power = POWERS[card.id];
   return {
@@ -50,6 +52,7 @@ function faceOf(card: Card, hasSquad: boolean): Face {
     kind: KIND_LABEL[power.kind],
     effect: power.effect[card.toLevel - 1]!,
     levels: [card.fromLevel, card.toLevel],
+    ordered: card.ordered,
     twist: card.toLevel < MAX_POWER_LEVEL ? power.effect[MAX_POWER_LEVEL - 1]! : null,
   };
 }
@@ -141,14 +144,19 @@ export class DraftCards {
     const { width, height } = CARD;
     const top = -height / 2;
     const plate = scene.add.container(LOGICAL_WIDTH / 2, y).setDepth(DEPTH.overlay + 1);
+    const kind = addText(scene, TEXT_X, top + 42, face.kind, 22, { originX: 0, color: '#b3a5f0' });
     plate.add([
       addPlate(scene, 'panel_purple', 0, 0, width, height),
       addPlate(scene, 'well', ICON_X, -22, 124, 124),
       addArt(scene, face.icon, 0).setPosition(ICON_X, -22).setScale(ART_SCALE * 1.45),
-      addText(scene, TEXT_X, top + 42, face.kind, 22, { originX: 0, color: '#b3a5f0' }),
+      kind,
       addText(scene, TEXT_X, top + 80, face.name, 42, { originX: 0, fit: TEXT_WIDTH }),
       addText(scene, TEXT_X, top + 108, face.effect, 28, { originX: 0, originY: 0, wrap: TEXT_WIDTH, color: INKS.white }),
     ]);
+    if (face.ordered) {
+      const left = TEXT_X + kind.displayWidth + 34;
+      plate.add([addArt(scene, 'supply_order', 0).setPosition(left, top + 40).setScale(ART_SCALE * 0.56), addText(scene, left + 26, top + 42, 'Your order', 22, { originX: 0, color: INKS.white })]);
+    }
     if (face.levels !== null) {
       const [from, to] = face.levels;
       plate.add(new Pips(scene, ICON_X - 41, 66, MAX_POWER_LEVEL, COLORS.power, 36, 20).set(from, to - from));

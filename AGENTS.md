@@ -2,15 +2,15 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-24. v0.1.1: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answers what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something). Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-24. v0.1.2: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answered what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something), v0.1.2 adds a store that sells help for one run. Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
 ## The game
 
-A portrait browser game for phones. You steer one armored car whose squad runs alongside it, choose between pairs of gates that change the squad, fight counted packs and vehicles, and shoot crates open for powers. Ten campaign stages unlock cars, powers, endless and a one-minute sprint; scrap buys upgrades. Vite, TypeScript, Phaser 4.3.0 (pinned), Vitest.
+A portrait browser game for phones. You steer one armored car whose squad runs alongside it, choose between pairs of gates that change the squad, fight counted packs and vehicles, and shoot crates open for powers. Ten campaign stages unlock cars, powers, endless and a one-minute sprint; scrap buys upgrades and, after stage 5, help for a single run. Vite, TypeScript, Phaser 4.3.0 (pinned), Vitest.
 
 ## Screens
 
-`Boot` → `Garage` (home) ↔ `Map`, `Upgrades` → `Run`; keys in [`scenes/keys.ts`](src/scenes/keys.ts). A first launch goes from `Boot` straight into stage 1. Draft, pause, unlock reveals and summary are panels inside `Run`.
+`Boot` → `Garage` (home) ↔ `Map`, `Upgrades`, `Store` → `Run`; keys in [`scenes/keys.ts`](src/scenes/keys.ts). A first launch goes from `Boot` straight into stage 1. Draft, pause, unlock reveals and summary are panels inside `Run`.
 
 - **Change screens** with `goTo(scene, key, data)` and call `behindDoors(this)` first in `preload` ([`curtain.ts`](src/view/ui/curtain.ts)). Taps are ignored while the doors close, so double taps are harmless.
 - **Kit:** everything on a screen is built from [`src/view/ui/`](src/view/ui/): `Button`, `addIconButton`, `addPlate`, `addText`, `Meter`, `Pips`, `Toggle`, `Slider`, `Modal`, `ask`, `toast`. Plates are nine-slice drawings from [`art/ui.mjs`](art/ui.mjs). Teal is the way on, slate the rest, red can't be undone, purple is powers.
@@ -24,6 +24,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 
 - [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run; `carsToSell` lists the other cars whose parts `Upgrades` offers to sell), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
 - Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
+- **The store** ([`StoreScene`](src/scenes/StoreScene.ts)) pays for nothing itself: it hands `RunSetup.supplies` to `Run`, which buys all of it or nothing with `sellSupplies` in `create`, so scrap is only gone once the run is there. `RunScene.setup` never holds supplies: starting again is always without. The last basket is kept for as long as the page is open.
 - **Two tabs** share one save: `update` always changes what is stored at that moment, so write changes as functions of the save they are given, never from an older copy.
 - Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.
 - **Settings** are asked for at the moment they matter (`getSettings().shake`). Whatever must react at once uses `onSettingsChange`. The smoke test fights an elite with everything on and everything off.
@@ -35,6 +36,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **Campaign:** [`campaign.ts`](src/sim/modes/campaign.ts) has the stage table (name, look, what is new, elites, three difficulty knobs, `unlocks`). `unlockedBefore(stage)` says what a player has by then; the save stores only how many stages are beaten.
 - **Road time:** `ctx.roadMs` is the clock without boss fights. Everything planned (beats, curves, elites) follows it, so the road waits while a boss is there.
 - **Upgrades:** [`upgrades.ts`](src/sim/content/upgrades.ts) has levels, prices, effects and their words. A run gets `RunOptions.upgrades`; `run.reroll()` swaps the cards on offer. [`typical.ts`](src/sim/modes/typical.ts) says what a normal player owns at each stage, for bots and links. `RunResult` has win, stage, time, metres, squad peak, `reached` (0 to 1), `bossLeft`, `scrap` and `stats` (damage by source, `killsByKind`).
+- **Supplies:** [`supplies.ts`](src/sim/content/supplies.ts) has what the store sells, prices, effects and words; a run gets `RunOptions.supplies`. `fitSupplies` drops whatever would do nothing for this car, before anyone pays. Soldiers from a head start are left out when the director compares the squad with its plan (`Run.paidFor`), or leaner gates would take them back within a minute. Nothing on sale may ever earn back its price: check with `npm run balance -- 7 store` after changing scrap, prices or effects.
 - **World units:** x is logical px at the car, `z` is distance ahead of it. The road is the same length on every device; [`Projection`](src/view/run/Projection.ts) stretches it to the screen.
 - **Which gate:** the half the middle of the car is in (`gateSideAt`). The number on a gate is exactly what you get, car and power bonuses included (`Gates.valueOf`).
 - **Charging** has no cap: `pointCost` says what the next point takes, more with each one. The director makes the two sides close and puts the better one, as the squad is at that moment, on `best`.
@@ -90,9 +92,9 @@ Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/for
 |---|---|
 | `npm run dev` / `npm run build` / `npm run preview` | Dev server / type check and production build / serve `dist/` |
 | `npm test` | Vitest, no browser |
-| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off, offline, a new version, the back button, a failed download. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
+| `npm run smoke` | Plays the built game in headless Chromium with real taps (about a minute): first launch to an upgrade and stage 2, a sprint, the store, the end of the campaign and endless with a bot steering by touch, a boss, no storage, an old save, sound, all settings on and off, offline, a new version, the back button, a failed download. Build first; needs a globally installed Playwright (`NODE_PATH`); not in CI |
 | `npm run career` | Bots play whole campaigns through the real screens, by touch: upgrades, new cars, sprints, endless; checks every save, unlock and best (about 7 minutes; `-- 2 1.3` is two players of skill 1.3). Needs a build and Playwright like the smoke test |
-| `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `people`, `pick`, `pacing` prints only sections with that word in the title. `choices`, `dodger:` and `thinking` show what becomes of gates, crates and packs, and who does the damage |
+| `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `store`, `people`, `pick`, `pacing` prints only sections with that word in the title. `choices`, `dodger:` and `thinking` show what becomes of gates, crates and packs, and who does the damage |
 | `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
 | `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
 

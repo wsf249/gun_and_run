@@ -152,15 +152,16 @@ export class MapScene extends Phaser.Scene {
     const left = -PANEL.width / 2 + 46;
     const best = save.bests.stageMs[number];
     const status = done ? (best === undefined ? 'Cleared' : `Best ${clockText(best)}`) : open ? 'Next up' : 'Locked';
+    const crowded = unlocks.length > 2;
     const panel = this.add.container(LOGICAL_WIDTH / 2, height - safe.bottom - 12 - PANEL.height / 2, [addPlate(this, 'panel', 0, 0, PANEL.width, PANEL.height)]).setDepth(DEPTH.hud);
     panel.add([
       addText(this, left, -118, `Stage ${number}`, 27, { originX: 0, color: INKS.teal }),
       addText(this, -left, -118, status, 27, { originX: 1, color: done ? INKS.teal : INKS.soft }),
       addText(this, left, -72, name, 46, { originX: 0, fit: 600 }),
       addText(this, left, -28, flavour, 25, { originX: 0, color: INKS.soft, fit: 600 }),
-      addText(this, left, 22, done ? 'Won here' : 'Win it to get', 24, { originX: 0, color: done ? INKS.soft : INKS.gain }),
+      addText(this, left, crowded ? 12 : 22, done ? 'Won here' : 'Win it to get', 24, { originX: 0, color: done ? INKS.soft : INKS.gain }),
     ]);
-    unlocks.forEach((unlock, i) => this.addPrize(panel, unlock, left + 28, 66 + i * 54));
+    unlocks.forEach((unlock, i) => this.addPrize(panel, unlock, left + 28, crowded ? 48 + i * 41 : 66 + i * 54));
     panel.add(new Button(this, 176, 78, { width: 282, height: 122, kind: open ? 'teal' : 'off', label: open ? (done ? 'Replay' : 'Drive') : 'Locked', size: 44, icon: open ? 'ui_play' : 'ui_lock', onPress: () => this.start() }));
     return panel;
   }

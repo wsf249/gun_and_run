@@ -35,6 +35,8 @@ export interface SummaryActions {
   readonly next: (() => void) | null;
   readonly garage: () => void;
   readonly upgrades: () => void;
+  /** Set where the store has something for another try. */
+  readonly store: (() => void) | null;
 }
 
 const WIDTH = 684;
@@ -201,18 +203,19 @@ export class Summary {
     const { unlocks } = getStage(stage);
     const y = top + HEIGHTS.next / 2;
     this.box.add(addPlate(scene, 'panel', 0, y, WIDTH, HEIGHTS.next));
+    const step = unlocks.length > 2 ? 60 : 76;
     unlocks.forEach((unlock, i) => {
-      const x = LEFT + 74 + i * 76;
+      const x = LEFT + step - 2 + i * step;
       const icon = iconFor(unlock);
-      this.box.add(icon === null && unlock.kind === 'car' ? new CarPicture(scene, x, y - 2, unlock.id, 0.56) : addArt(scene, icon ?? 'ui_star', 0).setScale(ART_SCALE * 0.9).setPosition(x, y - 2));
+      this.box.add(icon === null && unlock.kind === 'car' ? new CarPicture(scene, x, y - 2, unlock.id, 0.56) : addArt(scene, icon ?? 'ui_star', 0).setScale((ART_SCALE * 0.9 * step) / 76).setPosition(x, y - 2));
     });
-    const left = LEFT + 44 + unlocks.length * 76 + 18;
+    const left = LEFT + (step === 76 ? 62 : 48) + unlocks.length * step;
     const width = -LEFT - 44 - left;
     const { closest } = save.bests;
-    const names = unlocks.map((unlock) => wordsFor(unlock).name).join(' and ');
+    const names = unlocks.map((unlock) => wordsFor(unlock).name).join(', ').replace(/, ([^,]*)$/, ' and $1');
     const meter = new Meter(scene, left, y + 34, width, 24, COLORS.player).set(0);
     this.box.add([
-      addText(scene, left, y - 36, `Next: beat stage ${stage} for`, 23, { originX: 0, color: INKS.soft, fit: width - 170 }),
+      addText(scene, left, y - 36, `Next: beat stage ${stage} for`, 23, { originX: 0, color: INKS.soft, fit: width - 160 }),
       addText(scene, left, y - 4, names, 30, { originX: 0, fit: width }),
       addText(scene, left + width, y - 36, closest > 0 ? `Best try ${Math.floor(closest * 100)}%` : '', 23, { originX: 1, color: INKS.teal }),
       meter,
@@ -236,11 +239,12 @@ export class Summary {
     this.button(0, top + HEIGHTS.main / 2, { width: WIDTH, height: HEIGHTS.main, kind: 'teal', label, size: 50, icon: next !== null ? 'ui_play' : 'ui_restart', iconScale: 1, onPress: next ?? again });
   }
 
-  private links(info: SummaryInfo, { again, next, garage, upgrades }: SummaryActions, top: number): void {
+  private links(info: SummaryInfo, { again, next, garage, upgrades, store }: SummaryActions, top: number): void {
     const links: readonly (readonly [string, MenuFrame, () => void])[] = [
       ...(next === null ? [] : [['Replay', 'ui_restart', again] as const]),
       ['Garage', 'ui_home', garage],
       ['Upgrades', 'ui_wrench', upgrades],
+      ...(store === null ? [] : [['Store', 'ui_store', store] as const]),
     ];
     const width = (WIDTH - (links.length - 1) * 12) / links.length;
     links.forEach(([label, icon, onPress], i) => {
