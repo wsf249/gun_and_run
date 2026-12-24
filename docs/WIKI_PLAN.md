@@ -1,6 +1,6 @@
 # In-repo wiki plan
 
-**Status:** phases 0 to 3 are being built, one after the other. Written 2026-12-24 against v0.1.2, which has since been merged into `main`.
+**Status:** phases 1 and 2 are done; phase 3 is next. Written 2026-12-24 against v0.1.2, which has since been merged into `main`.
 
 **Decided by the owner on 2026-12-24:** the wiki is a reference and summary for the owner to review. Nothing goes to wiki.gg until the game is in production, so phase 4 waits and no export code is written before then. Page records keep the planned field names so that it stays possible.
 
@@ -39,8 +39,8 @@ Everything is typed TypeScript in `src/sim/`, free of Phaser and the browser (a 
 | Powers | `content/powers.ts` | `POWER_TIERS` has numbers, `POWERS` has names and one line per level |
 | Gates | `run/gateMath.ts`, `GATE` in `content/combat.ts`, `gates` in each mode | No table of gate types: values are computed during a run |
 | Crates | `CRATE` in `content/combat.ts`, `crateHealth` in each mode, `BOOSTS` in `content/powers.ts` | |
-| Enemies, hazards, bosses | `content/enemies.ts`, `PACK` and `RAMMER` in `content/combat.ts` | Only bosses have display names |
-| Upgrades | `content/upgrades.ts` | Track names are private to `UpgradesScene.ts` |
+| Enemies, hazards, bosses | `content/enemies.ts`, `PACK` and `RAMMER` in `content/combat.ts` | Names in `ENEMY_NAMES` |
+| Upgrades | `content/upgrades.ts` | |
 | Store | `content/supplies.ts` | |
 | Scrap | `content/scrap.ts` | |
 | Stages, unlocks, modes | `modes/campaign.ts`, `sprint.ts`, `endless.ts` | |
@@ -62,7 +62,7 @@ Rows marked `Later` in `docs/V0_1_PLAN.md` never appear. The wiki describes what
 
 ### Small changes to game code first
 
-The generator must not hold second copies of game facts, so a few have to move:
+*Done in phases 1 and 2.* The generator must not hold second copies of game facts, so a few had to move:
 
 - **Upgrade track names:** from `UpgradesScene.ts` to `content/upgrades.ts`. The scene imports them.
 - **Enemy names:** add `ENEMY_NAMES` to `content/enemies.ts`, typed as a `Record` over the pack, vehicle and hazard ids. A new enemy without a name then fails the type check.
@@ -146,7 +146,7 @@ Without the ruleset, a stale page turns CI red but can still land. The deploy st
 
 ### `STATS.md`
 
-It repeats by hand most of the numbers the wiki will generate. Once the data pages exist, cut those tables and link to the wiki. Keep what can't be generated: targets, bot measurements, assumptions, and what to change first. Otherwise every balance change still needs a hand edit.
+Its number tables left in phase 2; it links to the wiki instead. It keeps what can't be generated: targets, formulas, bot measurements, assumptions, and what to change first.
 
 ## 2. Prose pages
 
@@ -187,8 +187,6 @@ The weak point is layer 2: an agent can wave a change through. That is why a rea
 `AGENTS.md` is the only agent instruction file here, so no `CLAUDE.md` is needed. Add under Conventions:
 
 > **Wiki:** `docs/wiki/` describes the game as players see it. After changing a number, run `npm run wiki` and commit the result. After changing a rule, update its page in the same commit; the pages and the files they watch are in `docs/wiki/reviewed.json`. Never type a number into prose, use a fact. Never edit between `wiki:begin` and `wiki:end`. Don't write the game's name in a page. Only mark a page approved when the owner has said so.
-
-Also update the existing lines that send number changes to `STATS.md`.
 
 ### How the owner reviews
 
@@ -298,8 +296,8 @@ I haven't seen the other repo, so what is shared is a contract, not code that as
 | Phase | Build | Done when |
 | --- | --- | --- |
 | 0. Ground | Merge v0.1. Tests in the deploy workflow. Ruleset on `main` | A failing test can neither merge nor deploy |
-| 1. One slice | Core, markers, facts, check. Pages for **cars and powers**, and the index. The `AGENTS.md` rule | Changing a car's health fails CI until `npm run wiki` is run, and the owner likes the pages on a phone |
-| 2. All data | Gates, crates, enemies, bosses, stages, modes, upgrades, store, scrap. Trim `STATS.md` | No number is typed in two places |
+| 1. One slice (*done*) | Core, markers, facts, check. Pages for **cars and powers**, and the index. The `AGENTS.md` rule | Changing a car's health fails CI until `npm run wiki` is run, and the owner likes the pages on a phone |
+| 2. All data (*done*) | Gates, crates, enemies, bosses, stages, modes, upgrades, store, scrap. Trim `STATS.md` | No number is typed in two places |
 | 3. Prose | The seven pages, approval marks, images from `npm run art`. Watched files start to fail the check | The owner has approved every prose page |
 | 4. Launch (**waits for production**) | Templates, exporter, rehearsal, then the real wiki | A second push changes nothing |
 
@@ -315,7 +313,7 @@ I haven't seen the other repo, so what is shared is a contract, not code that as
 | 2 | Will you add the ruleset on `main`? | Yes | Without it, stale pages can land. Direct pushes to `main` would have to pass CI first |
 | 3 | Are spoilers fine? The repo is public, so the wiki is too | Yes, with the last boss on its own page | The code already shows everything |
 | 4 | Exact numbers for everything? | Yes, except the director's corrections | Players will work them out anyway |
-| 5 | May the number tables leave `STATS.md`? | Yes, in phase 2 | Two copies will drift |
+| 5 | May the number tables leave `STATS.md`? | *Done in phase 2* | Two copies would drift |
 | 6 | After launch, who owns the prose? | The wiki; the repo keeps owning numbers | Merging edits both ways costs more than it gives |
 | 7 | Is copying art to a freely licensed wiki fine? | Decide when wiki.gg confirms the license | It can't be taken back |
 | 8 | Final name? | Needed only for phase 4 | It fixes the wiki's address |
