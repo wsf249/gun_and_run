@@ -12,7 +12,8 @@
     "career": "node scripts/career.mjs",
     "balance": "node scripts/balance.mjs",
     "sound": "node scripts/sound.mjs",
-    "art": "node scripts/art.mjs"
+    "art": "node scripts/art.mjs",
+    "wiki": "node scripts/wiki.mjs"
   },
   "dependencies": {
     "phaser": "4.3.0"

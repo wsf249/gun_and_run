@@ -1,0 +1,2 @@
+# So that the wiki is the same bytes on every machine.
+docs/wiki/** text eol=lf
