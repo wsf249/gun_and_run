@@ -2,7 +2,7 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-24. v0.1.2: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answered what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something), v0.1.2 adds a store that sells help for one run. Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-24. v0.1.2: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answered what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something), v0.1.2 adds a store that sells help for one run. Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md), how the game plays right now in [`docs/wiki/`](docs/wiki/README.md).
 
 ## The game
 
@@ -65,7 +65,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 - **Cheap frames:** `setDepth` makes the engine sort everything, so give each depth its own pool; change frames with `showFrame`. In the sim, bullets ask `Combat.firstHit`, which relies on `sightTargets` once a step.
 - **Drawing:** [`RunView`](src/view/run/RunView.ts) reads state and plays events; [`Crowd`](src/view/run/Crowd.ts) draws both mobs. What a power keeps on the road is in [`PowerViews`](src/view/run/PowerViews.ts), its moments in [`PowerFlashes`](src/view/run/PowerFlashes.ts), which throttles anything that can happen many times a second. Shadows are separate sprites placed with `castShadow`. Numbers are a bitmap font made in [`digits.ts`](src/view/art/digits.ts).
 - **Real seconds:** `RunScene.update` measures frame time itself. Phaser's `delta` is capped for 120 frames after a start or resume, which would slow the game on slow phones.
-- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
+- **New power:** a row in `POWER_TIERS` and `POWERS`, then read `powers.tier(id)` where the number is used, or add an `ActivePower` class in [`run/powers/`](src/sim/run/powers/) and list it in [`PowerEffects`](src/sim/run/PowerEffects.ts). It also needs words for the wiki ([`powerWords.ts`](tools/wiki/game/powerWords.ts), and [`powerFields.ts`](tools/wiki/game/powerFields.ts) for a new kind of number), a `power_<id>` icon and a place in `STARTER_POWERS` or `UNLOCKED_POWERS`. Crates offer `RunOptions.unlocked` (all unless given).
 - **Balance:** `npm run balance` after any number change; bots are in [`tools/balance/`](tools/balance/). `sensible` is flawless and only compares cars and powers; everyone else has a reaction delay, a slower thumb, aim error and lapses ([`people.ts`](tools/balance/people.ts): `skill` 0 is a newcomer, 1 average, 2 an expert), and careers model someone who learns. They dodge when that saves more soldiers than it gives up, and leave a crate that costs too much; `dodger` does nothing but dodge. Every rate comes with its ±: 100 runs give ±10 points, 400 give ±5. Don't tune on less than the difference you are after. What the bots assume is in [`STATS.md`](STATS.md#what-the-bots-assume).
 
 ## Sound
@@ -97,6 +97,7 @@ Everything is made in code at the start, in a worker ([`forge.ts`](src/sound/for
 | `npm run balance` | Bots play all modes and print tables with error bars (about 30 s). `-- 5` plays five times as many and, from 3 on, adds the slow sections; `-- 8 career`, `cars`, `endless`, `store`, `people`, `pick`, `pacing` prints only sections with that word in the title. `choices`, `dodger:` and `thinking` show what becomes of gates, crates and packs, and who does the damage |
 | `npm run sound -- <folder>` | Measures every sound and the mix, and writes WAVs and a contact sheet there (about 15 s). Needs Playwright like the smoke test |
 | `npm run art` | Redraws `public/assets/art/` from `art/` after changing a drawing |
+| `npm run wiki` | Brings `docs/wiki/` up to date with the tables, after changing a number, a name or the version |
 
 CI runs tests and build on every push; `main` is deployed to GitHub Pages ([`GITHUB_PAGES.md`](GITHUB_PAGES.md)).
 
@@ -137,6 +138,7 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 | [`offline/`](offline/), [`src/offline.ts`](src/offline.ts) | Service worker, what fills it in, and the page's side of it |
 | [`art/`](art/), [`scripts/art.mjs`](scripts/art.mjs) | Drawings as code, and what packs them |
 | [`tools/balance/`](tools/balance/) | Bots and tables; also used by the soak tests and, through [`scripts/lib/`](scripts/lib/), to play the real game |
+| [`docs/wiki/`](docs/wiki/README.md), [`tools/wiki/`](tools/wiki/) | The wiki, cars and powers so far; what writes it: `core/` knows nothing about this game, `game/` reads the tables. What comes next is in [`docs/WIKI_PLAN.md`](docs/WIKI_PLAN.md) |
 
 ## Conventions
 
@@ -144,3 +146,4 @@ Read from the URL by [`debugParams.ts`](src/debug/debugParams.ts); invalid value
 - Positions come from `getLayout()`; keep everything inside `safe`; never store a height at module load.
 - After `acquire()` from a pool set every field you rely on.
 - Phaser classes have many fields already (`on`, `next`, `length`, `state`): name your own differently when extending `Container`.
+- **Wiki:** `docs/wiki/` describes the game as players see it. After changing a number, run `npm run wiki` and commit the result; `npm test` fails until then. After changing how a car or power works, update its words in `tools/wiki/game/` in the same commit. Never edit between `wiki:begin` and `wiki:end`; anything may be written outside. Never type a number into that text, use a fact (`<!-- fact:key --><!-- /fact -->`, keys in [`index.ts`](tools/wiki/game/index.ts)). Don't write the game's name in a page.

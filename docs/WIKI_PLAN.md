@@ -94,7 +94,7 @@ Rules for the game side:
 
 ### One file, two owners
 
-Generated text sits between markers that GitHub doesn't show. The generator rewrites only what is inside them, so tips can live on the same page as the numbers.
+Generated text sits between markers that GitHub doesn't show. The generator rewrites only what is inside them, so tips can live on the same page as the numbers. As built, the title is inside the block too, so a rename reaches it, and the links at the foot are a second small block; write between the two.
 
 ```markdown
 # Saw Blades
