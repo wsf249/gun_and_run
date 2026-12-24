@@ -11,6 +11,17 @@ export type TrackId = CarTrack | SharedTrack;
 export const CAR_TRACKS: readonly CarTrack[] = ['weapon', 'armor', 'speed', 'special'];
 export const SHARED_TRACKS: readonly SharedTrack[] = ['start_squad', 'squad_cap', 'rerolls', 'scrap_income'];
 
+export const TRACK_NAMES: Readonly<Record<TrackId, string>> = {
+  weapon: 'Weapon',
+  armor: 'Armor',
+  speed: 'Steering',
+  special: 'Special rule',
+  start_squad: 'Starting squad',
+  squad_cap: 'Squad limit',
+  rerolls: 'Rerolls',
+  scrap_income: 'Scrap finder',
+};
+
 export type Levels<T extends TrackId> = Readonly<Record<T, number>>;
 
 /** What one level adds. Weapon, armor, speed and scrap are shares, the rest plain counts. */

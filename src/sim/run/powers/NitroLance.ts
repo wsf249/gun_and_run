@@ -1,9 +1,9 @@
+import { NITRO_BURN } from '../../content/powers';
 import { CAR_HALF_LENGTH } from '../../geometry';
 import { ignite } from '../Targets';
 import { Cooldown, type ActivePower, type PowerWorld } from './ActivePower';
 
 const TICK_MS = 100;
-const IGNITE_MS = 1400;
 
 /** A burn straight ahead that follows the car as you steer. */
 export class NitroLance implements ActivePower {
@@ -47,7 +47,7 @@ export class NitroLance implements ActivePower {
       });
       if (!reached) continue;
       combat.hit(foe, (lance.dps * TICK_MS) / 1000, this.id);
-      if (powers.level(this.id) === 3) ignite(body.status, this.id, lance.dps * 0.2, IGNITE_MS, false);
+      if (powers.level(this.id) === 3) ignite(body.status, this.id, lance.dps * NITRO_BURN.share, NITRO_BURN.ms, false);
     }
   }
 }

@@ -30,7 +30,8 @@ export interface GatePair extends Body {
   taken: GateSide | null;
 }
 
-const BETTER_FACTOR: Readonly<Record<number, number>> = { 1.5: 2, 2: 3 };
+/** What a multiplier becomes when a level 3 jammer raises it. */
+export const BETTER_FACTOR: Readonly<Record<number, number>> = { 1.5: 2, 2: 3 };
 
 /** Damage to raise an add gate from what it says now by one more. */
 export function pointCost({ start, costPerPoint }: Pick<GatePanel, 'start' | 'costPerPoint'>, amount: number): number {

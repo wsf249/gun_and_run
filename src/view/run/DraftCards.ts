@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BOOSTS, CELLS_BOOST, MAX_POWER_LEVEL, POWERS, type PowerKind } from '../../sim/content/powers';
+import { BOOSTS, CELLS_BOOST, MAX_POWER_LEVEL, POWERS, POWER_KIND_NAMES, type PowerKind } from '../../sim/content/powers';
 import type { Card } from '../../sim/run/draft';
 import { COLORS, DEPTH } from '../art/palette';
 import { ART_SCALE, type MenuFrame } from '../art/sheets';
@@ -24,7 +24,7 @@ const STAGGER_MS = 55;
 /** A thumb still busy steering, or tapping twice, must not choose. */
 const DEAF_MS = 260;
 
-const KIND_LABEL: Record<PowerKind | 'boost', string> = { squad: 'Squad', gun: 'Car gun', gates: 'Gates', car: 'Car', boost: 'Bonus' };
+const KIND_LABEL: Record<PowerKind | 'boost', string> = { ...POWER_KIND_NAMES, boost: 'Bonus' };
 
 interface Face {
   readonly icon: MenuFrame;

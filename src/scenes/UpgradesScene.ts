@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { buy, carsToSell, levelOf, refund, refundAll, scrapIn, unlockedIn, upgradesOf, type Upgrade } from '../save/progress';
 import { getSave } from '../save/session';
 import { getCar, type CarId } from '../sim/content/cars';
-import { UPGRADE_LEVELS, carTrackWords, priceOf, sharedTrackWords, type TrackId } from '../sim/content/upgrades';
+import { TRACK_NAMES, UPGRADE_LEVELS, carTrackWords, priceOf, sharedTrackWords } from '../sim/content/upgrades';
 import { playSound } from '../sound';
 import { COLORS, DEPTH } from '../view/art/palette';
 import { ART_SCALE } from '../view/art/sheets';
@@ -30,17 +30,6 @@ const REFUND_HEIGHT = 88;
 const SELL_ROW = 116;
 const WORDS_X = -232;
 const WORDS_WIDTH = 306;
-
-const NAMES: Record<TrackId, string> = {
-  weapon: 'Weapon',
-  armor: 'Armor',
-  speed: 'Steering',
-  special: 'Special rule',
-  start_squad: 'Starting squad',
-  squad_cap: 'Squad limit',
-  rerolls: 'Rerolls',
-  scrap_income: 'Scrap finder',
-};
 
 /** One track: what it does now, what the next level brings, and what that costs. */
 class UpgradeRow extends Phaser.GameObjects.Container {
@@ -70,7 +59,7 @@ class UpgradeRow extends Phaser.GameObjects.Container {
     this.add([
       addPlate(scene, 'panel', 0, 0, ROW.width, ROW.height),
       addArt(scene, `upgrade_${track}`, 0).setScale(ART_SCALE * 1.05).setPosition(-284, -4),
-      addText(scene, WORDS_X, -50, NAMES[track], 32, { originX: 0, fit: WORDS_WIDTH }),
+      addText(scene, WORDS_X, -50, TRACK_NAMES[track], 32, { originX: 0, fit: WORDS_WIDTH }),
       this.now,
       this.coming,
       this.arrow,

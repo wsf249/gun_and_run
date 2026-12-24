@@ -143,6 +143,7 @@ export type PowerTier<P extends PowerId> = (typeof POWER_TIERS)[P][number];
 
 /** What a power helps, shown on its card. */
 export type PowerKind = 'squad' | 'gun' | 'gates' | 'car';
+export const POWER_KIND_NAMES: Readonly<Record<PowerKind, string>> = { squad: 'Squad', gun: 'Car gun', gates: 'Gates', car: 'Car' };
 
 export interface PowerInfo {
   readonly displayName: string;
@@ -230,6 +231,8 @@ export const MEDIC_DELAY_MS = 900;
 export const BLOCK_GRACE_MS = 350;
 export const MINE = { most: 10, armMs: 450, triggerGap: 14, chainReach: 230, chainDelayMs: 90, chainBonus: 1.3 } as const;
 export const FIRE_PATCHES = { most: 12, afterburnMs: 700, spreadGap: 150 } as const;
+/** At level 3 the Nitro Lance leaves what it hits burning, at this share of its own damage. */
+export const NITRO_BURN = { share: 0.2, ms: 1400 } as const;
 /** Vehicles are worth this many kills to the salvage crew. */
 export const SALVAGE = { killsPerVehicle: 12, shieldFadePerSecond: 1.5 } as const;
 
