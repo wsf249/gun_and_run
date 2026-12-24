@@ -1,6 +1,8 @@
 # In-repo wiki plan
 
-**Status:** plan only, nothing built. Written 2026-12-24 against v0.1.2 on `claude/gifted-curie-ynermn` (commit `2278976`), not `main`.
+**Status:** phases 0 to 3 are being built, one after the other. Written 2026-12-24 against v0.1.2, which has since been merged into `main`.
+
+**Decided by the owner on 2026-12-24:** the wiki is a reference and summary for the owner to review. Nothing goes to wiki.gg until the game is in production, so phase 4 waits and no export code is written before then. Page records keep the planned field names so that it stays possible.
 
 ## The short version
 
@@ -12,8 +14,8 @@
 
 Three things in the repo change how this has to be done:
 
-1. **The game this describes isn't on `main` yet.** `main` still holds the old game, with different tables. The wiki should start only after v0.1 is merged.
-2. **A failing test blocks nothing today.** `main` has no branch protection, and the deploy workflow builds without running tests. See [Where the check runs](#where-the-check-runs).
+1. **The game this describes wasn't on `main`** when this was written. It has been merged since.
+2. **A failing test blocks nothing today.** `main` has no branch protection, and the deploy workflow built without running tests (fixed in phase 0). See [Where the check runs](#where-the-check-runs).
 3. **The game has moved on from some of the words in the request.** The wiki should use the words players see:
 
 | Request | In the game | What the wiki covers |
@@ -138,7 +140,7 @@ The comparison ignores line endings, and a `.gitattributes` line keeps the pages
 | On the machine | `npm test` | Nothing: the wiki tests are part of it |
 | Every push and pull request | `ci.yml` runs `npm test` | Nothing |
 | Merging into `main` | Nothing is required | **Owner:** a ruleset on `main` that requires the CI job `check` |
-| Deploying the site | `github-pages.yml` builds without tests | Add `npm test` before the build |
+| Deploying the site | `github-pages.yml` runs `npm test` before the build (added in phase 0) | Nothing |
 
 Without the ruleset, a stale page turns CI red but can still land. The deploy step is a second lock: even then, the live game wouldn't update. No pre-commit hook: agents work in fresh clones where hooks aren't installed.
 
@@ -299,7 +301,7 @@ I haven't seen the other repo, so what is shared is a contract, not code that as
 | 1. One slice | Core, markers, facts, check. Pages for **cars and powers**, and the index. The `AGENTS.md` rule | Changing a car's health fails CI until `npm run wiki` is run, and the owner likes the pages on a phone |
 | 2. All data | Gates, crates, enemies, bosses, stages, modes, upgrades, store, scrap. Trim `STATS.md` | No number is typed in two places |
 | 3. Prose | The seven pages, approval marks, images from `npm run art`. Watched files start to fail the check | The owner has approved every prose page |
-| 4. Launch | Templates, exporter, rehearsal, then the real wiki | A second push changes nothing |
+| 4. Launch (**waits for production**) | Templates, exporter, rehearsal, then the real wiki | A second push changes nothing |
 
 **Build first:** phase 1 with cars and powers only. They have the cleanest tables and the most useful pages, and they test the hard parts: per-level tables, units, special rules and unlocks. Settle the look there before making the other pages. Copy to the sibling game after phase 1, before both have drifted apart.
 
@@ -309,7 +311,7 @@ I haven't seen the other repo, so what is shared is a contract, not code that as
 
 | # | Question | My pick | Why |
 | --- | --- | --- | --- |
-| 1 | When does v0.1 go to `main`? | Before phase 1 | Everything here reads its tables |
+| 1 | When does v0.1 go to `main`? | *Done 2026-12-24* | Everything here reads its tables |
 | 2 | Will you add the ruleset on `main`? | Yes | Without it, stale pages can land. Direct pushes to `main` would have to pass CI first |
 | 3 | Are spoilers fine? The repo is public, so the wiki is too | Yes, with the last boss on its own page | The code already shows everything |
 | 4 | Exact numbers for everything? | Yes, except the director's corrections | Players will work them out anyway |

@@ -29,6 +29,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      # Nothing goes live with a failing test, even if it got into main.
+      - run: npm test
       - name: Build
         run: npm run build -- --base "${{ steps.pages.outputs.base_path }}"
         env:
