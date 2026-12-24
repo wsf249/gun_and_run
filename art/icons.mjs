@@ -88,6 +88,7 @@ const ui = {
   play: solid('M-17 -25 L24 0 L-17 25 Z', WHITE, INKED, 'M-20 0 L30 0 L30 30 L-20 30 Z'),
   restart: path(round, 'none', 0, { stroke: INK, strokeWidth: 14, strokeLinecap: 'round' }) + path(round, 'none', 0, { stroke: WHITE[0], strokeWidth: 7.6, strokeLinecap: 'round' }) + solid('M8 -13 L25 -27 L28 -5 Z', WHITE, INKED),
   home: solid('M-19 -2 L-19 25 L19 25 L19 -2 Z', WHITE, INKED, 'M6 -6 L24 -6 L24 30 L6 30 Z') + solid('M0 -28 L29 0 L22 6 L0 -14 L-22 6 L-29 0 Z', TEAL, INKED, 'M0 -30 L34 -30 L34 10 L0 -14 Z') + rect(-6.5, 7, 13, 18, 1.5, SLATE[0], 2.6),
+  store: slab(-23, -4, 46, 31, 3, SLATE, INKED) + rect(-15, 4, 30, 16, 2, MAT.glass[0], 2.6) + line('M-9 16 L-3 9 M-2 16 L1 12', MAT.glass[2], 2.6) + solid('M-22 -26 L22 -26 L29 -4 Q29 5 21.8 5 Q14.5 5 14.5 -3 Q14.5 5 7.2 5 Q0 5 0 -3 Q0 5 -7.2 5 Q-14.5 5 -14.5 -3 Q-14.5 5 -21.8 5 Q-29 5 -29 -4 Z', WHITE, INKED, '', '', path('M-22 -28 L-11 -28 L-14.5 8 L-32 8 Z M0 -28 L11 -28 L14.5 8 L0 8 Z', TEAL[0], 0) + path('M-32 -1 L32 -1 L32 8 L-32 8 Z', INK, 0, { opacity: 0.18 }) + line('M-14.5 -3 L-11 -26 M0 -3 L0 -26 M14.5 -3 L11 -26', INK, 2.2)),
   back: solid('M8 -26 L-20 0 L8 26 L18 16 L1 0 L18 -16 Z', WHITE, INKED, 'M-22 0 L30 0 L30 30 L-22 30 Z'),
 };
 const upgrades = {
@@ -101,10 +102,20 @@ const upgrades = {
   special: boltShape(TEAL),
 };
 
+/** A power card, blank side up. */
+const card = (mark, turn = 0) => group(0, 0, slab(-19, -27, 38, 54, 5, PURPLE, INKED) + rect(-13.5, -21, 27, 42, 3, '#241c3d', 2.2) + mark, turn);
+/** What only the store sells; the rest of it goes by the icons of the upgrades that do the same. */
+const supplies = {
+  start_power: card(scaled(0, 0, 0.62, boltShape(WHITE, 4)), -9) + group(18, 17, oval(0, 0, 12, 12, TEAL[0], 2.8) + path('M-3.6 -6 L6.4 0 L-3.6 6 Z', WHITE[0], 0)),
+  order: slab(-26, -13, 46, 41, 4, PURPLE, INKED) + rect(-26, -13, 46, 11, 4, PURPLE[2], 0, { opacity: 0.6 }) + mirror(rect(6, -13, 7, 41, 0, SLATE[0], 2.4)) + rect(-26, -13, 46, 41, 4, 'none', INKED) + group(12, -10, slab(-14, -19, 28, 36, 3, WHITE, 2.8) + rect(-6, -23, 12, 8, 2, SLATE[0], 2.4) + path('M-7 0 L-2 6 L8 -7', 'none', 0, { stroke: TEAL[1], strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' }), 8),
+  leave_out: card(scaled(0, 0, 0.62, starShape(24, WHITE))) + path('M-25 21 L25 -21', 'none', 0, { stroke: INK, strokeWidth: 13, strokeLinecap: 'round' }) + path('M-25 21 L25 -21', 'none', 0, { stroke: STEEL[2], strokeWidth: 6.6, strokeLinecap: 'round' }),
+};
+
 const named = (prefix, set) => Object.fromEntries(Object.entries(set).map(([id, inner]) => [`${prefix}_${id}`, [76, 76, inner]]));
 export const icons = {
   ...named('power', powers),
   ...named('boost', boosts),
   ...named('ui', ui),
   ...named('upgrade', upgrades),
+  ...named('supply', supplies),
 };
