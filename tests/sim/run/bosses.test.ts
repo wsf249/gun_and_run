@@ -47,6 +47,22 @@ describe('every boss', () => {
     expect(run.bosses.list).toHaveLength(0);
   });
 
+  it('may fall to a plate that one of its own bullets breaks, with more of them in the air', () => {
+    const run = meet('fangs', 1e6, { squad: 0, powers: new Map([['plating', 3]]) });
+    until(run, () => run.bosses.fight?.phase === 'fighting');
+    run.enemyShots.clear();
+    for (const part of run.bosses.list) {
+      part.health = 1;
+      Object.assign(part, { x: run.car.x, z: 120 });
+    }
+    // The first two pass by, the third hits.
+    for (const x of [-300, 300, run.car.x, run.car.x]) run.enemyShots.fire(x, 20, 0, 400);
+    run.enemyShots.step(1000 / 60);
+    expect(run.bosses.fight!.phase).toBe('dying');
+    expect(run.enemyShots.list).toEqual([]);
+    play(run, 500, run.car.x);
+  });
+
   it.each(ALL_BOSS_IDS)('%s arrives, cannot be hurt on its way in, and holds the road back', (id) => {
     const run = meet(id);
     until(run, () => run.bosses.fight !== null, -200);

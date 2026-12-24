@@ -28,17 +28,24 @@ export class EnemyShots {
 
   step(dtMs: number): void {
     const dt = dtMs / 1000;
-    let kept = 0;
-    for (const shot of this.list) {
+    const { list } = this;
+    for (let i = 0; i < list.length; ) {
+      const shot = list[i]!;
       shot.prevX = shot.x;
       shot.prevZ = shot.z;
       shot.x += shot.vx * dt;
       shot.z -= shot.speed * dt;
       const gone = shot.z < -240 || Math.abs(shot.x) > ROAD_HALF_WIDTH + 60;
-      if (gone || this.hits(shot)) this.spare.push(shot);
-      else this.list[kept++] = shot;
+      const hits = !gone && this.world.formation.touches(shot.x, shot.z, ENEMY_SHOT.halfWidth, 0);
+      if (!gone && !hits) {
+        i += 1;
+        continue;
+      }
+      // First off the list: the hit may set off a plate that finishes the boss, which clears it.
+      list.splice(i, 1);
+      this.spare.push(shot);
+      if (hits) this.hit(shot);
     }
-    this.list.length = kept;
   }
 
   clear(): void {
@@ -46,10 +53,8 @@ export class EnemyShots {
     this.list.length = 0;
   }
 
-  private hits({ x, z }: EnemyShot): boolean {
+  private hit({ x, z }: EnemyShot): void {
     const { formation, soldiers } = this.world;
-    if (!formation.touches(x, z, ENEMY_SHOT.halfWidth, 0)) return false;
     soldiers.smash({ cause: 'shot', soldiers: ENEMY_SHOT.soldiers, carDamage: formation.alone ? ENEMY_SHOT.carDamage : 0, x, z });
-    return true;
   }
 }
