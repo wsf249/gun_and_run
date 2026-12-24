@@ -291,7 +291,7 @@ function hazards(): PageRecord {
       `**${ENEMY_NAMES.wreck}:** ${metres(wreck.halfWidth * 2)} wide. It hits the soldiers in its way, and the car if that is in the way too.`,
       `**${ENEMY_NAMES.mine}:** goes off when any part of the squad comes within ${metres(mine.halfWidth + MINE_TRIGGER)}. It always costs the full number of soldiers, and hurts the car only if the car is over it.`,
       `**${ENEMY_NAMES.barrier}:** a low wall across the road with one gap. It hits everyone outside the gap, up to the number below on each side. The bigger the squad, the more of it stands outside.`,
-      'Wrecks and mines can be shot. Walls can't: shots pass over them.',
+      'Wrecks and mines can be shot. For walls it is no use: shots pass over them.',
       'Destroying one repairs nothing and brings no scrap.',
       say`${link('bosses/plow')} pushes wrecks at you that are ${metres(PLOW.wreckHalfWidth * 2)} wide, and ${link('bosses/overlord')} drops mines.`,
     ],
