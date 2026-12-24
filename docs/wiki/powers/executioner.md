@@ -8,7 +8,7 @@
 | --- | --- |
 | Type | Car gun |
 | Level 3 | +110%. Finishes elites below 10% |
-| Unlock | Beat stage 7, Chainlink Pass |
+| Unlock | Beat [stage 7, Chainlink Pass](../stages/7.md) |
 
 - Counts for all damage, whoever does it, on vehicles, elites, the last boss, crates, barricades, wrecks and mines. Raiders take the usual damage.
 

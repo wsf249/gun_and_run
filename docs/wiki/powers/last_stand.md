@@ -9,7 +9,7 @@ Fallen soldiers explode.
 | Type | Squad |
 | Needs a squad | Yes, so not for the [Nomad](../cars/nomad.md) |
 | Level 3 | Huge blasts that also slow |
-| Unlock | Beat stage 1, Last Exit |
+| Unlock | Beat [stage 1, Last Exit](../stages/1.md) |
 
 - Soldiers who fall explode where they are hit. Those lost at a gate do not.
 - The more raiders of a pack a blast catches, the more damage it does: up to double, at 26.

@@ -8,7 +8,7 @@ A drone circles and shoots.
 | --- | --- |
 | Type | Car |
 | Level 3 | It also blocks a hit now and then |
-| Unlock | Beat stage 3, Boneyard Mile |
+| Unlock | Beat [stage 3, Boneyard Mile](../stages/3.md) |
 
 - The drone circles the squad and shoots the nearest enemy ahead, on either side.
 

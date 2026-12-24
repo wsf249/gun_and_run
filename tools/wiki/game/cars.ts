@@ -6,13 +6,12 @@ import {
   TRACK_NAMES,
   UPGRADE_LEVELS,
   carTrackWords,
-  priceOf,
   spentOn,
   type CarTrack,
 } from '../../../src/sim/content/upgrades';
 import { carFacts } from '../../../src/view/menu/carNumbers';
 import { link, say, type Field, type PageRecord, type Table, type Text } from '../core/page';
-import { count, metres, percent, plain, seconds } from './units';
+import { count, metres, percent, plain, seconds, speed, whole } from './units';
 import { UNLOCK_NOTE, unlockCell, unlockWords } from './unlocks';
 
 type FactName = 'damage_per_second' | 'damage_per_shot' | 'shots_per_second' | 'range' | 'critical_hits' | 'health' | 'steering' | 'special';
@@ -84,8 +83,8 @@ function carPage(id: CarId): PageRecord {
     summary: `${car.motto}.`,
     fields: [{ name: 'gun', label: 'Gun', value: car.weaponName }, ...factsOf(id), { name: 'unlock', label: 'Unlock', value: unlockWords(id) }],
     notes: [...gunNotes(car), ...ruleNotes(car)],
-    tables: CAR_TRACKS.map((track) => upgradeTable(id, track)),
-    closing: 'Selling a level pays back all it cost. In the sprint these upgrades do nothing.',
+    tables: upgradeTables(id),
+    closing: say`All ${UPGRADE_LEVELS} levels of all ${CAR_TRACKS.length} upgrades cost ${whole(CAR_TRACKS.reduce((sum, track) => sum + spentOn(track, UPGRADE_LEVELS), 0))} scrap. Prices are the same for every car: see ${link('upgrades')}.`,
     links: [link('cars/README', 'All cars'), link('README', 'Index')],
     categories: ['Cars'],
   };
@@ -126,7 +125,7 @@ function specialNotes({ rule, raiderDamage }: CarDefinition): Text[] {
       return [
         `Until it spins up, the gun fires at ${percent(rule.idleRate)} of its full rate. Spinning up takes ${seconds(rule.upMs)} in one lane.`,
         `Leaving the lane slows the gun down again, all the way in ${seconds(rule.downMs)}.`,
-        `The lane reaches ${metres(rule.lane)} to either side and follows the car at ${metres(rule.followSpeed)} a second, so drifting slowly is fine.`,
+        `The lane reaches ${metres(rule.lane)} to either side and follows the car at ${speed(rule.followSpeed)}, so drifting slowly is fine.`,
       ];
     case 'cells':
       return [
@@ -140,16 +139,21 @@ function specialNotes({ rule, raiderDamage }: CarDefinition): Text[] {
 }
 
 /** What to read off the car to see what a track has done; a special rule says it in words. */
+const HEADS = { weapon: 'Damage', armor: 'Health', speed: 'Steering' } as const;
 const SHOWN_BY: Readonly<Record<CarTrack, FactName>> = { weapon: 'damage_per_second', armor: 'health', speed: 'steering', special: 'special' };
 
-function upgradeTable(id: CarId, track: CarTrack): Table {
+/** The three that every car has side by side, then the car's own. */
+function upgradeTables(id: CarId): readonly Table[] {
+  const shared = CAR_TRACKS.filter((track): track is keyof typeof HEADS => track !== 'special');
   const levels = Array.from({ length: UPGRADE_LEVELS }, (_, i) => i + 1);
-  const shown = (at = NO_CAR_LEVELS): ReturnType<typeof factOf> => factOf(id, SHOWN_BY[track], at);
-  const gain = track === 'special' ? '' : `${carTrackWords(track, getCar(id), 1)} a level. `;
-  return {
-    heading: `Upgrade: ${TRACK_NAMES[track]}`,
-    intro: `${gain}All ${UPGRADE_LEVELS} levels cost ${spentOn(track, UPGRADE_LEVELS)} scrap.`,
-    head: ['Level', track === 'special' ? 'Effect' : shown().label, 'Scrap'],
-    rows: levels.map((level) => [String(level), shown({ ...NO_CAR_LEVELS, [track]: level }).value, String(priceOf(track, level - 1))]),
-  };
+  const at = (track: CarTrack, level: number): string => factOf(id, SHOWN_BY[track], { ...NO_CAR_LEVELS, [track]: level }).value;
+  return [
+    {
+      heading: 'Upgrades',
+      intro: `Each column is an upgrade of its own. A level of ${TRACK_NAMES.weapon} brings ${carTrackWords('weapon', getCar(id), 1)}; the table shows the car's.`,
+      head: ['Level', ...shared.map((track) => HEADS[track])],
+      rows: levels.map((level) => [String(level), ...shared.map((track) => at(track, level))]),
+    },
+    { heading: TRACK_NAMES.special, head: ['Level', 'Effect'], rows: levels.map((level) => [String(level), at('special', level)]) },
+  ];
 }

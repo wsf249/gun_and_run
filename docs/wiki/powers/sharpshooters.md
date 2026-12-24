@@ -9,7 +9,7 @@ A sniper shot per 10 soldiers.
 | Type | Squad |
 | Needs a squad | Yes, so not for the [Nomad](../cars/nomad.md) |
 | Level 3 | Sniper shots pierce |
-| Unlock | Beat stage 9, Storm Front |
+| Unlock | Beat [stage 9, Storm Front](../stages/9.md) |
 
 - There is one shot for every 10 soldiers, and one more for those left over. They aim at the enemy with the most health left.
 

@@ -9,10 +9,10 @@ There are 5 cars. Each has one gun and one special rule of its own.
 | Car | Special rule | Unlock |
 | --- | --- | --- |
 | [Rustbucket](rustbucket.md) | Green gates bring extra soldiers | Start |
-| [Skitter](skitter.md) | Close calls build up damage | Stage 2 |
-| [Mule](mule.md) | Big squad, runs over small packs | Stage 4 |
-| [Longhorn](longhorn.md) | Hold a lane to spin up the gun | Stage 6 |
-| [Nomad](nomad.md) | No squad: gates load the gun | Stage 8 |
+| [Skitter](skitter.md) | Close calls build up damage | [Stage 2](../stages/2.md) |
+| [Mule](mule.md) | Big squad, runs over small packs | [Stage 4](../stages/4.md) |
+| [Longhorn](longhorn.md) | Hold a lane to spin up the gun | [Stage 6](../stages/6.md) |
+| [Nomad](nomad.md) | No squad: gates load the gun | [Stage 8](../stages/8.md) |
 
 ## Compared
 

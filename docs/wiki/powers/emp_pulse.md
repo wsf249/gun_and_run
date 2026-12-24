@@ -8,7 +8,7 @@ Pulses slow every enemy.
 | --- | --- |
 | Type | Car |
 | Level 3 | Slowed vehicles are disarmed too |
-| Unlock | Beat stage 10, Kingbreaker |
+| Unlock | Beat [stage 10, Kingbreaker](../stages/10.md) |
 
 - A pulse damages and slows every enemy in sight.
 - It waits for a vehicle, an elite or raiders who are getting close.

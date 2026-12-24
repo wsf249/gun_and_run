@@ -9,7 +9,7 @@ Squad throws fire at packs.
 | Type | Squad |
 | Needs a squad | Yes, so not for the [Nomad](../cars/nomad.md) |
 | Level 3 | Two throws at once |
-| Unlock | Beat stage 3, Boneyard Mile |
+| Unlock | Beat [stage 3, Boneyard Mile](../stages/3.md) |
 
 - The squad throws a burning bottle at the nearest enemy.
 - Enemies keep burning for 0.7 s after they leave the fire.

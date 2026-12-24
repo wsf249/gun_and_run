@@ -8,7 +8,7 @@ Hitting enemies hurts them badly.
 | --- | --- |
 | Type | Car |
 | Level 3 | What you ram to death costs nothing |
-| Unlock | Beat stage 5, Falling Sky |
+| Unlock | Beat [stage 5, Falling Sky](../stages/5.md) |
 
 - Packs, vehicles and crates that run into you take this damage first, once per crash.
 - Elites, wrecks and mines are not affected.

@@ -8,7 +8,7 @@ Burns the road ahead now and then.
 | --- | --- |
 | Type | Car |
 | Level 3 | Ignites the whole lane |
-| Unlock | Beat stage 7, Chainlink Pass |
+| Unlock | Beat [stage 7, Chainlink Pass](../stages/7.md) |
 
 - A flame straight ahead that moves with the car as you steer.
 - It waits until there is something to burn within reach, about where the car is heading.

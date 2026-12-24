@@ -8,7 +8,7 @@ Car shots leave burning patches.
 | --- | --- |
 | Type | Car gun |
 | Level 3 | Fire spreads to nearby enemies |
-| Unlock | Beat stage 6, Ambush Ridge |
+| Unlock | Beat [stage 6, Ambush Ridge](../stages/6.md) |
 
 - A hit on an enemy by the car's gun sets the road on fire there. Then it takes a moment until the next one can.
 - Enemies keep burning for 0.7 s after they leave the fire.

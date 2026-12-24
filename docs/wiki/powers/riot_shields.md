@@ -9,7 +9,7 @@ Block 3 losses from each pack.
 | Type | Squad |
 | Needs a squad | Yes, so not for the [Nomad](../cars/nomad.md) |
 | Level 3 | Block 7 losses, and stop bullets |
-| Unlock | Beat stage 2, Rust Flats |
+| Unlock | Beat [stage 2, Rust Flats](../stages/2.md) |
 
 - In a fight, the first raiders of each pack fall without costing a soldier.
 

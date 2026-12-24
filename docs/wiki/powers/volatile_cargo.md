@@ -8,7 +8,7 @@ Kills often drop mines.
 | --- | --- |
 | Type | Car |
 | Level 3 | Mines set each other off |
-| Unlock | Beat stage 9, Storm Front |
+| Unlock | Beat [stage 9, Storm Front](../stages/9.md) |
 
 - Raiders, vehicles and elites that die ahead of the car can leave a mine. It is live after 0.45 s and goes off when something touches it.
 - At most 10 mines lie on the road.
