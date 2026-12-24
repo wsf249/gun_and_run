@@ -21,7 +21,7 @@ const SLACK_PER_BOSS_MS = 150_000;
 /** No bot has ever lived this long in endless. */
 const LONGEST_ENDLESS_MS = 30 * 60_000;
 
-export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 'slots' | 'squad' | 'upgrades' | 'startMs' | 'godMode'> {
+export interface PlayOptions extends Pick<RunOptions, 'powers' | 'unlocked' | 'slots' | 'squad' | 'upgrades' | 'startMs' | 'godMode' | 'supplies'> {
   readonly bot?: BotName | Person;
   readonly car?: CarId;
   readonly mode?: ModeConfig;
@@ -79,6 +79,7 @@ export function playRun(seed: number, options: PlayOptions = {}): PlayedRun {
 
   let steps = 0;
   for (; run.result === null && steps * SIM_STEP_MS < longestMs; steps++) {
+    while (run.cards !== null && run.canReroll && player.rerolls?.(run) === true) run.reroll();
     if (run.cards !== null) run.choose(player.pickCard(run));
     if (steps % DECIDE_EVERY_STEPS === 0) {
       const x = player.steer(run) + (aimError === 0 ? 0 : nerves.normal(0, aimError));

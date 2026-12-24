@@ -1,6 +1,7 @@
 import { CRATE, RAMMER } from '../../src/sim/content/combat';
 import { CAR_HALF_LENGTH, ROAD_HALF_WIDTH, SIGHT, clamp } from '../../src/sim/geometry';
 import { Rng } from '../../src/sim/rng';
+import type { PowerId } from '../../src/sim/content/powers';
 import { FLAWLESS, habitsOf, type Habits, type Limits, type Person } from './people';
 import { gunDps, leftOver, secondsAway, shareMet } from './raiders';
 import { bossSpot, dangersIn, safest, vehicleSpot } from './senses';
@@ -19,6 +20,8 @@ export interface Bot {
   /** Where to go now. Asked a few times a second. */
   steer(run: Run): number;
   pickCard(run: Run): number;
+  /** Whether it would rather see other cards. Nobody does unless they are after something. */
+  rerolls?(run: Run): boolean;
 }
 
 /**
@@ -313,12 +316,22 @@ function sensibleBot(rng: Rng, habits: Habits): Bot {
       const dangers = dangersIn(run).filter(({ id }) => sees(id));
       return dangers.length === 0 ? x : safest(run, x, dangers);
     }),
+    rerolls: (run) => habits.build !== null && wantedCard(run, habits.build) < 0,
     pickCard(run) {
       const cards = run.cards!;
+      const wanted = wantedCard(run, habits.build ?? []);
+      if (wanted >= 0) return wanted;
       const upgrade = cards.findIndex((c) => c.kind === 'power' && c.fromLevel > 0);
       return upgrade >= 0 && rng.chance(0.4) ? upgrade : rng.int(0, cards.length - 1);
     },
   };
+}
+
+/** The card that does most for a build, or -1. */
+function wantedCard(run: Run, build: readonly PowerId[]): number {
+  const cards = run.cards!;
+  const best = build.find((id) => cards.some((card) => card.id === id));
+  return best === undefined ? -1 : cards.findIndex((card) => card.id === best);
 }
 
 const BOTS: Record<BotName, (rng: Rng) => Bot> = {

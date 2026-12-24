@@ -1,10 +1,12 @@
-import { ALL_CAR_IDS, getCar, type CarId } from '../../src/sim/content/cars';
+import { ALL_CAR_IDS, getCar, hasSoldiers, type CarId } from '../../src/sim/content/cars';
 import { ALL_POWER_IDS, POWERS, type PowerId } from '../../src/sim/content/powers';
+import { ALL_SUPPLIES, NO_SUPPLIES, SUPPLY, powersFor, priceOfSupplies, withoutSupply, type Supplies, type SupplyId } from '../../src/sim/content/supplies';
 import type { RunUpgrades } from '../../src/sim/content/upgrades';
 import { STAGES, getStage, stageMode, unlockedBefore } from '../../src/sim/modes/campaign';
 import { ENDLESS } from '../../src/sim/modes/endless';
 import { SPRINT } from '../../src/sim/modes/sprint';
 import type { ModeConfig } from '../../src/sim/modes/types';
+import { Rng } from '../../src/sim/rng';
 import { TYPICAL_SCRAP, spendAsUsual, typicalPlayer } from '../../src/sim/modes/typical';
 import type { DamageSource } from '../../src/sim/run/events';
 import { ALL_BOTS, type BotName } from './bots';
@@ -347,6 +349,85 @@ function endlessRow(who: string, bot: Person, car: CarId, seeds: number, unlocke
   });
 }
 
+// The store.
+
+/** Every power from the one that wins most campaign runs to the one that wins fewest ("Powers as a pick"). */
+const BEST_FIRST: readonly PowerId[] = [
+  'executioner', 'plating', 'tesla_coil', 'side_guns', 'nitro_lance', 'drone_wingman', 'oil_fire', 'field_medic', 'mortar_crew', 'salvage_crew', 'emp_pulse', 'recruiter',
+  'war_drums', 'riot_shields', 'extra_barrel', 'molotovs', 'ricochet', 'gate_jammer', 'ram_plate', 'last_stand', 'sharpshooters', 'saw_blades', 'volatile_cargo',
+];
+/** How many powers somebody is after. */
+const BUILD_SIZE = 6;
+
+/** Everything at once, for someone who ranks powers like this. */
+const allSupplies = (ranked: readonly PowerId[]): Supplies => ({ start_power: ranked[0]!, order: ranked[1]!, leave_out: ranked.slice(-SUPPLY.leaveOut), rerolls: true, soldiers: true, plates: true });
+const only = (all: Supplies, wanted: SupplyId): Supplies => ALL_SUPPLIES.filter((id) => id !== wanted).reduce(withoutSupply, all);
+
+const STORE_WIDTHS = [-10, -13, 6, ...[6, 7, 8, 9, 10].map(() => 9), 12, 8, 14, 9];
+const storeHeader = (columnsOf: readonly string[], result: string): string => columns(STORE_WIDTHS, ['who', 'bought', 'price', ...columnsOf, result, 'scrap', 'more scrap', 'per 100']);
+
+interface Shopper {
+  readonly name: string;
+  readonly skill: number;
+  /** After the strongest powers there are, rather than a build of their own fancy. */
+  readonly expertBuild: boolean;
+}
+
+/** The same roads with and without each thing on sale, and with upgrades for the price of everything instead. */
+function storeRow({ name: who, skill, expertBuild }: Shopper, stages: readonly number[], roadAt: (stage: number) => PlayOptions, good: (run: PlayedRun) => number, seeds: number): Row {
+  const names = ['nothing', ...ALL_SUPPLIES, 'everything', 'upgrades'];
+  const digits = 0;
+  return row(
+    seeds,
+    (i) => stages.map((stage, r) => {
+      const seed = 40_000 + r * 1000 + i;
+      const road = roadAt(stage);
+      const pool = powersFor(road.unlocked!, hasSoldiers(getCar(road.car!)));
+      const ranked = expertBuild ? BEST_FIRST.filter((id) => pool.includes(id)) : new Rng(seed ^ 0x51ed27).shuffle(pool);
+      const bot: Person = { skill, build: ranked.slice(0, BUILD_SIZE) };
+      const all = allSupplies(ranked);
+      const price = priceOfSupplies(all);
+      const played = (options: Partial<PlayOptions>, paid: number): { good: number; scrap: number; price: number } => {
+        const run = playRun(seed, { ...road, bot, ...options });
+        return { good: good(run), scrap: run.result.scrap, price: paid };
+      };
+      return [
+        ...[NO_SUPPLIES, ...ALL_SUPPLIES.map((id) => only(all, id)), all].map((supplies) => played({ supplies }, priceOfSupplies(supplies))),
+        played({ upgrades: spendAsUsual(TYPICAL_SCRAP[stage - 1]! + price).upgrades }, price),
+      ];
+    }),
+    (all) =>
+      names.map((name, b) => {
+        const pairs = all.flatMap((ofRoads) => ofRoads.map((runs) => ({ plain: runs[0]!, bought: runs[b]! })));
+        const { price } = pairs[0]!.bought;
+        const more = pairs.map(({ plain, bought }) => bought.scrap - plain.scrap);
+        const gain = pairs.map(({ plain, bought }) => bought.good - plain.good);
+        return columns(STORE_WIDTHS, [
+          b === 0 ? who : '',
+          name,
+          String(price),
+          ...[6, 7, 8, 9, 10].map((_, r) => (r < stages.length ? mean(all.map((ofRoads) => ofRoads[r]![b]!.good)).toFixed(digits) : '')),
+          b === 0 ? mean(pairs.map(({ plain }) => plain.good)).toFixed(digits) : `${mean(gain) >= 0 ? '+' : ''}${meanPm(gain, digits)}`,
+          mean(pairs.map(({ bought }) => bought.scrap)).toFixed(0),
+          b === 0 ? '' : `${mean(more) >= 0 ? '+' : ''}${meanPm(more, 0)}`,
+          b === 0 ? '' : `${((mean(more) / price) * 100).toFixed(0)}`,
+        ]);
+      }).join('\n'),
+  );
+}
+
+const SHOPPERS: readonly Shopper[] = [
+  { name: 'weak', skill: 0.5, expertBuild: false },
+  { name: 'learner', skill: 0.8, expertBuild: false },
+  { name: 'average', skill: 1, expertBuild: false },
+  { name: 'expert', skill: 2, expertBuild: false },
+  { name: 'learner *', skill: 0.8, expertBuild: true },
+  { name: 'expert *', skill: 2, expertBuild: true },
+];
+const STORE_STAGES = [6, 7, 8, 9, 10];
+const wonShare = (run: PlayedRun): number => Number(run.result.won) * 100;
+const endlessMetres = (run: PlayedRun): number => run.result.distance;
+
 // Powers.
 
 /** Nothing but the power under test: crates only bring boosts. */
@@ -516,6 +597,18 @@ export function balanceSections(scale: number): Section[] {
         ...ALL_CAR_IDS.map((car) => endlessRow('average', AVERAGE, car, runs(16), ALL_POWER_IDS)),
         endlessRow('expert', { skill: 2 }, 'longhorn', runs(16), ALL_POWER_IDS, typicalPlayer(11).upgrades),
       ],
+    },
+    {
+      title: `Store, campaign: % of stages won with and without what it sells, by people after a build of their own (* the strongest powers there are), ${runs(6)} seeds a stage (scrap a run, and how much of each 100 paid comes back)`,
+      header: storeHeader(STORE_STAGES.map(String), 'points'),
+      rows: SHOPPERS.map((who) => storeRow(who, STORE_STAGES, (stage) => ({ mode: stageMode(stage), ...loadoutFor(stage) }), wonShare, runs(6))),
+      deep: true,
+    },
+    {
+      title: `Store, endless: metres with and without, as soon as it opens and with everything the campaign gives, ${runs(12)} seeds each`,
+      header: storeHeader(['early', 'late'], 'metres'),
+      rows: SHOPPERS.map((who) => storeRow(who, [6, 11], (stage) => ({ mode: ENDLESS, ...loadoutFor(stage) }), endlessMetres, runs(12))),
+      deep: true,
     },
     {
       title: `Powers, sprint, Rustbucket: what one alone at level 2 and 3 adds over ${runs(12)} seeds (score, lines, share of damage)`,
