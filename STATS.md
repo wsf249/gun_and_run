@@ -151,7 +151,7 @@ Start 8, packs × 1.2, blows × 1.15. An elite every 60 s of road: Plow 2000, Fa
 
 ## Scrap
 
-0.1 a raider, 3 a vehicle, 4 a crate, 15 a boss, 6 a minute, 3 a barricade line; winning stage n adds 40 + 12 × (n − 1). Losing or leaving keeps everything but the win.
+0.1 a raider, 3 a vehicle, 4 a crate, 15 a boss, 6 a minute, 3 a barricade line; winning stage n adds 40 + 12 × (n − 1). Losing or leaving keeps everything but the win. Endless pays 1.6 times all of it, as it has no win to pay for: about 55 a minute for the average player, like the campaign (55 to 62) and the sprint (67).
 
 ## Charge and score
 

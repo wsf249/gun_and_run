@@ -2,7 +2,7 @@
 
 Handoff notes for assistants and people. Keep them short and true; update them with the code.
 
-**Last updated:** 2026-12-23. v0.1.1: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answers what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something). Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
+**Last updated:** 2026-12-24. v0.1.1: complete from first launch to the end of the campaign, installable, works offline. The owner has played stages 1 and 2 and a sprint; v0.1.1 answers what they said (soldiers visibly shoot, raiders are harder to dodge, gates have no cap and are a real choice, crates cost something). Everything else is balanced with bots only. It has sound effects; the owner will pick music later. What is left is in [`TODO.md`](TODO.md), what was planned in [`docs/V0_1_PLAN.md`](docs/V0_1_PLAN.md), binding code rules in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), numbers in [`STATS.md`](STATS.md).
 
 ## The game
 
@@ -22,7 +22,7 @@ A portrait browser game for phones. You steer one armored car whose squad runs a
 
 ## The save
 
-- [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
+- [`src/save/`](src/save/): `SaveData` (schema, defaults, `readSave`, which repairs anything damaged), `progress` (pure changes: buy, refund, finish a run; `carToRefund` is the garage's hint for a car without upgrades), `SaveStore` (memory first, written on every change), `RunBank` (pays a run's scrap exactly once), `session` (`getSave()`, `getSettings()`).
 - Key `gun-and-run-save`, versioned. If the browser refuses storage the game plays on in memory. A save of the first game (`gun-and-run-meta-v1`) is swapped once for a scrap gift.
 - **Two tabs** share one save: `update` always changes what is stored at that moment, so write changes as functions of the save they are given, never from an older copy.
 - Written on menu changes, at the end of a run, on leaving one, and when the page is hidden or closed. Never per kill.

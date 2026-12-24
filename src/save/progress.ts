@@ -1,5 +1,5 @@
 import type { CarId } from '../sim/content/cars';
-import { CAR_TRACKS, NO_CAR_LEVELS, SHARED_TRACKS, priceOf, type CarTrack, type Levels, type RunUpgrades, type SharedTrack } from '../sim/content/upgrades';
+import { CAR_TRACKS, NO_CAR_LEVELS, SHARED_TRACKS, priceOf, spentOn, type CarTrack, type Levels, type RunUpgrades, type SharedTrack } from '../sim/content/upgrades';
 import { LAST_STAGE, STAGES, getStage, unlockedBefore, type Unlock } from '../sim/modes/campaign';
 import type { ModeId } from '../sim/modes/types';
 import type { RunResult } from '../sim/run/Run';
@@ -63,6 +63,17 @@ export const refundAll = (save: SaveData, car: CarId | null): SaveData =>
     while (levelOf(own, upgrade) > 0) own = refund(own, upgrade);
     return own;
   }, save);
+
+/** What a refund of everything on this car would pay. */
+export const scrapIn = (save: SaveData, car: CarId): number =>
+  CAR_TRACKS.reduce((sum, track) => sum + spentOn(track, carLevels(save, car)[track]), 0);
+
+/** For a car without a single upgrade: the other car that holds the most scrap, or null. */
+export function carToRefund(save: SaveData, car: CarId): CarId | null {
+  if (scrapIn(save, car) > 0) return null;
+  const richest = unlockedIn(save).cars.reduce((best, other) => (scrapIn(save, other) > scrapIn(save, best) ? other : best), car);
+  return richest === car ? null : richest;
+}
 
 /** A run that is still going: what it has earned since the last time, and how far endless has come. */
 export function bank(save: SaveData, scrap: number, mode: ModeId, metres: number): SaveData {

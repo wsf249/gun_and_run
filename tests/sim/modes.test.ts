@@ -238,6 +238,8 @@ describe('results', () => {
     ];
     expect(lost).toBeLessThan(first);
     expect(first).toBeLessThan(last);
+    // Endless has no win to pay for.
+    expect(scrapFor({ ...haul, mode: ENDLESS, won: false })).toBeGreaterThan(lost);
   });
 
   it('says how much of the boss was left', () => {

@@ -6,7 +6,7 @@ import type { RunResult } from '../../src/sim/run/Run';
 import { RunBank } from '../../src/save/RunBank';
 import { NEW_SAVE, readSave, type SaveData } from '../../src/save/SaveData';
 import { OLD_SAVE_GIFT, OLD_SAVE_KEY, SAVE_KEY, SaveStore, type Storage } from '../../src/save/SaveStore';
-import { bank, buy, canBuyAny, carLevels, finishRun, levelOf, nextStage, refund, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
+import { bank, buy, canBuyAny, carLevels, carToRefund, finishRun, levelOf, nextStage, refund, refundAll, scrapIn, stageThatOpens, unlockedIn, type Upgrade } from '../../src/save/progress';
 import { saveAt } from '../../src/save/session';
 
 class FakeStorage implements Storage {
@@ -203,6 +203,16 @@ describe('buying upgrades', () => {
     expect(buy(poor, weapon)).toBe(poor);
     expect(canBuyAny({ ...NEW_SAVE, scrap: 5 }, 'rustbucket')).toBe(false);
     expect(canBuyAny(poor, 'rustbucket')).toBe(true);
+  });
+
+  it('points from a bare car to the one that holds the most scrap', () => {
+    const start: SaveData = { ...NEW_SAVE, cleared: 4, scrap: 1000 };
+    expect(carToRefund(start, 'mule')).toBeNull();
+    const some = buy(start, { car: 'rustbucket', track: 'speed' });
+    const more = buy(buy(some, { car: 'skitter', track: 'weapon' }), { car: 'skitter', track: 'weapon' });
+    expect(carToRefund(more, 'mule')).toBe('skitter');
+    expect(carToRefund(more, 'rustbucket')).toBeNull();
+    expect(refundAll(more, 'skitter').scrap - more.scrap).toBe(scrapIn(more, 'skitter'));
   });
 
   it('keeps shared tracks for every car', () => {
