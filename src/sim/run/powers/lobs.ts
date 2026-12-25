@@ -1,7 +1,7 @@
 import { MOLOTOV_FLIGHT_MS, MORTAR } from '../../content/powers';
 import { SIM_STEP_MS } from '../../FixedStep';
 import { GUN_RANGE, type Point } from '../../geometry';
-import type { Foe, Target } from '../Targets';
+import type { Target } from '../Targets';
 import { Cooldown, type ActivePower, type PowerWorld } from './ActivePower';
 import type { FirePatches } from './FirePatches';
 
@@ -33,7 +33,7 @@ function lead({ x, z, prevZ }: Target, ms: number): Point {
   return { x, z: Math.max(0, z + ((z - prevZ) * ms) / SIM_STEP_MS) };
 }
 
-/** Shells the biggest crowd, or the next barricade. */
+/** Shells whatever has the most health left, or the next barricade. */
 export class MortarCrew implements ActivePower {
   readonly id = 'mortar_crew';
   private readonly cooldown = new Cooldown();
@@ -54,7 +54,7 @@ export class MortarCrew implements ActivePower {
     if (mortar === null || !this.cooldown.ready) return;
     const { combat, car } = this.world;
     const foes = combat.foesWithin(GUN_RANGE);
-    const target = foes.length > 0 ? foes.reduce((a, b) => (crowd(b) > crowd(a) ? b : a)) : combat.nextBarricade();
+    const target = foes.length > 0 ? foes.reduce((a, b) => (b.body.health > a.body.health ? b : a)) : combat.nextBarricade();
     if (target === null) return this.cooldown.retrySoon();
     this.cooldown.start(mortar.everyMs);
     const to = lead(target.body, MORTAR.flightMs);
@@ -71,8 +71,6 @@ export class MortarCrew implements ActivePower {
     );
   }
 }
-
-const crowd = ({ body }: Foe): number => body.health;
 
 /** Bottles for the nearest pack; the second one at level 3 goes to the next. */
 export class Molotovs implements ActivePower {

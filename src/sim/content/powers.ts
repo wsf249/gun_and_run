@@ -163,7 +163,7 @@ const info = (displayName: string, kind: PowerKind, ...effect: [string, string, 
 
 export const POWERS: Record<PowerId, PowerInfo> = {
   plating: info('Plating', 'car', 'A plate blocks one smash', 'Two plates block smashes', 'Three plates that burst into shrapnel'),
-  saw_blades: info('Saw Blades', 'car', 'Blades cut whatever gets close', 'Three faster blades', 'A second, wider ring of blades'),
+  saw_blades: info('Saw Blades', 'car', 'Blades cut whatever gets close', 'Three blades that cut deeper', 'A second, wider ring of blades'),
   oil_fire: info('Oil Fire', 'gun', 'Car shots leave burning patches', 'Bigger, hotter patches', 'Fire spreads to nearby enemies'),
   volatile_cargo: info('Volatile Cargo', 'car', 'Kills often drop mines', 'More and stronger mines', 'Mines set each other off'),
   nitro_lance: info('Nitro Lance', 'car', 'Burns the road ahead now and then', 'A longer, hotter burn', 'Ignites the whole lane'),
@@ -174,16 +174,16 @@ export const POWERS: Record<PowerId, PowerInfo> = {
   recruiter: info('Recruiter', 'squad', 'Every 15 kills: +1 soldier', 'Every 9 kills: +1 soldier', 'Every 6 kills. Vehicles +4, elites +10'),
   war_drums: info('War Drums', 'squad', 'All fire faster, big squads most', 'All fire much faster', 'Faster still. Overdrive lasts 2x'),
   last_stand: info('Last Stand', 'squad', 'Fallen soldiers explode', 'Fallen soldiers explode hard', 'Huge blasts that also slow'),
-  field_medic: info('Field Medic', 'squad', '20% of the fallen get up', '32% of the fallen get up', '45% get up. Red gates take half'),
+  field_medic: info('Field Medic', 'squad', '20% of the fallen get up', '32% of the fallen get up', '45% get up. Minus gates take half'),
   riot_shields: info('Riot Shields', 'squad', 'Block 3 losses from each pack', 'Block 5 losses from each pack', 'Block 7 losses, and stop bullets'),
   molotovs: info('Molotovs', 'squad', 'Squad throws fire at packs', 'Bigger, hotter fires', 'Two throws at once'),
   sharpshooters: info('Sharpshooters', 'squad', 'A sniper shot per 10 soldiers', 'Snipers hit harder', 'Sniper shots pierce'),
   gate_jammer: info('Gate Jammer', 'gates', 'Shots charge gates 2.5x', 'Shots charge gates 4x', 'Charge 6x. x2 can become x3'),
-  extra_barrel: info('Extra Barrel', 'gun', '+30% shots from the car', '+45% shots from the car', '+60% shots from the car'),
+  extra_barrel: info('Extra Barrel', 'gun', '+30% damage from the car gun', '+45% damage from the car gun', '+60% damage from the car gun'),
   ricochet: info('Ricochet', 'gun', 'Car shots bounce to a second enemy', 'Bounces hit harder', 'Shots bounce twice'),
   executioner: info('Executioner', 'gun', '+50% on vehicles, crates, elites', '+80% on vehicles, crates, elites', '+110%. Finishes elites below 10%'),
   side_guns: info('Side Guns', 'car', 'Two turrets cover the sides', 'Turrets fire faster and harder', 'Turrets also shoot down bombs'),
-  mortar_crew: info('Mortar Crew', 'car', 'Shells the biggest pack', 'Heavier shells', 'Shells split into three more'),
+  mortar_crew: info('Mortar Crew', 'car', 'Shells the toughest target', 'Heavier shells', 'Shells split into three more'),
   drone_wingman: info('Drone Wingman', 'car', 'A drone circles and shoots', 'The drone shoots faster', 'It also blocks a hit now and then'),
 };
 

@@ -4,12 +4,12 @@
 
 <img src="../images/power_extra_barrel.png" width="72" alt="Icon of Extra Barrel">
 
-+30% shots from the car.
++30% damage from the car gun.
 
 |  |  |
 | --- | --- |
 | Type | Car gun |
-| Level 3 | +60% shots from the car |
+| Level 3 | +60% damage from the car gun |
 | Unlock | From the start |
 
 - The car fires more shots at a time. How many depends on the car, but together they always add the same share of damage.

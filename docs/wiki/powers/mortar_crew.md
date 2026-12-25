@@ -4,7 +4,7 @@
 
 <img src="../images/power_mortar_crew.png" width="72" alt="Icon of Mortar Crew">
 
-Shells the biggest pack.
+Shells the toughest target.
 
 |  |  |
 | --- | --- |

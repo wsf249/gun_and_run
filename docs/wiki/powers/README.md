@@ -27,7 +27,7 @@ These need soldiers, so they are never offered to the [Nomad](../cars/nomad.md).
 | Power | At level 1 | Unlock |
 | --- | --- | --- |
 | [Oil Fire](oil_fire.md) | Car shots leave burning patches | [Stage 6](../stages/6.md) |
-| [Extra Barrel](extra_barrel.md) | +30% shots from the car | Start |
+| [Extra Barrel](extra_barrel.md) | +30% damage from the car gun | Start |
 | [Ricochet](ricochet.md) | Car shots bounce to a second enemy | Start |
 | [Executioner](executioner.md) | +50% on vehicles, crates, elites | [Stage 7](../stages/7.md) |
 
@@ -50,7 +50,7 @@ These need soldiers, so they are never offered to the [Nomad](../cars/nomad.md).
 | [Salvage Crew](salvage_crew.md) | Kills repair the car | Start |
 | [Ram Plate](ram_plate.md) | Hitting enemies hurts them badly | [Stage 5](../stages/5.md) |
 | [Side Guns](side_guns.md) | Two turrets cover the sides | Start |
-| [Mortar Crew](mortar_crew.md) | Shells the biggest pack | Start |
+| [Mortar Crew](mortar_crew.md) | Shells the toughest target | Start |
 | [Drone Wingman](drone_wingman.md) | A drone circles and shoots | [Stage 3](../stages/3.md) |
 
 <!-- wiki:end -->

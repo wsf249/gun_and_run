@@ -3,7 +3,7 @@ import { getPattern, threatsIn, type Pattern, type PatternExtra, type Threat } f
 import { STAGES, STARTER_CAR, stageMode } from '../../../src/sim/modes/campaign';
 import { ENDLESS } from '../../../src/sim/modes/endless';
 import { SPRINT } from '../../../src/sim/modes/sprint';
-import type { DeckPlan, ModeConfig } from '../../../src/sim/modes/types';
+import type { ModeConfig } from '../../../src/sim/modes/types';
 import { RunContext } from '../../../src/sim/run/RunContext';
 import { soldiersLost } from '../../../src/sim/run/strength';
 import { link, type PageLink, type Text } from '../core/page';
@@ -53,13 +53,9 @@ export const threatsOn = (mode: ModeConfig): ReadonlySet<Threat> => new Set(patt
 
 /** Everything a mode can put on the road, bosses aside. */
 function patternsOf({ beats, stream }: ModeConfig): readonly Pattern[] {
-  const dealt = stream === null ? [] : [stream.decks, stream.crateDecks].flatMap((plan) => inUse(plan, stream.fromMs));
+  const dealt = stream === null ? [] : [stream.decks, stream.crateDecks].flatMap((plan) => plan.flatMap(({ patterns }) => patterns));
   return [...beats.flatMap(({ deck }) => deck), ...dealt].map(getPattern);
 }
-
-/** Without decks that another replaces before the first card is dealt. */
-const inUse = (plan: DeckPlan, fromMs: number): DeckPlan[number]['patterns'][number][] =>
-  plan.filter((_, i) => (plan[i + 1]?.fromMs ?? Infinity) > fromMs).flatMap(({ patterns }) => patterns);
 
 /** Two cells: the soldiers and the car health a blow costs there at most. */
 export const blow = ({ harm }: RunContext, soldiers: number, carDamage: number): readonly [string, string] => [whole(soldiersLost(soldiers, harm)), whole(carDamage * harm)];

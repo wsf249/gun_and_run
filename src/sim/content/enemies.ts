@@ -152,8 +152,6 @@ export const PLOW = {
   enragedBelow: 0.5,
   wreckHalfWidth: 84,
   wreckSpeed: 420,
-  soldiers: 10,
-  carDamage: 22,
 } as const;
 
 export const FANGS = {

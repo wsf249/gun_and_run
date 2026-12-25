@@ -10,7 +10,7 @@
 | --- | --- |
 | Type | Squad |
 | Needs a squad | Yes, so not for the [Nomad](../cars/nomad.md) |
-| Level 3 | 45% get up. Red gates take half |
+| Level 3 | 45% get up. Minus gates take half |
 | Unlock | From the start |
 
 - Some of the soldiers lost on the road get up again after 0.9 s. Those lost at gates and barricades do not.

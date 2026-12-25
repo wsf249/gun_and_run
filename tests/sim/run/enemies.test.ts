@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BOMB, BOMBER, CHAIN_PAIR, DRUM_TRUCK, HAZARDS, SHIELD_TRUCK } from '../../../src/sim/content/enemies';
 import { ROAD_HALF_WIDTH, SQUAD_CORE_SLOTS, slotOffset } from '../../../src/sim/geometry';
+import { Formation } from '../../../src/sim/run/Formation';
 import type { Run } from '../../../src/sim/run/Run';
-import { emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
+import { EMPTY_ROAD, emptyRun, eventsOf, play, withPower } from '../../helpers/runHelpers';
 
 const TOUGH = 1e6;
 
@@ -275,4 +276,19 @@ it('harm scales blows, and nothing hurts while a boss is blowing up', () => {
   run.ctx.safe = true;
   run.soldiers.smash({ cause: 'bomb', soldiers: 5, carDamage: 20, x: 0, z: 0 });
   expect([run.squad.count, run.car.health]).toEqual([40, 100]);
+});
+
+it('a harder sweep takes more soldiers, but never more than stand in the way', () => {
+  const lost = (squad: number, harm: number, halfWidth: number) => {
+    const run = emptyRun({ squad, mode: { ...EMPTY_ROAD, harm } });
+    const inTheWay = new Formation(run.car, run.squad).soldiersBetween(-halfWidth, halfWidth);
+    run.soldiers.sweep({ cause: 'hazard', left: -halfWidth, right: halfWidth, z: 0, most: 8, carDamage: 0 });
+    return { inTheWay, fell: squad - run.squad.count };
+  };
+  const few = lost(20, 2, 20);
+  expect(few.inTheWay).toBeGreaterThan(0);
+  expect(few.inTheWay).toBeLessThan(8);
+  expect(few.fell).toBe(few.inTheWay);
+  expect(lost(60, 1, 200).fell).toBe(8);
+  expect(lost(60, 2, 200).fell).toBe(16);
 });

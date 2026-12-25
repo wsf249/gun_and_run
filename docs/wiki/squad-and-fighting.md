@@ -24,7 +24,7 @@ Soldiers shoot, take the blows meant for you, and pay for barricades. The health
 
 - A [rammer](enemies/rammer.md), a mine, a crate and a bullet cost a fixed number of soldiers, however few they touch.
 - Every other blow counts the soldiers who stand in its way, up to a limit. A big squad stands in the way more, so it loses more.
-- Later stages multiply both, so more soldiers can fall than stood in the way.
+- Later stages raise both the fixed numbers and the limit, but no blow of the second kind takes more soldiers than stand in its way.
 - The car is hurt when it stands in the way itself. Soldiers do not cover it there. Crates and bullets are different: they hurt the car only when no soldier is left.
 
 ## Getting it back

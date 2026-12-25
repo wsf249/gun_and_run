@@ -14,6 +14,8 @@ export type FallenListener = (count: number, x: number, z: number) => void;
 export interface Smash {
   readonly cause: BlowCause;
   readonly soldiers: number;
+  /** However hard the blow, no more than this many fall. */
+  readonly inTheWay?: number | undefined;
   readonly carDamage: number;
   readonly x: number;
   readonly z: number;
@@ -105,15 +107,14 @@ export class Soldiers {
     const hitsCar = this.formation.carBetween(left, right);
     const inTheWay = this.formation.soldiersBetween(left, right);
     if (!hitsCar && inTheWay === 0) return false;
-    // A car on its own has cells knocked out instead.
-    const soldiers = Math.min(most, this.squad.onFoot ? inTheWay : most);
     const x = Math.min(right, Math.max(left, this.car.x));
-    this.smash({ cause, soldiers, carDamage: hitsCar ? carDamage : 0, x, z });
+    // A car on its own has cells knocked out instead.
+    this.smash({ cause, soldiers: most, inTheWay: this.squad.onFoot ? inTheWay : undefined, carDamage: hitsCar ? carDamage : 0, x, z });
     return true;
   }
 
   /** Every blow lands here. Returns false if shields, a plate or the drone took it. */
-  smash({ cause, soldiers, carDamage, x, z }: Smash): boolean {
+  smash({ cause, soldiers, inTheWay = Infinity, carDamage, x, z }: Smash): boolean {
     if (this.ctx.safe) return false;
     if (cause === 'shot' && this.squad.soldiers > 0 && this.powers.tier('riot_shields')?.stopsShots === true) {
       this.ctx.emit({ type: 'blocked', by: 'riot_shields', x, z });
@@ -121,7 +122,7 @@ export class Soldiers {
     }
     if (this.guard.blocks(x, z)) return false;
     const { harm } = this.ctx;
-    this.lose(soldiersLost(soldiers, harm), cause, x, z);
+    this.lose(Math.min(soldiersLost(soldiers, harm), inTheWay), cause, x, z);
     this.damageCar(carDamage * harm, cause);
     this.hurtListener();
     return true;

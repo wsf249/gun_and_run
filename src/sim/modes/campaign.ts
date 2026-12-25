@@ -297,7 +297,6 @@ const WORDS_BEFORE_MS = 4_200;
 export function stageMode(number: number): ModeConfig {
   const stage = getStage(number);
   const { toughness, meetings, introduces } = stage;
-  const known = threatsBy(number - 1);
   const all = threatsBy(number);
   const [early, late] = stage.difficulty;
   const lengthMs = meetings[meetings.length - 1]!.atMs;
@@ -328,8 +327,7 @@ export function stageMode(number: number): ModeConfig {
       crateEveryMs: 22_000,
       crateDecks: [{ fromMs: 0, patterns: number < 3 ? EASY_CRATES : HARD_CRATES }],
       decks: [
-        { fromMs: 0, patterns: deckOf(known, 1, early) },
-        { fromMs: streamFrom, patterns: deckOf(all, Math.max(1, early - 1), early) },
+        { fromMs: 0, patterns: deckOf(all, Math.max(1, early - 1), early) },
         { fromMs: lengthMs * 0.55, patterns: deckOf(all, early, late) },
       ],
     },
