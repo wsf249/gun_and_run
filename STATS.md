@@ -58,7 +58,7 @@ Everything on sale costs about as much as three and a half good runs or five to 
 | Expert (2) | 92% | +2 | 0 | +1 | +2 | 0 | +2 | +6 ±3 | 0 |
 
 - **An order is worth what the ordered power is worth:** nothing for a random one, +17 points for the best. Rerolls and leaving powers out help a build come together, but not win rates a bot could show.
-- **Nothing pays for itself.** Longer and more often won runs bring back at most 21 scrap of every 100 in the campaign and 45 in endless (a learner after the strongest powers, leaving three out; up to 76 at the edge of the error), 8 and 22 for everything together.
+- **Nothing pays for itself.** Longer and more often won runs bring back at most 22 scrap of every 100 in the campaign and 58 in endless (a learner after the strongest powers, leaving three out; up to 89 at the edge of the error), 8 and 22 for everything together. Measured again on 2026-12-25 with `-- 4 store` and `-- 10 "store, endless"`; the table above is from before that.
 
 ## Measured
 
@@ -68,6 +68,8 @@ With `npm run balance`, December 2026, after the first playtest; ± is a 95% int
 |---|---|---|---|---|---|---|---|---|---|---|
 | Learner | 1.0 | 1.0 | 1.1 | 1.6 | 1.7 | 1.5 | 1.9 | 2.4 | 1.8 | 2.6 ±0.4 |
 | Average | 1.0 | 1.0 | 1.0 | 1.1 | 1.2 | 1.2 | 1.5 | 2.1 | 1.9 | 2.4 ±0.4 |
+
+On 2026-12-25 sweeping blows stopped taking more soldiers than stand in their way. Before and after, 64 careers each: no stage moved by more than the error (learner 1.6 to 1.4 tries at stage 4, 2.4 to 2.1 at 8, 1.6 to 2.1 at 9), and the campaign still takes about 50 minutes. The tables here are from before.
 
 What the average player makes of the road (96 runs each, ±2 points for gates). The Longhorn stands in for the Nomad, who has no squad:
 
